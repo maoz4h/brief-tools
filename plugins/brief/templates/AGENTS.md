@@ -1,3 +1,3 @@
 # Agents
 
-Read CLAUDE.md in this folder and follow it. It holds the rules for this Brief: what goes in each file, dates on every line, no secrets, and no changes unless I ask.
+Read CLAUDE.md in this folder, then brief-rules.md (Brief's shared rules, refreshed when the Brief plugin updates). CLAUDE.md wins where they differ. Change nothing in this folder unless I ask.

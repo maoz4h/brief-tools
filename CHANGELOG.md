@@ -1,5 +1,10 @@
 # Changelog
 
+## v2026.12.01-8
+- Brief plugin 0.6.0: Brief's rules now live in the plugin and load at the start of every chat, so when the rules improve, you get them with the next Brief update. Your Brief's CLAUDE.md keeps only your own preferences, and your lines win if they ever conflict.
+- Already have a Brief? Your main chat offers once to slim your CLAUDE.md to just your own lines. It shows you the new file first and changes nothing without your yes.
+- New rule: when a session's work is done, your main chat archives it without being asked, whether or not it opened a pull request.
+
 ## v2026.12.01-7
 - Brief plugin 0.5.0: Brief checks for updates itself, so you need no GitHub account. Ask "what's happening?" (or wait for the weekly tidy-up) and it tells you in one line about a Brief update or a new tool, and installs only on your yes. The tools list marks tools that are new since you last looked.
 

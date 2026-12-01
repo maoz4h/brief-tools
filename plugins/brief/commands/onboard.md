@@ -68,7 +68,8 @@ After each group, show what you'll write in a few lines and fix it until I say i
 ## 2. Write the files
 
 In the folder:
-- `CLAUDE.md`: copy `templates/CLAUDE.md` as is. It holds the rules for keeping Brief tidy.
+- `CLAUDE.md`: copy `templates/CLAUDE.md` as is. It holds only my own rules; Brief's shared rules come from the plugin and update with it.
+- `brief-rules.md`: copy `${CLAUDE_PLUGIN_ROOT}/rules.md`, for agents that can't load plugins (the plugin refreshes it).
 - `CONTEXT.md`: the thin layer, always read. Under about 80 lines: who, projects (one or two lines each), coming up, open decisions. Shape: `templates/CONTEXT.md`.
 - `me.md`: from groups 1, 4 and 5. Shape: `templates/me.md`.
 - `projects/<name>.md`: one per project, lowercase with dashes, under about 150 lines, with the fixed sections in `templates/project.md`.
