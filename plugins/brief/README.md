@@ -10,12 +10,19 @@ In Claude Code:
     /plugin install brief@brief-tools
     /brief:onboard
 
-`/brief:onboard` interviews you (five short groups), then writes `CONTEXT.md`, `me.md`, `projects/`, `tools.md` and `AGENTS.md` into a folder you choose (default `~/Dev/brief`). With your yes, it makes that folder a private GitHub repo and adds one line to your `~/.claude/CLAUDE.md` so every session reads it.
+`/brief:onboard` interviews you (five short groups), writes `CONTEXT.md`, `me.md`, `projects/`, `tools.md` and `AGENTS.md` into a folder you choose (default `~/Dev/brief`). With your yes, it makes that folder a private GitHub repo and adds one line to your `~/.claude/CLAUDE.md` so every session reads it. Then it teaches you how it all works in 8 short lessons, one message at a time: say next, skip, stop, or ask. Stop anytime; run `/brief:onboard` again to continue where you left off.
 
 ## What it never does
 - Write secrets: no passwords, keys, tokens or account numbers.
 - Store family or money details you didn't choose to share.
 - Create a repo, or change your global settings, without asking.
+
+## Knowing what's happening
+- `/brief:status` lists each tool, where it runs (your computer or the cloud), its schedule, its last run and result, and what's waiting on you. It only reads, and says so when it can't check something.
+- guides/how-to-work.md is the day-to-day habit: one main chat that starts a session per piece of work, notes before a session ends, a weekly clean-up, and approvals only from you.
+
+## Reference guides
+The lessons teach everything; these are for looking things up later: guides/how-to-work.md, guides/where-things-run.md, guides/leaving-claude-code.md.
 
 ## Not locked in
 Your Brief is plain markdown in Git, and an AGENTS.md points other agents (Codex, Gemini CLI, Cursor) at the same rules. If you ever leave Claude Code, guides/leaving-claude-code.md says what moves where, what you lose and roughly how long it takes.
@@ -26,5 +33,5 @@ Tell any session "update my Brief: ...". Every line carries a date; lines older 
 ## Getting updates
 Watch only [maoz4h/brief-tools](https://github.com/maoz4h/brief-tools) (Watch → Custom → Releases). Every new Brief tool and every tool update is announced in its release notes ("New tool: ...", "worth-it: what changed"), even when the tool's code lives in another repo. To see every tool available, run `/brief:add-tool` (it arrives with the first add-on).
 
-## Add-ons (coming as separate plugins)
-A day-to-day guide (which tools run on your computer and which in the cloud, and why), worth-it (a buzz filter for social links) and job-scout (a daily job scout).
+## Add-ons
+worth-it (a buzz filter for social links) is available now; job-scout (a daily job scout) is next.

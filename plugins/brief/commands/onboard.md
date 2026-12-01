@@ -1,5 +1,5 @@
 ---
-description: Set up your Brief, a private repo that tells every Claude Code session who you are, what you work on and what's waiting on you. A short interview, then it writes the files.
+description: Set up your Brief (a private repo every Claude Code session reads first), then learn how it all works in short lessons, one at a time. Run it again to resume where you stopped.
 argument-hint: "[folder for your Brief, default ~/Dev/brief]"
 ---
 
@@ -7,7 +7,26 @@ argument-hint: "[folder for your Brief, default ~/Dev/brief]"
 
 You are setting up **Brief** for me: one private folder (and, if I agree, a private GitHub repo) that every Claude Code session reads first, so I never explain myself twice. Work with me step by step. Ask one short group of questions at a time, wait for my answers, and don't skip the interview.
 
-Folder: `$ARGUMENTS` if I gave one, else `~/Dev/brief`. If the folder already has a `CONTEXT.md`, stop and ask whether to update it or pick another folder. Never overwrite my files without a yes.
+It has two parts: **setup** (sections 1 to 4: the interview and the files) and **lessons** (section 5: short lessons that teach me how it all works, one per message). I should never have to read a long document; you teach me, slowly, in order.
+
+Folder: `$ARGUMENTS` if I gave one, else `~/Dev/brief`.
+
+**Resume first.** If the folder has `.onboarding.md`, read it:
+- setup not done: continue setup where it stopped;
+- setup done, lessons left: say "Welcome back. Next: lesson <n>, <title>." and continue at that lesson (section 5);
+- everything done: say so, and ask whether to update my Brief or rerun one lesson.
+If the folder has a `CONTEXT.md` but no `.onboarding.md`, ask: "Brief already here. Skip setup and go to the lessons, or pick another folder?" Never overwrite my files without a yes.
+
+**Progress file.** Keep `.onboarding.md` in the folder, updated after every step and every lesson, and committed with the rest (it holds nothing private):
+
+> Updated: YYYY-MM-DD
+> Setup: done | at step <n>
+> Lessons done: 1, 2
+> Lessons skipped: 
+> Next lesson: 3
+> Notes: backup: later
+
+**Stopping.** I can say "stop" at any point. Save the progress file, commit, and reply in one line: "Saved. Run /brief:onboard to continue at <next step or lesson>." Then stop.
 
 Templates for every file are in this plugin's `templates/` folder (`${CLAUDE_PLUGIN_ROOT}/templates`). Read them before writing.
 
@@ -49,19 +68,24 @@ Ask: "Make it a private GitHub repo, so cloud routines and your phone can read i
 
 ## 4. Tell every session to read it (ask first)
 
-Show me this line and ask whether to add it to my global `~/.claude/CLAUDE.md` (create the file if missing; append, never replace):
+Show me this line and ask whether to add it to my global CLAUDE.md: `$CLAUDE_CONFIG_DIR/CLAUDE.md` if that variable is set (check with `echo $CLAUDE_CONFIG_DIR`), else `~/.claude/CLAUDE.md`. Create the file if missing; append, never replace:
 
 > At the start of a session, read <folder>/CONTEXT.md (my projects, people, priorities and open decisions). Open me.md or a projects/ file only when the task needs it. Read only: don't change Brief unless I ask.
 
 Use the real folder path. If the line (or one pointing at the same folder) is already there, say so and skip.
 
-## 5. Finish
+## 5. Lessons
 
-Tell me in at most 7 lines:
-- what was written and where (file list),
-- whether it's on GitHub,
-- how to keep it fresh: "tell any session 'update my Brief: …'", and the 30-day rule (check old lines before trusting them),
-- that more Brief tools (a day-to-day guide, worth-it, job-scout) come as separate add-ons.
-- that if you ever want to leave Claude Code, `${CLAUDE_PLUGIN_ROOT}/guides/leaving-claude-code.md` says what moves where, what's lost and the effort (give the real path).
+Say once: "Your Brief is ready. Now 8 short lessons on how it all works, one at a time. Say next, skip, stop, or ask me anything."
+
+Then follow `${CLAUDE_PLUGIN_ROOT}/lessons.md` exactly: one lesson per message, in order, starting at the first lesson not done or skipped. Each lesson is 3 to 5 plain lines with one example from my own files, and ends with "Clear? Next, or ask me." Wait for my answer before the next lesson. Update the progress file after each one. Never paste a guide; name one only where the lesson says so, with its real path.
+
+## 6. Finish
+
+After lesson 8, mark everything done in the progress file, commit, and close in at most 4 lines:
+- where my Brief is and whether it's on GitHub,
+- "Tell any session 'update my Brief: …'",
+- "/brief:status shows what's happening; /brief:onboard reruns any lesson",
+- what I chose to do later (for example the backup), if anything.
 
 Then stop.

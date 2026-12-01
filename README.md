@@ -10,13 +10,13 @@ In Claude Code:
     /plugin install brief@brief-tools
     /brief:onboard
 
-The onboarding is a short interview. It writes your Brief into a folder you choose, and asks before it creates a private GitHub repo or touches your global settings.
+The onboarding is a short interview that writes your Brief into a folder you choose (it asks before it creates a private GitHub repo or touches your global settings). Then it teaches you how everything works in short lessons, one at a time. Stop anytime and run it again to continue.
 
 ## Tools
 
 | Tool | What it does | Install |
 |---|---|---|
-| brief | the base: `/brief:onboard` sets up your Brief | `/plugin install brief@brief-tools` |
+| brief | the base: `/brief:onboard` sets up your Brief and teaches it; `/brief:status` shows what's happening | `/plugin install brief@brief-tools` |
 | worth-it | paste a social-media link, get Focus, Later or Skip and what to do with it (code lives in maoz4h/worth-it-skill) | `/plugin install worth-it@brief-tools` |
 
 More tools are added one at a time.
