@@ -1,0 +1,8 @@
+{
+  "name": "newsletter",
+  "version": "0.1.0",
+  "description": "A weekly personal newsletter: 3 to 6 new things from the past week that would change something for you, picked from your Brief (your projects, priorities and interests), each with ideas and how to use it. Your issues and ratings stay in your own private repo.",
+  "license": "MIT",
+  "author": { "name": "brief-tools" },
+  "repository": "https://github.com/maoz4h/brief-tools"
+}

@@ -1,5 +1,8 @@
 # Changelog
 
+## v2026.12.01-13
+- New tool: newsletter. Once a week it reads your Brief, searches the past week and writes 3 to 6 items that would change something for you, each with ideas for your own work and how to use it. Your issues and ratings stay in your own private repo. Install with `/plugin install newsletter@brief-tools`, then `/newsletter:setup`. Brief plugin 0.6.3: `/brief:add-tool` lists it.
+
 ## v2026.12.01-12
 - events-scout 0.1.2: setup now asks which sites, pages or venues you already check for events, and adds the ones that work before it looks for more.
 

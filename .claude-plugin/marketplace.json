@@ -23,6 +23,11 @@
       "name": "events-scout",
       "source": "./plugins/events-scout",
       "description": "Once a week it finds events near home for the coming week (kids' activities, concerts, stand-up, talks) and learns your taste from your ratings. Your profile stays in your own private repo. Start with /events-scout:setup."
+    },
+    {
+      "name": "newsletter",
+      "source": "./plugins/newsletter",
+      "description": "A weekly personal newsletter picked from your Brief: 3 to 6 new things from the past week that would change something for you, each with ideas and how to use it. Your issues and ratings stay in your own private repo. Start with /newsletter:setup."
     }
   ]
 }
