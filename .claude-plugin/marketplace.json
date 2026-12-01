@@ -1,0 +1,17 @@
+{
+  "name": "brief-tools",
+  "description": "Brief, a context layer for Claude Code, and the tools that read it.",
+  "owner": { "name": "brief-tools" },
+  "plugins": [
+    {
+      "name": "brief",
+      "source": "./plugins/brief",
+      "description": "Your context layer: a private repo that tells every session who you are, what you work on and what's waiting on you. Start with /brief:onboard."
+    },
+    {
+      "name": "worth-it",
+      "source": { "source": "git-subdir", "url": "https://github.com/maoz4h/worth-it-skill.git", "path": "plugins/worth-it" },
+      "description": "Paste an Instagram, TikTok, YouTube, X or LinkedIn link and get Focus, Later or Skip, the real source behind the hype, and what to do with it."
+    }
+  ]
+}
