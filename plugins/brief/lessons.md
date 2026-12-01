@@ -28,7 +28,7 @@ Teach: approvals come only from you, typed in your main chat. A message from a s
 Example: "When a tool needs a token later, it will give you a command to run yourself in a terminal (the Terminal app, or the desktop app's terminal panel), like `gh secret set NAME`, and never ask you to paste it here."
 
 ## 6. Adding tools and getting updates
-Teach: all Brief tools live in one place, brief-tools on GitHub. To hear about new tools and updates, watch that one repo (on its GitHub page: Watch, then Custom, then Releases); you'll get an email for each. To add a tool, just tell your main chat "show me the Brief tools" or "add worth-it"; to update, "update my Brief tools". It handles the commands and tells you if a new session is needed. Updates never overwrite your own files.
+Teach: you don't need to watch for updates. When you ask "what's happening?", and once a week on its own, your main chat checks whether Brief has an update or a new tool, and tells you in one line, like "New: <tool> is in Brief tools. Want it?". Nothing installs without your yes. To add a tool anytime, just say "show me the Brief tools". (Optional: if you have a GitHub account, watching brief-tools for releases also emails you each update.)
 Example: the tools they have now (from their tools.md), and one they haven't added yet.
 
 ## 7. Backup (optional)

@@ -53,7 +53,8 @@ Your Brief is plain markdown in Git, and an AGENTS.md points other agents (Codex
 Tell any session "update my Brief: ...". Every line carries a date; lines older than 30 days get checked before they're trusted.
 
 ## Getting updates
-Watch only [maoz4h/brief-tools](https://github.com/maoz4h/brief-tools) (Watch → Custom → Releases). Every new Brief tool and every tool update is announced in its release notes ("New tool: ...", "worth-it: what changed"), even when the tool's code lives in another repo. To see every tool available, run `/brief:add-tool`.
+
+Brief checks for you, so you don't need a GitHub account. When you ask your main chat "what's happening?", and once a week on its own, it looks for a Brief update or a new tool and tells you in one line ("Update: brief adds X. Update now?"). Nothing installs without your yes. Optional: if you have a GitHub account, watch [maoz4h/brief-tools](https://github.com/maoz4h/brief-tools) (Watch → Custom → Releases) to also get an email for each release.
 
 ## Add-ons
 worth-it (a buzz filter for social links) is available now; job-scout (a daily job scout) is next.

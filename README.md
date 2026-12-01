@@ -44,7 +44,7 @@ More tools are added one at a time.
 
 ## Getting updates
 
-Watch this repo only: Watch → Custom → Releases. Every new tool and every tool update is announced in this repo's release notes, even when the tool's code lives elsewhere. Then run `/plugin marketplace update brief-tools`.
+Brief checks for you, so you don't need a GitHub account. When you ask your main chat "what's happening?", and once a week on its own, it looks for a Brief update or a new tool and tells you in one line ("Update: brief adds X. Update now?"). Nothing installs without your yes. Optional: if you have a GitHub account, watch [maoz4h/brief-tools](https://github.com/maoz4h/brief-tools) (Watch → Custom → Releases) to also get an email for each release.
 
 ## Privacy
 

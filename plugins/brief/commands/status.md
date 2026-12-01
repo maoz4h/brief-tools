@@ -35,6 +35,10 @@ Collect, each with where it came from:
 - open pull requests on my repos that wait for my review or merge (`gh search prs --state open --review-requested @me` and `gh search prs --state open --author @me`), if `gh` is signed in,
 - anything a tool's own state file marks as "needs you", if tools.md names one.
 
+## 4b. Brief updates
+
+Follow `${CLAUDE_PLUGIN_ROOT}/updates.md` steps 1 to 4, read only.
+
 ## 5. Report
 
 One block per tool, at most three lines each:
@@ -42,6 +46,8 @@ One block per tool, at most three lines each:
 > **<tool>** · <Mac or cloud> · <schedule>
 > Last run: <when> · <ok / failed / late / can't check: why> (source)
 > <one line only if something needs attention>
+
+Then **Brief tools:** the update and new-tool lines from 4b, "up to date", or "can't check for updates".
 
 Then **Waiting on you:** a short numbered list, or "nothing".
 

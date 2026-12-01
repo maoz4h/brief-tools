@@ -1,5 +1,8 @@
 # Changelog
 
+## v2026.12.01-7
+- Brief plugin 0.5.0: Brief checks for updates itself, so you need no GitHub account. Ask "what's happening?" (or wait for the weekly tidy-up) and it tells you in one line about a Brief update or a new tool, and installs only on your yes. The tools list marks tools that are new since you last looked.
+
 ## v2026.12.01-6
 - Brief plugin 0.4.2: a new welcome that says what Brief is for: the most out of Claude without repeating yourself, answers that fit you from the first message, tools that work for you on a schedule, and plain files you own that come with you if you move to another AI tool. The READMEs open with the same words.
 
