@@ -1,5 +1,8 @@
 # Changelog
 
+## v2026.12.01-12
+- events-scout 0.1.2: setup now asks which sites, pages or venues you already check for events, and adds the ones that work before it looks for more.
+
 ## v2026.12.01-11
 - events-scout 0.1.1: add a source any time. Say "add <link> as a source" in a chat, or run `/events-scout:run add <link>`. It opens the page, keeps it if it lists dated events, and tells you if it didn't.
 

@@ -20,6 +20,7 @@ Create the folder and copy the files from `${CLAUDE_PLUGIN_ROOT}/templates/` int
 Write `profile.md` from my answers (one dated bullet per fact), turn each "love" and "never" into a first rule in `feedback.md` under `## Rules`, and fill `config.md`. Show all three; fix until I say it's right.
 
 ## 3. Sources for my area
+First ask once: "Any sites, pages or venues you already check for events? Paste links or names, or say none." Open each one; add the ones that load and list dated events to `sources.md`, and tell me which didn't. Then build the rest:
 Web search alone finds almost nothing local, so build `sources.md` by hand: the city's own events board, its culture hall, community centers and libraries; ticket sites with town or venue pages for the area; the venues and parks I named. Open each one now (`curl -sL -A "Mozilla/5.0"` or WebFetch). Keep only sources that load and list dated events, and note the quirk if any (encoding, JSON-LD, only the next few days). Tell me which worked and which didn't.
 
 ## 4. Schedule and first run

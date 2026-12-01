@@ -1,6 +1,6 @@
 {
   "name": "events-scout",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Once a week it finds events near home for the coming week (things to do with the kids, concerts, stand-up, talks), skips what you've seen, and learns your taste from your ratings. Your profile stays in your own private repo.",
   "license": "MIT",
   "author": { "name": "brief-tools" },
