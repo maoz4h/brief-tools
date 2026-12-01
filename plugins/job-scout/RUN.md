@@ -47,7 +47,11 @@ Score 1 to 10 against `profile.md`: role level and type, product type, stage and
 
 ## 4. Write
 - Add every new job to `seen.md`: `- <date> · <source> · <id> · <title> · <reported|skipped (score)>`.
-- For each job scoring 7 or more, add an entry at the top of `leads.md`: `- **<score> (<skills>/<seniority>/<domain>/<practical>) · <title> · <company>** (<why it fits; what's weak; source>) · <link> · first seen <date>`. Under it, two indented lines: "Cover: " one or two sentences the user can put in a first message that answer the biggest gap honestly with real evidence from `profile.md` (never invent a number or claim; if nothing covers it, "no cover: name it openly"), and "Write to: " the person to message (hiring manager, CTO, founder or the recruiter who posted it, by name and title when the post or company page names them; else "not named"). Keep these off the first line, which notification workflows read.
+- For each job scoring 7 or more, add an entry at the top of `leads.md` (keep the shape of the entries already there):
+  `- **<score> · <title> · <company>** (<what it is, stage, place>) · <link> · first seen <date>`
+  `  Split: skills <n> · seniority <n> · domain <n> · practical <n>. Fits: <why>. Source: <source>.`
+  `  Weak: <what's weak>.`
+  Under those, two more indented lines: "Cover: " one or two sentences the user can put in a first message that answer the biggest gap honestly with real evidence from `profile.md` (never invent a number or claim; if nothing covers it, "no cover: name it openly"), and "Write to: " the person to message (hiring manager, CTO, founder or the recruiter who posted it, by name and title when the post or company page names them; else "not named"). Keep these off the first line, which notification workflows read.
 - Keep `leads.md` to the last 30 days.
 - Commit (`scout: <date>, N new, M leads`) and push to the data repo's main branch.
 

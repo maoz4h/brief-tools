@@ -1,5 +1,8 @@
 # Changelog
 
+## v2026.12.01-15
+- job-scout 0.1.1: the score split moves to its own line under each lead, so notification messages show a clean title.
+
 ## v2026.12.01-14
 - New tool: job-scout is now a brief-tools plugin. Every morning it reads public job boards, your target companies and your LinkedIn alerts, scores new senior roles against your profile, and sends only the strong ones. Read only; your profile and leads stay in your own private repo. Install with `/plugin install job-scout@brief-tools`, then `/job-scout:setup`. Already using job-scout-template? Setup adopts your repo; the template is archived. Brief plugin 0.6.4: `/brief:add-tool` installs it from here.
 

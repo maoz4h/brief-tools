@@ -1,3 +1,3 @@
 # Leads
 
-Newest first, last 30 days. `- **<score> (<skills>/<seniority>/<domain>/<practical>) · <title> · <company>** (<why; weak; source>) · <link> · first seen <date>`
+Newest first, last 30 days. `- **<score> · <title> · <company>** (<what it is>) · <link> · first seen <date>`, then indented Split, Weak, Cover and Write to lines
