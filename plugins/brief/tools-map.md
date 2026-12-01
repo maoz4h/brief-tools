@@ -1,6 +1,6 @@
 # Brief tools
 
-The tools available today. Used by `/brief:onboard` (the interview and lesson 3) and by `/brief:add-tool`. List only the tools below; never invent one. When a tool joins brief-tools, add its line here.
+The tools available today. Used by `/brief:onboard` (the interview and lesson 3) and by `/brief:add-tool`. List only the tools below; never invent one. This file comes with the plugin and is never edited by a user's Claude: a tool the user builds goes in their own tools.md, not here.
 
 | Tool | Matches when the user wants to | What it does, in plain words | Runs | Setup takes | How to get it |
 |---|---|---|---|---|---|

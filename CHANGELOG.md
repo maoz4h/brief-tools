@@ -1,5 +1,8 @@
 # Changelog
 
+## v2026.12.01-9
+- Brief plugin 0.6.1: new rule: a tool you build yourself stays yours. Its code lives in your own repo, its data in your private folder, and it goes in your own tools.md. Claude never pushes to or opens a pull request on brief-tools unless you ask to share it and say yes to the draft.
+
 ## v2026.12.01-8
 - Brief plugin 0.6.0: Brief's rules now live in the plugin and load at the start of every chat, so when the rules improve, you get them with the next Brief update. Your Brief's CLAUDE.md keeps only your own preferences, and your lines win if they ever conflict.
 - Already have a Brief? Your main chat offers once to slim your CLAUDE.md to just your own lines. It shows you the new file first and changes nothing without your yes.
