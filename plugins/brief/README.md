@@ -2,22 +2,26 @@
 
 Your context layer for Claude Code. One private folder says who you are, what you work on, who matters and what's waiting on you. Every session reads it first, so you stop explaining yourself.
 
-## Start here: paste this one line
+## Start here
 
-You need Claude Code installed. Then paste this into your terminal:
+Pick the one you use. Either way, Brief installs for you in every folder and the onboarding walks you through the rest.
+
+**In the Claude desktop app:**
+1. In the Code tab, start a session in any folder and send: "Please run `claude plugin install brief --marketplace maoz4h/brief-tools`, then create the folder ~/Dev/brief." Allow the command when Claude asks.
+2. Start a new Code session in ~/Dev/brief and type `/brief:onboard`.
+
+**In the terminal:** paste this one line.
 
     claude plugin install brief --marketplace maoz4h/brief-tools && mkdir -p ~/Dev/brief && cd ~/Dev/brief && claude "/brief:onboard $PWD"
 
-It installs Brief for you in every folder, makes a folder for your Brief, and opens Claude there with the onboarding already running.
-
-Before the onboarding starts, Claude Code may show a few screens of its own:
+Claude Code may show a few screens of its own before the onboarding starts:
 - **Log in:** if you've never signed in, follow its login steps.
-- **Terminal setup:** if it asks about terminal setup (Option+Enter), choose "No, maybe later". Option 1 changes your Option key everywhere in Terminal.
-- **Trust this folder:** say yes. It's the empty folder the line just made.
+- **Terminal setup** (terminal only): if it asks about Option+Enter, choose "No, maybe later". Option 1 changes your Option key everywhere in Terminal.
+- **Trust this folder:** say yes. It's the empty folder you just made.
 
-Then just answer its questions; it walks you through the rest.
+What we checked: the desktop app runs the same Claude Code underneath and reads plugins from the same place (`~/.claude`), so both ways give the same install. We haven't tested a first install on a brand-new desktop app. A plugin only shows up in sessions started after the install, so if `/brief:onboard` isn't found, open another new session or restart the app.
 
-## Install by hand (if the line above doesn't work)
+## Install by hand (if neither works)
 
 In Claude Code:
 
@@ -35,6 +39,7 @@ When `/plugin install` shows a menu, choose the first option, "Install for you (
 - Create a repo, or change your global settings, without asking.
 
 ## Knowing what's happening
+- `/brief:add-tool` lists every Brief tool and sets up the ones you pick.
 - `/brief:status` lists each tool, where it runs (your computer or the cloud), its schedule, its last run and result, and what's waiting on you. It only reads, and says so when it can't check something.
 - guides/how-to-work.md is the day-to-day habit: one main chat that starts a session per piece of work, notes before a session ends, a weekly clean-up, and approvals only from you.
 
@@ -48,7 +53,7 @@ Your Brief is plain markdown in Git, and an AGENTS.md points other agents (Codex
 Tell any session "update my Brief: ...". Every line carries a date; lines older than 30 days get checked before they're trusted.
 
 ## Getting updates
-Watch only [maoz4h/brief-tools](https://github.com/maoz4h/brief-tools) (Watch → Custom → Releases). Every new Brief tool and every tool update is announced in its release notes ("New tool: ...", "worth-it: what changed"), even when the tool's code lives in another repo. To see every tool available, run `/brief:add-tool` (it arrives with the first add-on).
+Watch only [maoz4h/brief-tools](https://github.com/maoz4h/brief-tools) (Watch → Custom → Releases). Every new Brief tool and every tool update is announced in its release notes ("New tool: ...", "worth-it: what changed"), even when the tool's code lives in another repo. To see every tool available, run `/brief:add-tool`.
 
 ## Add-ons
 worth-it (a buzz filter for social links) is available now; job-scout (a daily job scout) is next.

@@ -24,7 +24,7 @@ If the folder has a `CONTEXT.md` but no `.onboarding.md`, ask: "Brief already he
 > Lessons done: 1, 2
 > Lessons skipped: 
 > Next lesson: 3
-> First tool: job-scout (yes)
+> Matches: job-scout
 > Notes: backup: later
 
 **Stopping.** I can say "stop" at any point. Save the progress file, commit, and reply in one line: "Saved. Run /brief:onboard to continue at <next step or lesson>." Then stop.
@@ -43,7 +43,15 @@ Templates for every file are in this plugin's `templates/` folder (`${CLAUDE_PLU
 
 ## 1. Interview (one group at a time)
 
-Before group 1, say in two or three plain lines what's about to happen: "I'll ask you five short groups of questions about you and your work, then write your Brief: a few files about you that Claude reads at the start of every chat, so you never explain yourself twice. Then a few short lessons. Say stop anytime."
+Before group 1 (on a fresh start, not on a resume), send this welcome, in my language, as the whole message: nothing before it (no "fresh start" or other status line). Then wait for my answer:
+
+> Welcome to Brief. It's a few private files about you and your work that every Claude chat reads first.
+> Day to day, that means you stop re-explaining yourself: Claude already knows your projects, your priorities and who's who. Later you can add tools that do work for you on a schedule, like a morning job scout.
+> First, five short groups of questions (about 10 minutes), then 8 short lessons, one message each. Say stop anytime and pick it up later.
+>
+> Ready? yes or later
+
+On "later", save the progress file and stop the same way as on "stop".
 
 1. **Who you are.** Name (or the name sessions should use), role, what you're aiming at right now (for example "ship X", "find a job", "grow Y"), the hours you're reachable, and the language. Ask the last one in these words: "What language should Claude use with you: answers here, and the summaries tools send you (like a morning brief or job leads)?" → `me.md`
 2. **Your projects.** For each: name, one line on what it is, where it stands now, and its repo and local folder if it has them. Say "that's all" when done. → one `projects/<name>.md` each, and one or two lines each in `CONTEXT.md`.
@@ -53,7 +61,7 @@ Before group 1, say in two or three plain lines what's about to happen: "I'll as
 
 After each group, show what you'll write in a few lines and fix it until I say it's right.
 
-**Goals that match a tool.** Keep `${CLAUDE_PLUGIN_ROOT}/tools-map.md` in mind through the interview. When my goal or a project matches a tool there (for example "find a job" → job-scout), don't ask whether it's a project and don't make one for it. Tell me in one or two plain lines that Brief has a tool for this and what it does, and ask: "Set it up after the interview? yes, later, or no". Note my answer in `.onboarding.md`. If the tool isn't in brief-tools yet, say it's coming and give the link the map lists.
+**Goals that match a tool.** Keep `${CLAUDE_PLUGIN_ROOT}/tools-map.md` in mind through the interview. When my goal or a project matches a tool there (for example "find a job" → job-scout), don't ask whether it's a project and don't make one for it. Tell me in one or two plain lines that Brief has a tool for this and what it does, and that a later lesson shows it with the other tools. Note it in `.onboarding.md` as "Matches: <tool>". No question, no setup steps and no long description during the interview.
 
 ## 2. Write the files
 
@@ -70,7 +78,7 @@ Then `git init`, and commit everything as `brief: first version`.
 
 ## 3. Private repo on GitHub (ask first)
 
-Ask: "Should I also keep it on GitHub, as a private repo only you can see? Then tools that run online, and Claude on your phone, can read it too. yes or no". On yes, check `gh auth status`; if `gh` is missing or signed out, tell me the one command to run myself and wait. Then `gh repo create <name> --private --source . --push` (default name `brief`). Never make it public. On no, leave it local and say that tools running online won't see it.
+Ask: "Should I also keep it on GitHub, as a private repo only you can see? Then tools that run online, and Claude on your phone, can read it too. yes or no". On yes, check `gh auth status`; if `gh` is missing or signed out, tell me the one command to run myself and wait. Then pick the name (default `brief`) and check it first: `gh repo view <owner>/<name>` (owner from `gh api user --jq .login`). If that repo already exists, say so plainly ("You already have a repo called <name> on GitHub, so I won't touch it"), suggest `brief-2` or a name I choose, and check the new name the same way. Never push into, add a remote to, or change an existing repo. Then `gh repo create <name> --private --source . --push`. Afterwards confirm with `gh repo view <owner>/<name> --json visibility --jq .visibility`: say "It's on GitHub as <owner>/<name>, private." only if it prints PRIVATE; if it doesn't, tell me at once and don't push anything more. Never make it public. On no, leave it local and say that tools running online won't see it.
 
 ## 4. Tell every session to read it (ask first)
 
@@ -84,14 +92,14 @@ Use the real folder path. If the line (or one pointing at the same folder) is al
 
 Say once: "Your Brief is ready. Now 8 short lessons on how it all works, one at a time. Say next, skip, stop, or ask me anything."
 
-If I said yes to a tool during the interview, set it up before lesson 1, following its "How to get it" in the tools map (I type any install command myself), and add it to `tools.md`. Then follow `${CLAUDE_PLUGIN_ROOT}/lessons.md` exactly: one lesson per message, in order, starting at the first lesson not done or skipped. Each lesson is 3 to 5 plain lines with one example from my own files, and ends with "Clear? Next, or ask me." Wait for my answer before the next lesson. Update the progress file after each one. Never paste a guide; name one only where the lesson says so, with its real path.
+Go straight into lesson 1: no tool question and no other suggestion between setup and the lessons. Lesson 3 shows every tool. Follow `${CLAUDE_PLUGIN_ROOT}/lessons.md` exactly: one lesson per message, in order, starting at the first lesson not done or skipped. Each lesson is 3 to 5 plain lines with one example from my own files, and ends with "Clear? Next, or ask me." Wait for my answer before the next lesson. Update the progress file after each one. Never paste a guide or show a plugin file path; offer a guide only as the lesson says ("Just ask: 'show me the … guide'"). When I later ask for a guide, show it from `${CLAUDE_PLUGIN_ROOT}/guides/`, in short parts.
 
 ## 6. Finish
 
 After lesson 8, mark everything done in the progress file, commit, and close in at most 4 lines:
 - where my Brief is and whether it's on GitHub,
 - "Tell any session 'update my Brief: …'",
-- "/brief:status shows what's happening; /brief:onboard reruns any lesson",
+- "Ask 'what's happening?' anytime, or 'teach me lesson <n> again'",
 - what I chose to do later (for example the backup), if anything.
 
 Then stop.

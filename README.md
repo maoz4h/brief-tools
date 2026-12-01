@@ -2,22 +2,26 @@
 
 Brief is a context layer for Claude Code: one private repo that says who you are, what you work on, who matters and what's waiting on you. Every session reads it first, so you stop explaining yourself. The tools here read it too, so their answers fit your work.
 
-## Start here: paste this one line
+## Start here
 
-You need Claude Code installed. Then paste this into your terminal:
+Pick the one you use. Either way, Brief installs for you in every folder and the onboarding walks you through the rest.
+
+**In the Claude desktop app:**
+1. In the Code tab, start a session in any folder and send: "Please run `claude plugin install brief --marketplace maoz4h/brief-tools`, then create the folder ~/Dev/brief." Allow the command when Claude asks.
+2. Start a new Code session in ~/Dev/brief and type `/brief:onboard`.
+
+**In the terminal:** paste this one line.
 
     claude plugin install brief --marketplace maoz4h/brief-tools && mkdir -p ~/Dev/brief && cd ~/Dev/brief && claude "/brief:onboard $PWD"
 
-It installs Brief for you in every folder, makes a folder for your Brief, and opens Claude there with the onboarding already running.
-
-Before the onboarding starts, Claude Code may show a few screens of its own:
+Claude Code may show a few screens of its own before the onboarding starts:
 - **Log in:** if you've never signed in, follow its login steps.
-- **Terminal setup:** if it asks about terminal setup (Option+Enter), choose "No, maybe later". Option 1 changes your Option key everywhere in Terminal.
-- **Trust this folder:** say yes. It's the empty folder the line just made.
+- **Terminal setup** (terminal only): if it asks about Option+Enter, choose "No, maybe later". Option 1 changes your Option key everywhere in Terminal.
+- **Trust this folder:** say yes. It's the empty folder you just made.
 
-Then just answer its questions; it walks you through the rest.
+What we checked: the desktop app runs the same Claude Code underneath and reads plugins from the same place (`~/.claude`), so both ways give the same install. We haven't tested a first install on a brand-new desktop app. A plugin only shows up in sessions started after the install, so if `/brief:onboard` isn't found, open another new session or restart the app.
 
-## Install by hand (if the line above doesn't work)
+## Install by hand (if neither works)
 
 In Claude Code:
 
@@ -33,7 +37,7 @@ The onboarding is a short interview that writes your Brief into a folder you cho
 
 | Tool | What it does | Install |
 |---|---|---|
-| brief | the base: `/brief:onboard` sets up your Brief and teaches it; `/brief:status` shows what's happening | `/plugin install brief@brief-tools` |
+| brief | the base: `/brief:onboard` sets up your Brief and teaches it; `/brief:status` shows what's happening; `/brief:add-tool` lists the tools and adds the ones you pick | `/plugin install brief@brief-tools` |
 | worth-it | paste a social-media link, get Focus, Later or Skip and what to do with it (code lives in maoz4h/worth-it-skill) | `/plugin install worth-it@brief-tools` |
 
 More tools are added one at a time.

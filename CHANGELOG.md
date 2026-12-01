@@ -1,5 +1,14 @@
 # Changelog
 
+## v2026.12.01-5
+- A short welcome before the first question: what Brief is, what you get day to day, and what's next. Lesson 1 now walks through your own files.
+- You just say what you want in plain words ("let's work on <project> again", "what's happening?", "show me the Brief tools"). Your main chat decides whether something needs its own session, and the lessons no longer ask you to memorize commands or show long file paths.
+- After setup the onboarding goes straight into the lessons. Lesson 3 shows every Brief tool (what it does, where it runs, how long setup takes), with the one that fits your goals first; pick one, several or none.
+- New `/brief:add-tool`: the same list anytime, and it sets up the ones you pick.
+- If you already have a GitHub repo called brief, the onboarding won't touch it: it asks for another name. It also confirms your new repo is private.
+- Using the Claude desktop app? A two-step start in the README: ask Claude to install Brief and make the folder, then open a new Code session there and type /brief:onboard.
+- Brief plugin 0.4.1: the onboarding works the same in the desktop app (installing a tool there, and where to type a secret).
+
 ## v2026.12.01-4
 - One line to start: paste it into your terminal and land inside the onboarding (no menus).
 - Brief plugin 0.4.0: the interview explains each new word the first time (Brief, session, tool, routine, repo, GitHub, commit, CLAUDE.md), and asks plainly which language Claude should use with you.
