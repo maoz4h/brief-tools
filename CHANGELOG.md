@@ -1,5 +1,8 @@
 # Changelog
 
+## v2026.12.01-17
+- Security, job-scout 0.1.3: cloud routines don't enforce a connector's "permitted tools" list (tested), so setup now also puts every Gmail tool that writes on the routine's disallowed tools, which routines do enforce. Already set up? Ask Claude to "add the Gmail write tools to my job-scout routine's disallowed tools" as the new setup says.
+
 ## v2026.12.01-16
 - Safer cloud runs: events-scout 0.1.3, newsletter 0.1.1 and job-scout 0.1.2 setups no longer check out brief-tools in your routine. The run downloads its instructions read only at the start, so nothing a web page or email says can make it write to a public repo. Already set up? Ask Claude to "update my <tool> routine to the read-only fetch" and it rewrites the routine's prompt and sources as the new setup says.
 
