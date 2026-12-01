@@ -48,6 +48,8 @@ More tools are added one at a time.
 
 ## Getting updates
 
+Recommended: turn on auto-update. Type `/plugin`, open Marketplaces, pick brief-tools and turn auto-update on; then Claude Code keeps Brief and your tools up to date by itself. inbox-zero is the exception: it follows a pinned copy in your own repo and changes only through `/inbox-zero:update`. To update by hand: `/plugin`, Marketplaces, brief-tools, Update marketplace, then start a new session. In a terminal: `claude plugin marketplace update brief-tools`, then `claude plugin update <tool>@brief-tools` for each tool, then restart Claude Code.
+
 Brief checks for you, so you don't need a GitHub account. When you ask your main chat "what's happening?", and once a week on its own, it looks for a Brief update or a new tool and tells you in one line ("Update: brief adds X. Update now?"). Nothing installs without your yes. Optional: if you have a GitHub account, watch [maoz4h/brief-tools](https://github.com/maoz4h/brief-tools) (Watch → Custom → Releases) to also get an email for each release.
 
 ## Privacy

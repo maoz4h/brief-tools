@@ -1,7 +1,10 @@
 # Changelog
 
+## v2026.12.01-21
+- Brief plugin 0.6.6: after you pick your tools, onboarding offers one optional, recommended step: turn on auto-update for brief-tools (`/plugin`, Marketplaces, brief-tools, auto-update on). It's off by default for marketplaces outside Anthropic's. inbox-zero is the exception: it follows its pinned copy and changes only through `/inbox-zero:update`. The README now says how to update by hand.
+
 ## v2026.12.01-20
-- worth-it: it now also opens what a post points to (a quoted post, a link card, the author's replies under it), so the verdict names the real tool or link. Update with `/plugin update worth-it@brief-tools`.
+- worth-it: it now also opens what a post points to (a quoted post, a link card, the author's replies under it), so the verdict names the real tool or link. Update with `/plugin`, Marketplaces, brief-tools, Update marketplace, then a new session (or in a terminal: `claude plugin marketplace update brief-tools`, then `claude plugin update worth-it@brief-tools`). Corrected in -21: `/plugin update` isn't a Claude Code command.
 
 ## v2026.12.01-19
 - Brief plugin 0.6.5: onboarding and `/brief:add-tool` now offer inbox-zero, after the other tools. The offer says up front that its setup includes a locked cloud environment and a trick-email test, and neither can be skipped.
