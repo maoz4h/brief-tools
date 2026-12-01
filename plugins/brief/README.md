@@ -57,4 +57,4 @@ Tell any session "update my Brief: ...". Every line carries a date; lines older 
 Brief checks for you, so you don't need a GitHub account. When you ask your main chat "what's happening?", and once a week on its own, it looks for a Brief update or a new tool and tells you in one line ("Update: brief adds X. Update now?"). Nothing installs without your yes. Brief's own rules (how sessions, notes and approvals work) live in the plugin, so they improve with each update too; your Brief's CLAUDE.md holds only your own preferences, and those win. Optional: if you have a GitHub account, watch [maoz4h/brief-tools](https://github.com/maoz4h/brief-tools) (Watch → Custom → Releases) to also get an email for each release.
 
 ## Add-ons
-worth-it (a buzz filter for social links) is available now; job-scout (a daily job scout) is next.
+Add a tool any time with `/brief:add-tool`: worth-it (a buzz filter for social links), events-scout (events near home), newsletter (a weekly digest from your Brief), job-scout (a daily job scout) and inbox-zero (an inbox and calendar adviser; its setup includes a locked cloud environment and a trick-email test, which can't be skipped).

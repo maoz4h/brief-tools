@@ -1,5 +1,8 @@
 # Changelog
 
+## v2026.12.01-19
+- Brief plugin 0.6.5: onboarding and `/brief:add-tool` now offer inbox-zero, after the other tools. The offer says up front that its setup includes a locked cloud environment and a trick-email test, and neither can be skipped.
+
 ## v2026.12.01-18
 - New tool: inbox-zero, a twice-daily inbox and calendar adviser. It reads your Gmail and all your calendars and tells you what needs you, what to archive (with the exact Gmail search), which filters to add, what to unsubscribe from, and what to prep for. It only recommends. Its routine runs in a cloud environment with no internet, every Gmail and Calendar write tool is blocked, it follows a pinned copy of the instructions in your own private repo, and a guard check watches its memory file. Ten trick emails ship with it, so you can test it on your own inbox. Install with `/plugin install inbox-zero@brief-tools`, then `/inbox-zero:setup`. Early: tried with a few people first.
 
