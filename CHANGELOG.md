@@ -1,5 +1,8 @@
 # Changelog
 
+## v2026.12.01-20
+- worth-it: it now also opens what a post points to (a quoted post, a link card, the author's replies under it), so the verdict names the real tool or link. Update with `/plugin update worth-it@brief-tools`.
+
 ## v2026.12.01-19
 - Brief plugin 0.6.5: onboarding and `/brief:add-tool` now offer inbox-zero, after the other tools. The offer says up front that its setup includes a locked cloud environment and a trick-email test, and neither can be skipped.
 
