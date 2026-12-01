@@ -10,12 +10,15 @@ In Claude Code:
     /plugin install brief@brief-tools
     /brief:onboard
 
-`/brief:onboard` interviews you (five short groups), then writes `CONTEXT.md`, `me.md`, `projects/` and `tools.md` into a folder you choose (default `~/Dev/brief`). With your yes, it makes that folder a private GitHub repo and adds one line to your `~/.claude/CLAUDE.md` so every session reads it.
+`/brief:onboard` interviews you (five short groups), then writes `CONTEXT.md`, `me.md`, `projects/`, `tools.md` and `AGENTS.md` into a folder you choose (default `~/Dev/brief`). With your yes, it makes that folder a private GitHub repo and adds one line to your `~/.claude/CLAUDE.md` so every session reads it.
 
 ## What it never does
 - Write secrets: no passwords, keys, tokens or account numbers.
 - Store family or money details you didn't choose to share.
 - Create a repo, or change your global settings, without asking.
+
+## Not locked in
+Your Brief is plain markdown in Git, and an AGENTS.md points other agents (Codex, Gemini CLI, Cursor) at the same rules. If you ever leave Claude Code, guides/leaving-claude-code.md says what moves where, what you lose and roughly how long it takes.
 
 ## Keeping it fresh
 Tell any session "update my Brief: ...". Every line carries a date; lines older than 30 days get checked before they're trusted.

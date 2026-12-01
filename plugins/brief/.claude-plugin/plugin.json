@@ -1,6 +1,6 @@
 {
   "name": "brief",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Your context layer for Claude Code: one private repo that says who you are, what you work on and what's waiting on you, read at the start of every session. Run /brief:onboard to set it up.",
   "license": "MIT",
   "author": {

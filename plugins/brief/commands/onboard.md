@@ -39,6 +39,7 @@ In the folder:
 - `projects/<name>.md`: one per project, lowercase with dashes, under about 150 lines, with the fixed sections in `templates/project.md`.
 - `tools.md`: copy `templates/tools.md`. It starts empty; each Brief tool I add later fills in its own section.
 - `README.md`: two lines: what this folder is, and "keep it private".
+- `AGENTS.md`: copy `templates/AGENTS.md` as is, so Codex, Gemini CLI, Cursor and other agents read the same rules.
 
 Then `git init`, and commit everything as `brief: first version`.
 
@@ -56,10 +57,11 @@ Use the real folder path. If the line (or one pointing at the same folder) is al
 
 ## 5. Finish
 
-Tell me in at most 6 lines:
+Tell me in at most 7 lines:
 - what was written and where (file list),
 - whether it's on GitHub,
 - how to keep it fresh: "tell any session 'update my Brief: …'", and the 30-day rule (check old lines before trusting them),
 - that more Brief tools (a day-to-day guide, worth-it, job-scout) come as separate add-ons.
+- that if you ever want to leave Claude Code, `${CLAUDE_PLUGIN_ROOT}/guides/leaving-claude-code.md` says what moves where, what's lost and the effort (give the real path).
 
 Then stop.
