@@ -1,0 +1,64 @@
+name: Guard
+
+# Checks every push, outside the agent's reach. A failed run emails the repo
+# owner (GitHub's own failure mail). It uses guard.py as it was BEFORE the push,
+# so a run that changed plugin/guard.py can't weaken its own check.
+# A run may change only STATE.md. Any other changed path fails on purpose: that
+# is expected when you ran /inbox-zero:update or edited a file yourself.
+# Limit: GitHub runs this file as it is in the pushed commit, so a push that
+# edits or deletes it skips the check. Setup checks that the routine can't push
+# workflow files; this check also fails if guard.yml changed.
+on:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the push
+        env:
+          BEFORE: ${{ github.event.before }}
+          FORCED: ${{ github.event.forced }}
+        run: |
+          set -u
+          fail=0
+          zero=0000000000000000000000000000000000000000
+          if [ "$BEFORE" = "$zero" ]; then
+            echo "guard: new branch; checking STATE.md on its own."
+            python3 plugin/guard.py STATE.md --no-before || fail=1
+            exit $fail
+          fi
+          if [ "$FORCED" = "true" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null || ! git merge-base --is-ancestor "$BEFORE" HEAD; then
+            echo "guard: this push rewrote history (force push). The run never does that; check the repo."
+            exit 1
+          fi
+          changed=$(git diff --name-only "$BEFORE" HEAD)
+          other=$(echo "$changed" | grep -vx 'STATE.md' | grep -v '^$' || true)
+          if [ -n "$other" ]; then
+            echo "guard: this push changed files other than STATE.md:"
+            echo "$other" | sed 's/^/  /'
+            echo "Expected only if you ran /inbox-zero:update or edited them yourself; otherwise the run wrote outside its memory."
+            fail=1
+          fi
+          if git cat-file -e "$BEFORE:plugin/guard.py" 2>/dev/null; then
+            git show "$BEFORE:plugin/guard.py" > /tmp/guard.py
+          else
+            cp plugin/guard.py /tmp/guard.py
+          fi
+          if echo "$changed" | grep -qx 'STATE.md'; then
+            if git cat-file -e "$BEFORE:STATE.md" 2>/dev/null; then
+              git show "$BEFORE:STATE.md" > /tmp/state-before.md
+              python3 /tmp/guard.py STATE.md --before /tmp/state-before.md || fail=1
+            else
+              python3 /tmp/guard.py STATE.md --no-before || fail=1
+            fi
+          fi
+          exit $fail

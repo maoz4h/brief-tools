@@ -33,6 +33,11 @@
       "name": "job-scout",
       "source": "./plugins/job-scout",
       "description": "A daily job scout for senior tech roles (built for Israel's sources): reads public job boards, your target companies and LinkedIn alerts, scores new roles against your profile, and sends only the strong ones. Read only. Your profile and leads stay in your own private repo. Start with /job-scout:setup."
+    },
+    {
+      "name": "inbox-zero",
+      "source": "./plugins/inbox-zero",
+      "description": "A twice-daily inbox and calendar adviser: reads your Gmail and calendars and tells you what needs you, what to archive, filter or unsubscribe, and what to prep for. It recommends; you act. Runs in a locked cloud environment with no write tools, and your mail memory stays in your own private repo. Start with /inbox-zero:setup."
     }
   ]
 }

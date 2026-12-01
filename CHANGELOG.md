@@ -1,5 +1,8 @@
 # Changelog
 
+## v2026.12.01-18
+- New tool: inbox-zero, a twice-daily inbox and calendar adviser. It reads your Gmail and all your calendars and tells you what needs you, what to archive (with the exact Gmail search), which filters to add, what to unsubscribe from, and what to prep for. It only recommends. Its routine runs in a cloud environment with no internet, every Gmail and Calendar write tool is blocked, it follows a pinned copy of the instructions in your own private repo, and a guard check watches its memory file. Ten trick emails ship with it, so you can test it on your own inbox. Install with `/plugin install inbox-zero@brief-tools`, then `/inbox-zero:setup`. Early: tried with a few people first.
+
 ## v2026.12.01-17
 - Security, job-scout 0.1.3: cloud routines don't enforce a connector's "permitted tools" list (tested), so setup now also puts every Gmail tool that writes on the routine's disallowed tools, which routines do enforce. Already set up? Ask Claude to "add the Gmail write tools to my job-scout routine's disallowed tools" as the new setup says.
 
