@@ -2,13 +2,30 @@
 
 Your context layer for Claude Code. One private folder says who you are, what you work on, who matters and what's waiting on you. Every session reads it first, so you stop explaining yourself.
 
-## Install
+## Start here: paste this one line
+
+You need Claude Code installed. Then paste this into your terminal:
+
+    claude plugin install brief --marketplace maoz4h/brief-tools && mkdir -p ~/Dev/brief && cd ~/Dev/brief && claude "/brief:onboard $PWD"
+
+It installs Brief for you in every folder, makes a folder for your Brief, and opens Claude there with the onboarding already running.
+
+Before the onboarding starts, Claude Code may show a few screens of its own:
+- **Log in:** if you've never signed in, follow its login steps.
+- **Terminal setup:** if it asks about terminal setup (Option+Enter), choose "No, maybe later". Option 1 changes your Option key everywhere in Terminal.
+- **Trust this folder:** say yes. It's the empty folder the line just made.
+
+Then just answer its questions; it walks you through the rest.
+
+## Install by hand (if the line above doesn't work)
 
 In Claude Code:
 
     /plugin marketplace add maoz4h/brief-tools
     /plugin install brief@brief-tools
     /brief:onboard
+
+When `/plugin install` shows a menu, choose the first option, "Install for you (user scope)", so Brief works in every folder. (The other options limit a plugin to one project, which suits tools a team shares in a repo, not your Brief.)
 
 `/brief:onboard` interviews you (five short groups), writes `CONTEXT.md`, `me.md`, `projects/`, `tools.md` and `AGENTS.md` into a folder you choose (default `~/Dev/brief`). With your yes, it makes that folder a private GitHub repo and adds one line to your `~/.claude/CLAUDE.md` so every session reads it. Then it teaches you how it all works in 8 short lessons, one message at a time: say next, skip, stop, or ask. Stop anytime; run `/brief:onboard` again to continue where you left off.
 

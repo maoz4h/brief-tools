@@ -24,6 +24,7 @@ If the folder has a `CONTEXT.md` but no `.onboarding.md`, ask: "Brief already he
 > Lessons done: 1, 2
 > Lessons skipped: 
 > Next lesson: 3
+> First tool: job-scout (yes)
 > Notes: backup: later
 
 **Stopping.** I can say "stop" at any point. Save the progress file, commit, and reply in one line: "Saved. Run /brief:onboard to continue at <next step or lesson>." Then stop.
@@ -38,16 +39,21 @@ Templates for every file are in this plugin's `templates/` folder (`${CLAUDE_PLU
 - **Date every line.** Each bullet ends with today's date as `(YYYY-MM-DD)`, and each file has `Updated: YYYY-MM-DD` at the top.
 - **Nothing outward without my yes.** Creating a GitHub repo and editing my global `~/.claude/CLAUDE.md` each need an explicit yes in chat.
 - Write the files in English unless I ask for another language. Talk to me in the language I write in.
+- **Plain words.** I may be new to all of this. The first time you use one of these words with me, add a few plain words in brackets, once only: Brief (a few files about you that Claude reads first), session (one Claude Code chat), tool (an add-on that does one job for you, like a daily job scout), routine (a tool that runs by itself on a schedule), repo (a folder with its history, kept by git), GitHub (where a repo can be kept online, private to you), commit (a saved version of the files), CLAUDE.md (the instructions file Claude reads at the start). Don't use any other jargon; if you must, explain it the same way.
 
 ## 1. Interview (one group at a time)
 
-1. **Who you are.** Name (or the name sessions should use), role, what you're aiming at right now (for example "ship X", "find a job", "grow Y"), the hours you're reachable, and the language you want reports in. → `me.md`
+Before group 1, say in two or three plain lines what's about to happen: "I'll ask you five short groups of questions about you and your work, then write your Brief: a few files about you that Claude reads at the start of every chat, so you never explain yourself twice. Then a few short lessons. Say stop anytime."
+
+1. **Who you are.** Name (or the name sessions should use), role, what you're aiming at right now (for example "ship X", "find a job", "grow Y"), the hours you're reachable, and the language. Ask the last one in these words: "What language should Claude use with you: answers here, and the summaries tools send you (like a morning brief or job leads)?" → `me.md`
 2. **Your projects.** For each: name, one line on what it is, where it stands now, and its repo and local folder if it has them. Say "that's all" when done. → one `projects/<name>.md` each, and one or two lines each in `CONTEXT.md`.
 3. **Priorities and open decisions.** What matters most this month, in order; what you're still deciding. → top of `CONTEXT.md` and "Open decisions".
-4. **People.** Who sessions should recognize: colleagues, partners, clients (first name and role is enough). Then the one question about home. → `me.md` "People".
-5. **How sessions should talk to you.** Short or detailed, one question at a time or several, how to end a reply, anything that annoys you. → `me.md` "How to work with me".
+4. **People.** Who Claude should recognize when you mention them: colleagues, partners, clients (first name and role is enough). Then the one question about home. → `me.md` "People".
+5. **How Claude should talk to you.** Short or detailed, one question at a time or several, how to end a reply, anything that annoys you. → `me.md` "How to work with me".
 
 After each group, show what you'll write in a few lines and fix it until I say it's right.
+
+**Goals that match a tool.** Keep `${CLAUDE_PLUGIN_ROOT}/tools-map.md` in mind through the interview. When my goal or a project matches a tool there (for example "find a job" → job-scout), don't ask whether it's a project and don't make one for it. Tell me in one or two plain lines that Brief has a tool for this and what it does, and ask: "Set it up after the interview? yes, later, or no". Note my answer in `.onboarding.md`. If the tool isn't in brief-tools yet, say it's coming and give the link the map lists.
 
 ## 2. Write the files
 
@@ -64,11 +70,11 @@ Then `git init`, and commit everything as `brief: first version`.
 
 ## 3. Private repo on GitHub (ask first)
 
-Ask: "Make it a private GitHub repo, so cloud routines and your phone can read it? yes or no". On yes, check `gh auth status`; if `gh` is missing or signed out, tell me the one command to run myself and wait. Then `gh repo create <name> --private --source . --push` (default name `brief`). Never make it public. On no, leave it local and say cloud tools won't see it.
+Ask: "Should I also keep it on GitHub, as a private repo only you can see? Then tools that run online, and Claude on your phone, can read it too. yes or no". On yes, check `gh auth status`; if `gh` is missing or signed out, tell me the one command to run myself and wait. Then `gh repo create <name> --private --source . --push` (default name `brief`). Never make it public. On no, leave it local and say that tools running online won't see it.
 
 ## 4. Tell every session to read it (ask first)
 
-Show me this line and ask whether to add it to my global CLAUDE.md: `$CLAUDE_CONFIG_DIR/CLAUDE.md` if that variable is set (check with `echo $CLAUDE_CONFIG_DIR`), else `~/.claude/CLAUDE.md`. Create the file if missing; append, never replace:
+Explain in one line first: "CLAUDE.md is the instructions file Claude reads at the start of every chat. One line there makes every chat read your Brief." Then show me this line and ask whether to add it to my global CLAUDE.md: `$CLAUDE_CONFIG_DIR/CLAUDE.md` if that variable is set (check with `echo $CLAUDE_CONFIG_DIR`), else `~/.claude/CLAUDE.md`. Create the file if missing; append, never replace:
 
 > At the start of a session, read <folder>/CONTEXT.md (my projects, people, priorities and open decisions). Open me.md or a projects/ file only when the task needs it. Read only: don't change Brief unless I ask.
 
@@ -78,7 +84,7 @@ Use the real folder path. If the line (or one pointing at the same folder) is al
 
 Say once: "Your Brief is ready. Now 8 short lessons on how it all works, one at a time. Say next, skip, stop, or ask me anything."
 
-Then follow `${CLAUDE_PLUGIN_ROOT}/lessons.md` exactly: one lesson per message, in order, starting at the first lesson not done or skipped. Each lesson is 3 to 5 plain lines with one example from my own files, and ends with "Clear? Next, or ask me." Wait for my answer before the next lesson. Update the progress file after each one. Never paste a guide; name one only where the lesson says so, with its real path.
+If I said yes to a tool during the interview, set it up before lesson 1, following its "How to get it" in the tools map (I type any install command myself), and add it to `tools.md`. Then follow `${CLAUDE_PLUGIN_ROOT}/lessons.md` exactly: one lesson per message, in order, starting at the first lesson not done or skipped. Each lesson is 3 to 5 plain lines with one example from my own files, and ends with "Clear? Next, or ask me." Wait for my answer before the next lesson. Update the progress file after each one. Never paste a guide; name one only where the lesson says so, with its real path.
 
 ## 6. Finish
 
