@@ -17,6 +17,9 @@ If `config.md` names a feedback folder (a repo and a path), read the files there
 - **Privacy:** never put a name, an age, or anything personal from `profile.md` into a query. Place and topic words only.
 - Keep only events with a date inside the window, a place inside the radius, and a page you could read.
 
+## 3b. Adding a source
+The user can add a source any time by saying "add <link> as a source" in a chat (or `/events-scout:run add <link>`). Open it (`curl -sL -A "Mozilla/5.0"` or WebFetch). If it loads and lists dated events, add a dated line to `sources.md` with what it lists and any quirk, commit, and say so. If it doesn't load or has no dated events, say that plainly and don't add it.
+
 ## 4. Pick
 3 to 8 picks (or the number in `profile.md`), fewer in a thin week. Each must fit `profile.md` and `feedback.md`. Skip what's in `seen.md`, sold out on the day you run, or too far. Prefer things worth leaving the house for over routine weekly classes.
 

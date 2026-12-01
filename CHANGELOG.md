@@ -1,5 +1,8 @@
 # Changelog
 
+## v2026.12.01-11
+- events-scout 0.1.1: add a source any time. Say "add <link> as a source" in a chat, or run `/events-scout:run add <link>`. It opens the page, keeps it if it lists dated events, and tells you if it didn't.
+
 ## v2026.12.01-10
 - New tool: events-scout. Once a week it finds events near your home for the coming week (things to do with the kids, concerts, stand-up, talks), skips what you've seen and learns your taste from your ratings. Your profile and picks stay in your own private repo. Install with `/plugin install events-scout@brief-tools`, then `/events-scout:setup`.
 - Brief plugin 0.6.2: `/brief:add-tool` lists events-scout.

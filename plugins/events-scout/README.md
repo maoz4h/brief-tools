@@ -12,3 +12,5 @@ Once a week it finds events near your home for the coming week: things to do wit
     /events-scout:setup
 
 Setup is a short interview (about 15 minutes), then it finds the event sources for your town, schedules the weekly run and runs it once so you can rate the first picks. Run it by hand any time with `/events-scout:run`.
+
+Add a source any time: say "add <link> as a source" in a chat, or run `/events-scout:run add <link>`. It opens the page, keeps it if it lists dated events, and tells you if it didn't.
