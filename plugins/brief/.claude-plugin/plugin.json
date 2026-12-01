@@ -1,6 +1,6 @@
 {
   "name": "brief",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "description": "Your context layer for Claude Code: one private repo every session reads first. /brief:onboard sets it up and teaches you how it works, one short lesson at a time; /brief:status shows what's happening.",
   "license": "MIT",
   "author": {

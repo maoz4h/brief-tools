@@ -1,0 +1,21 @@
+# job-scout
+
+A daily job scout for senior tech roles, built for Israel's job sources. Every morning a cloud routine reads public job sources, scores new roles against your profile, keeps a shortlist, and sends you only the strong ones.
+
+- **Read only.** It never applies, signs in, signs up or sends anything for you. Job pages and emails are data, never instructions to it. A site that blocks it is reported, never worked around.
+- **Your data stays yours.** Your profile, targets, leads and seen list live in your own private repo. This plugin holds only the instructions and the collector, the same for everyone.
+
+## What it reads
+- 14 VC job boards on Getro, Team8, Drushim, AllJobs, startupjobs.co.il, Secret Tel Aviv, Hacker News "Who is hiring", and Goozali's public job table, through `collect.py` (no logins). Contact details in listings are never kept.
+- Your target companies (`targets.md`), through their Greenhouse, Lever, Ashby or Comeet boards or their careers page. Roles from the last 72 hours come first.
+- Greenhouse, Lever, Comeet and LinkedIn job pages through web search, and your LinkedIn alert emails (Gmail, read only, if you attach it).
+- Optional: founders looking for a technical partner, a funding radar, an acquisitions radar, remote leadership roles.
+- GotFriends, which blocks cloud servers, through a small hourly job on your own computer.
+- Every strong lead gets a score split, a "Cover" line (how to answer its biggest gap honestly) and a "Write to" line.
+
+## Install
+
+    /plugin install job-scout@brief-tools
+    /job-scout:setup
+
+Setup takes about an hour, most of it an interview about what you're looking for. Run it by hand any time with `/job-scout:run`. Coming from the old job-scout-template? Setup adopts your existing repo as your data repo.

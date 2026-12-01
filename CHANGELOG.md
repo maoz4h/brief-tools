@@ -1,5 +1,8 @@
 # Changelog
 
+## v2026.12.01-14
+- New tool: job-scout is now a brief-tools plugin. Every morning it reads public job boards, your target companies and your LinkedIn alerts, scores new senior roles against your profile, and sends only the strong ones. Read only; your profile and leads stay in your own private repo. Install with `/plugin install job-scout@brief-tools`, then `/job-scout:setup`. Already using job-scout-template? Setup adopts your repo; the template is archived. Brief plugin 0.6.4: `/brief:add-tool` installs it from here.
+
 ## v2026.12.01-13
 - New tool: newsletter. Once a week it reads your Brief, searches the past week and writes 3 to 6 items that would change something for you, each with ideas for your own work and how to use it. Your issues and ratings stay in your own private repo. Install with `/plugin install newsletter@brief-tools`, then `/newsletter:setup`. Brief plugin 0.6.3: `/brief:add-tool` lists it.
 

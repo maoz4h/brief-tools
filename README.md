@@ -41,6 +41,7 @@ The onboarding is a short interview that writes your Brief into a folder you cho
 | worth-it | paste a social-media link, get Focus, Later or Skip and what to do with it (code lives in maoz4h/worth-it-skill) | `/plugin install worth-it@brief-tools` |
 | events-scout | once a week, 3 to 8 events near home for the coming week; learns your taste from your ratings; your profile stays in your own private repo | `/plugin install events-scout@brief-tools`, then `/events-scout:setup` |
 | newsletter | a weekly personal newsletter picked from your Brief: 3 to 6 new things that would change something for you, with ideas and how to use each; your issues stay in your own private repo | `/plugin install newsletter@brief-tools`, then `/newsletter:setup` |
+| job-scout | a daily job scout for senior tech roles (Israel's sources): scores new roles against your profile and sends only the strong ones; read only; your profile and leads stay in your own private repo | `/plugin install job-scout@brief-tools`, then `/job-scout:setup` |
 
 More tools are added one at a time.
 
