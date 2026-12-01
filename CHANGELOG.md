@@ -1,5 +1,9 @@
 # Changelog
 
+## v2026.12.01-10
+- New tool: events-scout. Once a week it finds events near your home for the coming week (things to do with the kids, concerts, stand-up, talks), skips what you've seen and learns your taste from your ratings. Your profile and picks stay in your own private repo. Install with `/plugin install events-scout@brief-tools`, then `/events-scout:setup`.
+- Brief plugin 0.6.2: `/brief:add-tool` lists events-scout.
+
 ## v2026.12.01-9
 - Brief plugin 0.6.1: new rule: a tool you build yourself stays yours. Its code lives in your own repo, its data in your private folder, and it goes in your own tools.md. Claude never pushes to or opens a pull request on brief-tools unless you ask to share it and say yes to the draft.
 
