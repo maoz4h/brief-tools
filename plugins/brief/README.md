@@ -1,6 +1,6 @@
 # Brief
 
-Your context layer for Claude Code. One private folder says who you are, what you work on, who matters and what's waiting on you. Every session reads it first, so you stop explaining yourself.
+Brief is how you get the most out of Claude without repeating yourself. It's a few private files about you: your work, your projects, your priorities and how you like to work. Every Claude chat reads them first, so answers fit you from the first message, not the fifth. On top of it you can add tools that work for you on a schedule, like a job scout that checks the boards every morning. They're plain files you own; if you move to another AI tool, they come with you.
 
 ## Start here
 

@@ -1,5 +1,8 @@
 # Changelog
 
+## v2026.12.01-6
+- Brief plugin 0.4.2: a new welcome that says what Brief is for: the most out of Claude without repeating yourself, answers that fit you from the first message, tools that work for you on a schedule, and plain files you own that come with you if you move to another AI tool. The READMEs open with the same words.
+
 ## v2026.12.01-5
 - A short welcome before the first question: what Brief is, what you get day to day, and what's next. Lesson 1 now walks through your own files.
 - You just say what you want in plain words ("let's work on <project> again", "what's happening?", "show me the Brief tools"). Your main chat decides whether something needs its own session, and the lessons no longer ask you to memorize commands or show long file paths.

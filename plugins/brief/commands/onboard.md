@@ -43,11 +43,13 @@ Templates for every file are in this plugin's `templates/` folder (`${CLAUDE_PLU
 
 ## 1. Interview (one group at a time)
 
-Before group 1 (on a fresh start, not on a resume), send this welcome, in my language, as the whole message: nothing before it (no "fresh start" or other status line). Then wait for my answer:
+Before group 1 (on a fresh start, not on a resume), send this welcome exactly (translated only if I write in another language), as the whole message: nothing before it (no "fresh start" or other status line). Then wait for my answer:
 
-> Welcome to Brief. It's a few private files about you and your work that every Claude chat reads first.
-> Day to day, that means you stop re-explaining yourself: Claude already knows your projects, your priorities and who's who. Later you can add tools that do work for you on a schedule, like a morning job scout.
-> First, five short groups of questions (about 10 minutes), then 8 short lessons, one message each. Say stop anytime and pick it up later.
+> Welcome to Brief. It's how you get the most out of Claude without repeating yourself.
+> Brief is a few private files about you: your work, your projects, your priorities and how you like to work. Every Claude chat reads them first, so answers fit you from the first message, not the fifth.
+> On top of it you can add tools that work for you on a schedule, like a job scout that checks the boards every morning.
+> They're plain files you own. If you move to another AI tool, they come with you.
+> First, five short groups of questions (about 10 minutes), then 8 short lessons. Say stop anytime.
 >
 > Ready? yes or later
 
