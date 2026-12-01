@@ -1,5 +1,8 @@
 # Changelog
 
+## v2026.12.01-16
+- Safer cloud runs: events-scout 0.1.3, newsletter 0.1.1 and job-scout 0.1.2 setups no longer check out brief-tools in your routine. The run downloads its instructions read only at the start, so nothing a web page or email says can make it write to a public repo. Already set up? Ask Claude to "update my <tool> routine to the read-only fetch" and it rewrites the routine's prompt and sources as the new setup says.
+
 ## v2026.12.01-15
 - job-scout 0.1.1: the score split moves to its own line under each lead, so notification messages show a clean title.
 
