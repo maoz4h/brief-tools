@@ -1,5 +1,8 @@
 # Changelog
 
+## v2026.12.02
+- Brief plugin 0.6.7: a new rule for code. When you ask for a change in one of your own repos that has tests, Claude works on a branch, runs the tests until they pass, does a code review and a security review, and opens a pull request that starts with your request. Then it asks "Merge? yes or no" and merges only on your yes. To turn it off in a repo, say "no build loop in <repo>".
+
 ## v2026.12.01-21
 - Brief plugin 0.6.6: after you pick your tools, onboarding offers one optional, recommended step: turn on auto-update for brief-tools (`/plugin`, Marketplaces, brief-tools, auto-update on). It's off by default for marketplaces outside Anthropic's. inbox-zero is the exception: it follows its pinned copy and changes only through `/inbox-zero:update`. The README now says how to update by hand.
 
