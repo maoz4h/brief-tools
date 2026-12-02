@@ -16,7 +16,11 @@ Brief is also a way of working with Claude: one main chat you talk to, separate 
 
 **Nothing is left only in a chat.** Before a project session ends, it writes a short notes file in that repo (decisions, open questions, where it stopped) so the next session picks up from there. When work wraps up, Claude offers to save what it learned into your Brief and shows each change first. Say "remember this" any time.
 
-**Context stays light.** Every chat reads one short summary file; a project's details are opened only when the task needs them. Once a week, the main chat moves what matters from the conversation into your Brief, lists what's waiting on you, and asks whether to clear the chat.
+**A file for every subject.** Your Brief is a private repo, not a chat history. Each project or subject you work on gets its own file: what it is, where it stands, the decisions made and the ones still open, with a date on every line. When a new subject comes up, Brief offers to start its file. Every chat reads one short summary, and a subject's file is opened only when the task needs it. So the details don't crowd the chat, and they aren't lost when a chat ends.
+
+**Your tools add to it.** Each tool you set up writes into your Brief what it does, when it runs and where its data lives, so every chat knows about it. Some tools also read your Brief: the newsletter picks what to tell you by your projects.
+
+**Context stays light.** Once a week, the main chat moves what matters from the conversation into your Brief, lists what's waiting on you, and asks whether to clear the chat.
 
 **Changes get checked.** When something that runs for you changes (a tool, a routine, your setup), Brief writes down what to look at and a date. On that date your main chat tells you whether it got worse or not, and anything worse is undone before anything new goes in, unless you say to keep it.
 

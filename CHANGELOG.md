@@ -1,5 +1,8 @@
 # Changelog
 
+## v2026.12.02-4
+- The README now says how your Brief keeps a file for every subject (read only when a task needs it, never lost when a chat ends), and how the tools you add write themselves into it. No change to the plugins.
+
 ## v2026.12.02-3
 - The README now explains how you work with Brief: one main chat, separate sessions for real work that report back and get archived, the code loop, notes so nothing is left only in a chat, a weekly tidy-up that keeps chats light, and checks that nothing got worse. No change to the plugins.
 
