@@ -1,6 +1,14 @@
 # brief-tools
 
-Brief is how you get the most out of Claude without repeating yourself. It's a few private files about you: your work, your projects, your priorities and how you like to work. Every Claude chat reads them first, so answers fit you from the first message, not the fifth. On top of it you can add tools that work for you on a schedule, like a job scout that checks the boards every morning. They're plain files you own; if you move to another AI tool, they come with you.
+Claude forgets you between chats. Brief fixes that.
+
+You set it up once, in a short interview. After that, every Claude Code chat starts out knowing your work, your projects, the people around you and how you like answers, so you stop pasting the same background in.
+
+It stays current. When a chat turns up something new ("I started a new job"), Brief offers to save it and shows you each change first. No fact about you goes in without your yes, unless you let it record small ones on its own, like a merged pull request.
+
+Add tools that work for you on a schedule, like a job scout that checks the boards every morning. When a tool or routine changes, Brief writes down what to look at and checks back on a set date, so you hear if it got worse.
+
+It's plain files in a folder you own, not memory locked inside one app. You can read and edit them, your scheduled tools read them too, and if you move to another AI tool they come with you.
 
 ## Start here
 
@@ -37,7 +45,7 @@ The onboarding is a short interview that writes your Brief into a folder you cho
 
 | Tool | What it does | Install |
 |---|---|---|
-| brief | the base: `/brief:onboard` sets up your Brief and teaches it; `/brief:status` shows what's happening; `/brief:add-tool` lists the tools and adds the ones you pick | `/plugin install brief@brief-tools` |
+| brief | the base: `/brief:onboard` sets up your Brief and teaches it; `/brief:status` shows what's happening; `/brief:remember` writes what a session learned into your Brief, after you see each change; `/brief:add-tool` lists the tools and adds the ones you pick | `/plugin install brief@brief-tools` |
 | worth-it | paste a social-media link, get Focus, Later or Skip and what to do with it (code lives in maoz4h/worth-it-skill) | `/plugin install worth-it@brief-tools` |
 | events-scout | once a week, 3 to 8 events near home for the coming week; learns your taste from your ratings; your profile stays in your own private repo | `/plugin install events-scout@brief-tools`, then `/events-scout:setup` |
 | newsletter | a weekly personal newsletter picked from your Brief: 3 to 6 new things that would change something for you, with ideas and how to use each; your issues stay in your own private repo | `/plugin install newsletter@brief-tools`, then `/newsletter:setup` |
@@ -54,7 +62,7 @@ Brief checks for you, so you don't need a GitHub account. When you ask your main
 
 ## Privacy
 
-Nothing personal ships in this repo. Your Brief stays in your own private folder or repo; no tool here sends it anywhere.
+Nothing personal ships in this repo. Your Brief stays in your own private folder or repo; no tool here sends it anywhere. Brief never sends anything on its own; onboarding offers one optional public note to Brief's maker (an issue titled "Installed Brief" with only the Brief version and the names of the tools you picked), and opens it only after you see the exact text and say yes.
 
 ## License
 

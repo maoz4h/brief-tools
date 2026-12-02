@@ -40,6 +40,7 @@ When `/plugin install` shows a menu, choose the first option, "Install for you (
 
 ## Knowing what's happening
 - `/brief:add-tool` lists every Brief tool and sets up the ones you pick.
+- `/brief:remember` writes what a session learned into your Brief. It shows every change first and writes only what you approve; say "remember this" anytime, and Claude offers it when work wraps up.
 - `/brief:status` lists each tool, where it runs (your computer or the cloud), its schedule, its last run and result, and what's waiting on you. It only reads, and says so when it can't check something.
 - guides/how-to-work.md is the day-to-day habit: one main chat that starts a session per piece of work, notes before a session ends, a weekly clean-up, and approvals only from you.
 

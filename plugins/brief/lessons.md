@@ -5,11 +5,11 @@ Used by `/brief:onboard` after it builds the user's Brief. One lesson per messag
 Answers: "next" (or "yes", "clear", "ok") moves on. "skip" moves on and marks the lesson skipped. "stop" saves progress and ends. Anything else is a question: answer it in a few lines, then ask "Clear? Next, or ask me." again.
 
 ## 1. Your Brief, file by file
-Don't repeat the welcome's pitch. Show their real files and what each is for, one short line each, quoting one real line from CONTEXT.md: CONTEXT.md (the short page every chat reads first), me.md (you, your people, how you like to be talked to), projects/ (one file per project, opened only when a task needs it), tools.md (the tools you've added). Then: every line has a date, and old lines get checked before anyone relies on them. To change anything, just say "update my Brief: ...".
+Don't repeat the welcome's pitch. Show their real files and what each is for, one short line each, quoting one real line from CONTEXT.md: CONTEXT.md (the short page every chat reads first), me.md (you, your people, how you like to be talked to), projects/ (one file per project, opened only when a task needs it), tools.md (the tools you've added). Then: every line has a date, and old lines get checked before anyone relies on them. To change anything, just say "update my Brief: ...", or "remember this" at the end of any chat: Claude shows each change before writing it.
 Example: a real CONTEXT.md line, with "every new chat already knows this".
 
 ## 2. How to work
-Teach: keep one main chat, opened in your Brief folder, and just tell it what you want in plain words. It decides how to handle it: quick questions and small changes it does right there; real work on a project goes to a separate session of its own, which reports back to the main chat. You never have to ask for that or remember how. Each session leaves a short notes file in its project before it ends, so the next one picks up where it stopped. Once a week the main chat tidies up: it moves what matters into your Brief and asks you before clearing itself.
+Teach: keep one main chat, opened in your Brief folder, and just tell it what you want in plain words. It decides how to handle it: quick questions and small changes it does right there; real work on a project goes to a separate session of its own, which reports back to the main chat. You never have to ask for that or remember how. Each session leaves a short notes file in its project before it ends, so the next one picks up where it stopped. When work wraps up, Claude also offers to remember what matters in your Brief, and shows you each change first. Once a week the main chat tidies up: it moves what matters into your Brief and asks you before clearing itself.
 Example, almost word for word, with one of their projects: "When you pick the <project> project back up, just say this in your main chat: 'let's work on <project> again.' The main chat will decide if it needs its own session."
 Guide offer (last line before the usual ending): Want the full guide? Just ask: "show me the how-to-work guide".
 
@@ -38,4 +38,4 @@ Example: whether their Brief is on GitHub yet (from step 3 of the setup).
 Ask: "Want me to set up the settings repo now, later, or never?" Now: walk them through it in a later message, one step at a time, asking before creating the private repo. Later or never: note it in the progress file and move on.
 
 ## 8. Leaving Claude Code
-One line only: "If you ever want to leave Claude Code, your Brief is plain files, and there's a guide for that: just ask 'show me the leaving Claude Code guide'." Then the closing message.
+One line only: "If you ever want to leave Claude Code, your Brief is plain files, and there's a guide for that: just ask 'show me the leaving Claude Code guide'." Then the optional note to Brief's maker and the closing message (the onboarding command's last two sections).

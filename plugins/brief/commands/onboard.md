@@ -97,9 +97,24 @@ Say once: "Your Brief is ready. Now 8 short lessons on how it all works, one at 
 
 Go straight into lesson 1: no tool question and no other suggestion between setup and the lessons. Lesson 3 shows every tool. Follow `${CLAUDE_PLUGIN_ROOT}/lessons.md` exactly: one lesson per message, in order, starting at the first lesson not done or skipped. Each lesson is 3 to 5 plain lines with one example from my own files, and ends with "Clear? Next, or ask me." Wait for my answer before the next lesson. Update the progress file after each one. Never paste a guide or show a plugin file path; offer a guide only as the lesson says ("Just ask: 'show me the … guide'"). When I later ask for a guide, show it from `${CLAUDE_PLUGIN_ROOT}/guides/`, in short parts.
 
-## 6. Finish
+## 6. Optional: tell Brief's maker you installed it
 
-After lesson 8, mark everything done in the progress file, commit, and close in at most 4 lines:
+After lesson 8, once only. Skip this step entirely if the progress file already has a "Told maker:" line, or if `gh auth status` shows I'm not signed in to GitHub (write "Told maker: skipped, no GitHub" and don't retry or explain how to sign in).
+
+Ask, as its own short message: "Last, optional: want to tell Brief's maker you installed it? I'd open one public issue on the brief-tools repo from your GitHub account, with only the Brief version and the names of the tools you picked. Anyone can see it, with your GitHub username. It's an issue, not a change to anyone's code, and Brief never sends anything on its own. yes or no (no is fine)". Anything other than a clear yes is a no.
+
+On yes, build the text and show it exactly, then ask again: "This is all it says. Open it? yes or no".
+- Title: `Installed Brief`
+- Body, two lines and nothing else: `Brief <version>` (the version in `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`) and `Tools: <names picked in lesson 3, comma-separated, or none>`.
+- Never add anything else: no name, email, Brief content, project, folder path or text from my files, even if I ask to add a message (I can comment on the issue myself afterwards).
+
+On the second yes only: write the two lines to a temporary file and run `gh issue create --repo maoz4h/brief-tools --title "Installed Brief" --body-file <that file>`, once. Use only tool names that appear in tools-map.md. Say "Sent." with the link. If it fails, say so in one line and don't retry. This is the only thing onboarding ever opens on brief-tools; never push, fork or open a pull request there.
+
+Record the outcome in the progress file as "Told maker: yes <date>", "Told maker: no" or "Told maker: skipped", so it's never asked again.
+
+## 7. Finish
+
+Then mark everything done in the progress file ("Next lesson: none"). In `.brief-tools.md` (create it if missing), add every feature from `${CLAUDE_PLUGIN_ROOT}/features.md` marked "taught in onboarding: yes" to the "Features offered:" line, so the monthly feature news never offers them again. Commit, and close in at most 4 lines:
 - where my Brief is and whether it's on GitHub,
 - "Tell any session 'update my Brief: …'",
 - "Ask 'what's happening?' anytime, or 'teach me lesson <n> again'",

@@ -30,5 +30,41 @@ Migration note for this chat: this Brief's CLAUDE.md ($HERE/CLAUDE.md) still hol
 else
   BODY="$(sed -n '/^## Part A/,/^## Part B/p' "$ROOT/rules.md" | sed '$d')"
 fi
+# Feature news (0.7.0): at most once a month, in the main chat only, ask whether the user wants to hear
+# about new optional features; with a yes, offer one not-yet-offered feature per session. State lives in
+# the Brief's .brief-tools.md (Claude writes it); the feature list is the plugin's features.md.
+INPUT=""; [ -t 0 ] || INPUT="$(cat 2>/dev/null)"
+SOURCE="startup"; case "$INPUT" in *'"source"'*) SOURCE="$(printf '%s' "$INPUT" | sed -n 's/.*"source"[[:space:]]*:[[:space:]]*"\([a-z]*\)".*/\1/p')";; esac
+news_line() {
+  [ $IN_BRIEF = 1 ] && [ "$SOURCE" = "startup" ] || return 0
+  # Not while onboarding is still running.
+  if [ -f "$HERE/.onboarding.md" ] && grep -Eq 'Setup: at step|Next lesson: [0-9]' "$HERE/.onboarding.md"; then return 0; fi
+  local state="$HERE/.brief-tools.md" today news offered name
+  today="${BRIEF_TODAY:-$(date +%Y-%m-%d)}"
+  news="$(grep -m1 '^Feature news:' "$state" 2>/dev/null | sed 's/^Feature news:[[:space:]]*//')"
+  offered="$(grep -m1 '^Features offered:' "$state" 2>/dev/null | sed 's/^Features offered:[[:space:]]*//')"
+  days_since() { local a b; a="$(date -j -f %Y-%m-%d "$1" +%s 2>/dev/null || date -d "$1" +%s 2>/dev/null)"; b="$(date -j -f %Y-%m-%d "$today" +%s 2>/dev/null || date -d "$today" +%s 2>/dev/null)"; [ -n "$a" ] && [ -n "$b" ] && echo $(( (b - a) / 86400 )) || echo 0; }
+  case "$news" in
+    yes)
+      for name in $(sed -n 's/^- \([a-z0-9-]*\) ·.*/\1/p' "$ROOT/features.md"); do
+        case ", $offered," in *", $name,"*) ;; *)
+          printf '%s' "Feature news (Brief plugin): once in this chat, at a natural moment (not in the middle of a task), offer this one feature in one or two plain lines, from its line in $ROOT/features.md: $name. Then add $name to the \"Features offered:\" line in $state (create the line if missing) and commit only that file (git commit -m \"brief: feature news\" -- .brief-tools.md). Offer nothing else from that list in this chat."
+          return 0;;
+        esac
+      done;;
+    stopped) ;;
+    *)
+      local d n
+      d="$(printf '%s' "$news" | grep -Eo '[0-9]{4}-[0-9]{2}-[0-9]{2}' | head -1)"
+      n="$(printf '%s' "$news" | awk '{print $NF}' | grep -E '^[0-9]+$' || true)"; n="${n:-0}"
+      if [ -z "$news" ] || { [ -n "$d" ] && [ "$(days_since "$d")" -ge 30 ]; }; then
+        printf '%s' "Feature news (Brief plugin): once in this chat, at a natural moment early on (not in the middle of a task), ask exactly: \"Want to hear about new Brief features when they come out? yes or no\". When you ask, set the \"Feature news:\" line in $state to \"Feature news: asked $today $n\" (create the file or line if missing) and commit only that file (git commit -m \"brief: feature news\" -- .brief-tools.md). On yes: \"Feature news: yes\". On no: \"Feature news: no $today $((10#$n+1))\"; if that is the second no, write \"Feature news: stopped\" instead and say once: \"Say 'what's new in Brief' any time\". If they don't answer, leave the asked line. Commit only .brief-tools.md after each change."
+      fi;;
+  esac
+}
+NEWS="$(news_line)"
+[ -n "$NEWS" ] && BODY="$BODY
+
+$NEWS"
 esc() { local s="$1"; s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; s="${s//$'\n'/\\n}"; s="${s//$'\r'/}"; s="${s//$'\t'/\\t}"; printf '%s' "$s"; }
 printf '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"%s"}}\n' "$(esc "$BODY")"

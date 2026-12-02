@@ -1,5 +1,12 @@
 # Changelog
 
+## v2026.12.02-2
+- Brief plugin 0.7.0, `/brief:remember`: when a piece of work wraps up, or when you say "remember this", Brief offers what it learned about you and your projects as a short list, and shows each change before it writes. Nothing goes in without your yes. You can let it record small facts (like a merged pull request) on its own; that's off until you turn it on.
+- Brief plugin 0.7.0 also adds a rule against making things worse: every change to something that runs for you (a tool, a routine, your setup) gets one dated line in `checks.md` in your Brief, saying what to look at. On that date your Brief chat checks it and tells you "worse" or "same or better". Anything that got worse is undone before anything new ships.
+- Feature news: once a month, a Brief chat asks whether you want to hear about new Brief features. Say yes and you won't be asked again; it stops asking after two no's.
+- Brief plugin 0.6.8: at the end of onboarding, an optional "Installed Brief" note, a GitHub issue opened from your own account so the author knows someone uses it. Skip it and nothing is sent.
+- The README opening now says what Brief does for you before how it works.
+
 ## v2026.12.02
 - Brief plugin 0.6.7: a new rule for code. When you ask for a change in one of your own repos that has tests, Claude works on a branch, runs the tests until they pass, does a code review and a security review, and opens a pull request that starts with your request. Then it asks "Merge? yes or no" and merges only on your yes. To turn it off in a repo, say "no build loop in <repo>".
 
