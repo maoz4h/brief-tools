@@ -1,5 +1,8 @@
 # Changelog
 
+## v2026.12.02-3
+- The README now explains how you work with Brief: one main chat, separate sessions for real work that report back and get archived, the code loop, notes so nothing is left only in a chat, a weekly tidy-up that keeps chats light, and checks that nothing got worse. No change to the plugins.
+
 ## v2026.12.02-2
 - Brief plugin 0.7.0, `/brief:remember`: when a piece of work wraps up, or when you say "remember this", Brief offers what it learned about you and your projects as a short list, and shows each change before it writes. Nothing goes in without your yes. You can let it record small facts (like a merged pull request) on its own; that's off until you turn it on.
 - Brief plugin 0.7.0 also adds a rule against making things worse: every change to something that runs for you (a tool, a routine, your setup) gets one dated line in `checks.md` in your Brief, saying what to look at. On that date your Brief chat checks it and tells you "worse" or "same or better". Anything that got worse is undone before anything new ships.

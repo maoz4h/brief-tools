@@ -2,13 +2,44 @@
 
 Claude forgets you between chats. Brief fixes that.
 
-You set it up once, in a short interview. After that, every Claude Code chat starts out knowing your work, your projects, the people around you and how you like answers, so you stop pasting the same background in.
+You set it up once, in a short interview. After that, every Claude Code chat starts out knowing your work, your projects, the people around you and how you like answers. You stop pasting the same background in.
 
-It stays current. When a chat turns up something new ("I started a new job"), Brief offers to save it and shows you each change first. No fact about you goes in without your yes, unless you let it record small ones on its own, like a merged pull request.
+Brief is also a way of working with Claude: one main chat you talk to, separate sessions for real work, and a few habits that keep both from getting heavy.
 
-Add tools that work for you on a schedule, like a job scout that checks the boards every morning. When a tool or routine changes, Brief writes down what to look at and checks back on a set date, so you hear if it got worse.
+## How you work with it
 
-It's plain files in a folder you own, not memory locked inside one app. You can read and edit them, your scheduled tools read them too, and if you move to another AI tool they come with you.
+**One main chat.** Open Claude Code in your Brief folder and say what you want in plain words. Questions, a look at a file and small edits happen right there. You don't need to remember commands.
+
+**Real work gets its own session.** Say "let's work on <project> again" and the main chat starts a separate session in that project's folder, tells it the goal and what to read first, and reports back what it finished. When the work is done (its pull request merged, or its last report in), the main chat archives that session without being asked. Linked sessions need the Claude desktop app; elsewhere, the main chat tells you which folder to open and what to paste there.
+
+**Changes to code go through a loop.** In your own repos that have tests, Claude works on a branch, runs the tests until they pass, runs a code review and a security review, and opens a pull request that starts with your own words. Then it asks "Merge? yes or no" and merges only on your yes. To turn it off for a repo, say "no build loop in <repo>".
+
+**Nothing is left only in a chat.** Before a project session ends, it writes a short notes file in that repo (decisions, open questions, where it stopped) so the next session picks up from there. When work wraps up, Claude offers to save what it learned into your Brief and shows each change first. Say "remember this" any time.
+
+**Context stays light.** Every chat reads one short summary file; a project's details are opened only when the task needs them. Once a week, the main chat moves what matters from the conversation into your Brief, lists what's waiting on you, and asks whether to clear the chat.
+
+**Changes get checked.** When something that runs for you changes (a tool, a routine, your setup), Brief writes down what to look at and a date. On that date your main chat tells you whether it got worse or not, and anything worse is undone before anything new goes in, unless you say to keep it.
+
+## Tools that run for you
+
+| Tool | What it does | Install |
+|---|---|---|
+| brief | the base: `/brief:onboard` sets up your Brief and teaches it; `/brief:status` shows what's happening; `/brief:remember` writes what a session learned into your Brief, after you see each change; `/brief:add-tool` lists the tools and adds the ones you pick | `/plugin install brief@brief-tools` |
+| worth-it | paste a social-media link, get Focus, Later or Skip and what to do with it (code lives in maoz4h/worth-it-skill) | `/plugin install worth-it@brief-tools` |
+| events-scout | once a week, 3 to 8 events near home for the coming week; learns your taste from your ratings; your profile stays in your own private repo | `/plugin install events-scout@brief-tools`, then `/events-scout:setup` |
+| newsletter | a weekly personal newsletter picked from your Brief: 3 to 6 new things that would change something for you, with ideas and how to use each; your issues stay in your own private repo | `/plugin install newsletter@brief-tools`, then `/newsletter:setup` |
+| job-scout | a daily job scout for senior tech roles (Israel's sources): scores new roles against your profile and sends only the strong ones; read only; your profile and leads stay in your own private repo | `/plugin install job-scout@brief-tools`, then `/job-scout:setup` |
+| inbox-zero | a twice-daily inbox and calendar adviser: what needs you, what to archive, filter or unsubscribe, and meeting prep; read only, runs with no internet and no write tools; your mail memory stays in your own private repo | `/plugin install inbox-zero@brief-tools`, then `/inbox-zero:setup` |
+
+More tools are added one at a time.
+
+## Your data
+
+- Your Brief is plain text files in a folder you own, in a private GitHub repo if you want one. You can read and edit every line.
+- It isn't memory locked inside one app. Your scheduled tools read the same files, and if you move to another AI tool, they come with you.
+- Nothing personal ships in this repo.
+- Your Brief goes only to Claude (your chats, and the cloud routines you set up in your own Claude account) and to your own private GitHub repo if you keep it there. No tool here sends it to anyone else. What a tool finds for you, like a job lead, reaches you only through channels you set up yourself, such as a phone notification or your own Telegram bot.
+- Brief never sends anything on its own. Onboarding offers one optional public note to Brief's maker (an issue titled "Installed Brief" with only the Brief version and the names of the tools you picked), and opens it only after you see the exact text and say yes.
 
 ## Start here
 
@@ -29,7 +60,7 @@ Claude Code may show a few screens of its own before the onboarding starts:
 
 What we checked: the desktop app runs the same Claude Code underneath and reads plugins from the same place (`~/.claude`), so both ways give the same install. We haven't tested a first install on a brand-new desktop app. A plugin only shows up in sessions started after the install, so if `/brief:onboard` isn't found, open another new session or restart the app.
 
-## Install by hand (if neither works)
+### Install by hand (if neither works)
 
 In Claude Code:
 
@@ -41,28 +72,11 @@ When `/plugin install` shows a menu, choose the first option, "Install for you (
 
 The onboarding is a short interview that writes your Brief into a folder you choose (it asks before it creates a private GitHub repo or touches your global settings). Then it teaches you how everything works in short lessons, one at a time. Stop anytime and run it again to continue.
 
-## Tools
-
-| Tool | What it does | Install |
-|---|---|---|
-| brief | the base: `/brief:onboard` sets up your Brief and teaches it; `/brief:status` shows what's happening; `/brief:remember` writes what a session learned into your Brief, after you see each change; `/brief:add-tool` lists the tools and adds the ones you pick | `/plugin install brief@brief-tools` |
-| worth-it | paste a social-media link, get Focus, Later or Skip and what to do with it (code lives in maoz4h/worth-it-skill) | `/plugin install worth-it@brief-tools` |
-| events-scout | once a week, 3 to 8 events near home for the coming week; learns your taste from your ratings; your profile stays in your own private repo | `/plugin install events-scout@brief-tools`, then `/events-scout:setup` |
-| newsletter | a weekly personal newsletter picked from your Brief: 3 to 6 new things that would change something for you, with ideas and how to use each; your issues stay in your own private repo | `/plugin install newsletter@brief-tools`, then `/newsletter:setup` |
-| job-scout | a daily job scout for senior tech roles (Israel's sources): scores new roles against your profile and sends only the strong ones; read only; your profile and leads stay in your own private repo | `/plugin install job-scout@brief-tools`, then `/job-scout:setup` |
-| inbox-zero | a twice-daily inbox and calendar adviser: what needs you, what to archive, filter or unsubscribe, and meeting prep; read only, runs with no internet and no write tools; your mail memory stays in your own private repo | `/plugin install inbox-zero@brief-tools`, then `/inbox-zero:setup` |
-
-More tools are added one at a time.
-
 ## Getting updates
 
 Recommended: turn on auto-update. Type `/plugin`, open Marketplaces, pick brief-tools and turn auto-update on; then Claude Code keeps Brief and your tools up to date by itself. inbox-zero is the exception: it follows a pinned copy in your own repo and changes only through `/inbox-zero:update`. To update by hand: `/plugin`, Marketplaces, brief-tools, Update marketplace, then start a new session. In a terminal: `claude plugin marketplace update brief-tools`, then `claude plugin update <tool>@brief-tools` for each tool, then restart Claude Code.
 
 Brief checks for you, so you don't need a GitHub account. When you ask your main chat "what's happening?", and once a week on its own, it looks for a Brief update or a new tool and tells you in one line ("Update: brief adds X. Update now?"). Nothing installs without your yes. Optional: if you have a GitHub account, watch [maoz4h/brief-tools](https://github.com/maoz4h/brief-tools) (Watch → Custom → Releases) to also get an email for each release.
-
-## Privacy
-
-Nothing personal ships in this repo. Your Brief stays in your own private folder or repo; no tool here sends it anywhere. Brief never sends anything on its own; onboarding offers one optional public note to Brief's maker (an issue titled "Installed Brief" with only the Brief version and the names of the tools you picked), and opens it only after you see the exact text and say yes.
 
 ## License
 
