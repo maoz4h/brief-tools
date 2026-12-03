@@ -1,5 +1,8 @@
 # Changelog
 
+## v2026.12.03
+- job-scout plugin 0.1.4: when a GotFriends job has closed, its link opens a list of other jobs; job-scout now keeps no description for it instead of showing another job's text.
+
 ## v2026.12.02-4
 - The README now says how your Brief keeps a file for every subject (read only when a task needs it, never lost when a chat ends), and how the tools you add write themselves into it. No change to the plugins.
 

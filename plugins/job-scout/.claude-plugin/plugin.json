@@ -1,6 +1,6 @@
 {
   "name": "job-scout",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "A daily job scout for senior tech roles (built for Israel's sources): reads public job boards, your target companies and LinkedIn alerts, scores new roles against your profile, and sends only the strong ones. Read only. Your profile and leads stay in your own private repo.",
   "license": "MIT",
   "author": { "name": "brief-tools" },

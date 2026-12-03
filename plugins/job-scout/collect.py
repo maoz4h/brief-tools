@@ -372,7 +372,9 @@ def gotfriends_description(url):
     """The job's own text: from "תיאור המשרה" (job description) up to the job number, at most 1,500 characters."""
     t = text(re.sub(r"(?s)<script.*?</script>|<style.*?</style>", " ", get(url)))
     start = t.find("תיאור המשרה")
-    if start < 0:
+    # A closed job redirects to its category list, which holds many descriptions: the first one belongs
+    # to another job, so keep nothing rather than the wrong text.
+    if start < 0 or t.count("תיאור המשרה") > 1:
         return ""
     end = t.find("מס' משרה", start)
     return t[start:end if end > start else start + 1500][:1500].strip()
