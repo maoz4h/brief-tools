@@ -4,6 +4,8 @@
 Usage: python3 collect.py [--data <your data folder>] [out.json]
        python3 collect.py --targets-only   (check only the companies in targets.md)
        python3 collect.py --gotfriends-only local/gotfriends.json   (run on your own computer)
+       python3 collect.py --data <your data folder> --quick quick.json   (quick check: only roles from the last 72 hours
+                                                                        that seen.md doesn't have, by id or company + title)
 Your data folder (default: the current folder, or $JOB_SCOUT_DATA) holds targets.md, local/gotfriends.json
 and, optionally, collect.json to change the title filters: {"senior": "<regex>", "not_tech": "<regex>", "terms": ["..."]}.
 Prints one line per source: how many senior listings it found, or why it failed.
@@ -347,7 +349,8 @@ def hours_old(created):
         return None
 
 
-def main(out_path):
+def collect_all():
+    """Every source's senior listings, each once, with "fresh72" set; roles from the last 72 hours first."""
     seen, results = set(), []
     for name, fn in [("Target list", target_list), ("GotFriends", gotfriends_or_mac), ("Getro VC boards", getro), ("Team8", team8),
                      ("Drushim", drushim), ("startupjobs", startupjobs), ("Secret Tel Aviv", secrettelaviv),
@@ -364,8 +367,57 @@ def main(out_path):
         age = hours_old(i.get("created"))
         i["fresh72"] = age is not None and age <= 72
     results.sort(key=lambda i: not i["fresh72"])
+    return results
+
+
+def _norm(s):
+    """Lowercase words only (Latin, digits, Hebrew), one space apart."""
+    return " ".join(re.findall(r"[a-z0-9\u0590-\u05ff]+", str(s or "").lower()))
+
+
+def quick_pick(candidates, seen_text):
+    """The quick check's list: roles from the last 72 hours that seen.md doesn't have yet.
+
+    A role counts as seen when its id matches a seen.md id (with or without the source in front, any
+    punctuation), or when one seen.md line names both its company and its title, so the same role found on a
+    second board later isn't alerted twice. Two listings of one new role in this batch are kept once."""
+    keys, lines = set(), []
+    for line in seen_text.splitlines():
+        if not line.startswith("- "):
+            continue
+        parts = [p.strip() for p in line[2:].split(" · ")]
+        if len(parts) >= 3:
+            keys.add(_norm(parts[2]))
+            keys.add(_norm(parts[1].split("(")[0] + " " + parts[2]))
+        lines.append(" " + _norm(line) + " ")
+    out = []
+    for c in candidates:
+        if not c.get("fresh72") or _norm(c.get("id")) in keys:
+            continue
+        t, co = _norm(c.get("title")), _norm(c.get("company"))
+        named = len(co) >= 2 and co != "anonymised"
+        if named and t and any(f" {t} " in l and f" {co} " in l for l in lines):
+            continue
+        out.append(c)
+        if named and t:
+            lines.append(f" {co} {t} ")
+    return out
+
+
+def main(out_path, quick_seen=None):
+    results = collect_all()
+    if quick_seen:
+        if not os.path.exists(quick_seen):
+            sys.exit(f"quick: no {quick_seen}, so every role would look new; stopping")
+        seen_text = open(quick_seen, encoding="utf-8").read()
+        if not any(l.startswith("- ") for l in seen_text.splitlines()):
+            sys.exit(f"quick: {quick_seen} lists no jobs, so every role would look new; stopping")
+        results = quick_pick(results, seen_text)
     json.dump(results, open(out_path, "w"), ensure_ascii=False, indent=1)
-    print(f"total: {len(results)} ({sum(i['fresh72'] for i in results)} from the last 72 hours) -> {out_path}")
+    if quick_seen:
+        print(f"quick: {len(results)} roles from the last 72 hours not in seen.md -> {out_path}")
+    else:
+        print(f"total: {len(results)} ({sum(i['fresh72'] for i in results)} from the last 72 hours) -> {out_path}")
 
 
 def gotfriends_description(url):
@@ -410,5 +462,7 @@ if __name__ == "__main__":
             print(f"  {i['source']} · {i['company']} · {i['title']} · {i['location']} · {i['url']}")
     elif len(sys.argv) > 1 and sys.argv[1] == "--gotfriends-only":
         gotfriends_only(sys.argv[2] if len(sys.argv) > 2 else MAC_FILE)
+    elif len(sys.argv) > 1 and sys.argv[1] == "--quick":
+        main(sys.argv[2] if len(sys.argv) > 2 else "quick.json", quick_seen=os.path.join(DATA, "seen.md"))
     else:
         main(sys.argv[1] if len(sys.argv) > 1 else "candidates.json")

@@ -12,10 +12,11 @@ A daily job scout for senior tech roles, built for Israel's job sources. Every m
 - Optional: founders looking for a technical partner, a funding radar, an acquisitions radar, remote leadership roles.
 - GotFriends, which blocks cloud servers, through a small hourly job on your own computer.
 - Every strong lead gets a score split, a "Cover" line (how to answer its biggest gap honestly) and a "Write to" line.
+- Optional: quick checks a few times a day that alert only on strong roles from the last 72 hours, never twice for one role; a "CV" line per strong lead (reorder, stress and reword what's in your CV, never invent, and name what's missing); and 3 posts a day worth a comment, each with a draft, plus a draft of your own from your ideas bank. You post everything yourself.
 
 ## Install
 
     /plugin install job-scout@brief-tools
     /job-scout:setup
 
-Setup takes about an hour, most of it an interview about what you're looking for. Run it by hand any time with `/job-scout:run`. Coming from the old job-scout-template? Setup adopts your existing repo as your data repo.
+Setup takes about an hour, most of it an interview about what you're looking for. Run it by hand any time with `/job-scout:run`, or a quick check with `/job-scout:quick`. Coming from the old job-scout-template? Setup adopts your existing repo as your data repo.

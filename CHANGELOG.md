@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- job-scout plugin 0.2.0, three optional extras, all off until you turn them on in config.md: quick checks a few times a day that alert only on strong roles from the last 72 hours, and never twice for one role, even when it shows up on a second board (`/job-scout:quick`, or a second routine); a "CV" line on each strong lead that reorders, stresses and rewords what's in your CV, never invents, and names what's missing; and 3 posts a day worth a comment, each with a draft, plus one draft of your own from an ideas bank. The scout never posts, comments or likes anything. Already set up? Run /job-scout:setup again and pick the extras you want.
+
 ## v2026.12.03
 - job-scout plugin 0.1.4: when a GotFriends job has closed, its link opens a list of other jobs; job-scout now keeps no description for it instead of showing another job's text.
 
