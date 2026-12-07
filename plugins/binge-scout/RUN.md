@@ -18,6 +18,9 @@ Think first, then search. From `taste.md` and the titles marked loved in `watche
 - **Privacy:** never put anything from `profile.md` or `watched.md` into a search query except title, service, country and month words.
 - Every wishlist title goes on the candidate list.
 
+## 4b. What's coming for titles they loved
+For every title marked loved in `watched.md` (and every title under `## Follow` in `wishlist.md`), check once a run whether something new is announced: a new season of the series, a sequel, a spin-off, or a new film or series by the same creator. Use the title's TMDB page (series: next episode and season dates) or a web search for `<title> season <n> release date` (title words only). Keep only what has a date, or a confirmed month, in the next 6 months, from a page you read. A date that moved since the last picks file: say so. Nothing announced: leave the title out.
+
 ## 5. Check where each one streams, then pick
 For each candidate, find whether it streams in the user's country (`config.md`) and on which service, from a page you actually read:
 1. The title's watch page on TMDB (`https://www.themoviedb.org/<tv|movie>/<id>/watch?locale=<country code>`) or JustWatch (`https://www.justwatch.com/<country code>/...`), with `curl -sL -A "Mozilla/5.0"` or WebFetch.
@@ -34,6 +37,8 @@ A reply names a number from the latest picks file, or a title:
 - `watched <n>`: add the title to `watched.md` with no rating.
 - `loved <n>`, `ok <n>`, `no <n>`: add it to `watched.md` with that rating (remove it from `wishlist.md` if there). `no` before watching ("not for me") means not watched: add it to `seen.md` as declined instead.
 - `want <n>`: add it to `wishlist.md` with where it streams.
+- `follow <title>`: add it under `## Follow` in `wishlist.md`, so section 4b watches it even before it's rated loved.
+- `cal <n>` on a "coming" item: the user wants it in their calendar. The run itself never writes to a calendar (it reads strangers' web pages, so it gets no calendar access). Add `- <date> · cal · <title> · <release date> · <service>` under `## Calendar` in `wishlist.md`; the user's own chat (where they read the picks) creates an all-day event on the release date, titled `<title> <season N>: out on <service>`, after showing it to them. When the date moves, the next run says so, and the chat moves the event.
 - Line formats. `watched.md`: `- <date> · <title> (<year>) · <series|film> · <loved|ok|no|-> · <how we know: netflix history, setup, reply>`. `wishlist.md`: `- <date> · <title> (<year>) · <service or "not streaming here yet">`. `seen.md`: `- <date> · proposed|declined · <title> (<year>)`.
 Each rating also teaches, without being asked:
 1. Add one line under `## Ratings` in `taste.md`: `- <date> · <loved|ok|no> · <title> · <genre, tone, pace, language, era> · rule: <a general rule for next time>`. Write the rule about the kind of title (genre, tone, pace, length, language, era, creator), not this one title.
@@ -41,10 +46,11 @@ Each rating also teaches, without being asked:
 3. When the taste is still thin on something that keeps coming up (three or more picks of one kind with no rating), end the picks file with one short question that would settle it, e.g. "Korean thrillers: more of these, yes or no?"
 
 ## 7. Write
-Save `picks/<YYYY-MM-DD>.md`, titled `# Binge picks, <month year>`, in the language in `config.md`, no tables, with headings `## On your services` and `## Worth subscribing for` (leave it out if empty). Number items across the file. Each item, one or two lines:
+Save `picks/<YYYY-MM-DD>.md`, titled `# Binge picks, <month year>`, in the language in `config.md`, no tables, with headings `## Coming for what you loved`, `## On your services` and `## Worth subscribing for` (leave out an empty one). Number items across the file. Each item, one or two lines:
 `<n>. <title> (<year>) · <series, N seasons | film, length> · <service> · <one line why it fits, naming the loved titles or rules it matches> · <TMDB or JustWatch link>`
+A "coming" item is: `<n>. <title>: <season N | sequel | new by the same creator> · <date or month> · <service> · <link>`.
 A "worth subscribing for" item adds: `· <service> <price>/month · one month is enough | needs more than a month`.
-End with: "Reply: watched 3, loved 3, ok 3, no 3, want 3 (or a title instead of a number)."
+End with: "Reply: watched 3, loved 3, ok 3, no 3, want 3, cal 1 (or a title instead of a number)."
 Add each pick to `seen.md` as proposed. Commit (`binge: <month>, N picks`) and push to the data repo's main branch.
 Deliver as `config.md` says: a phone push with the top 3, or none (when another tool shows the file). Your final message is the file itself.
 
