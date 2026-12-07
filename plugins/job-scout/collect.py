@@ -4,6 +4,8 @@
 Usage: python3 collect.py [--data <your data folder>] [out.json]
        python3 collect.py --targets-only   (check only the companies in targets.md)
        python3 collect.py --gotfriends-only local/gotfriends.json   (run on your own computer)
+       python3 collect.py --data <your data folder> --jobify local/jobify.json   (run on your own computer: dates and
+                                                                        text for LinkedIn leads marked unchecked)
        python3 collect.py --data <your data folder> --alerts alerts.txt alerts.json   (every job in saved LinkedIn
                                                                         alert-email bodies that seen.md doesn't have)
        python3 collect.py --data <your data folder> --quick quick.json   (quick check: only roles from the last 72 hours
@@ -15,7 +17,7 @@ Prints one line per source: how many senior listings it found, or why it failed.
 GotFriends blocks the cloud (403) but answers from a home computer. A scheduled job on your computer can run --gotfriends-only and push local/gotfriends.json; the cloud run
 falls back to that file when its own GotFriends fetch fails and the file is under 36 hours old.
 """
-import base64, json, os, re, sys, time, html, urllib.request, urllib.parse
+import base64, json, os, re, sys, time, html, urllib.request, urllib.parse, urllib.error
 
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
 SENIOR = re.compile(r"\b(CTO|Chief Technology|VP|V\.P\.|Vice President|Head of (R&D|RnD|Engineering|Development|Software)|"
@@ -499,6 +501,92 @@ def gotfriends_only(out_path, max_new=15):
     json.dump({"at": time.time(), "items": items}, open(out_path, "w"), ensure_ascii=False, indent=1)
     print(f"GotFriends: {len(items)} senior listings, {sum(1 for i in items if i.get('description'))} with descriptions ({fetched} new) -> {out_path}")
 
+
+# LinkedIn job pages answer the cloud with 429 and their jobify360 mirrors with a Cloudflare check, so a LinkedIn
+# lead found by title alone often has no date. jobify answers a home computer: --jobify fetches the mirror for
+# the LinkedIn ids the scout marked as unchecked and keeps title, company, posted date and text in local/jobify.json.
+JOBIFY_FILE = "local/jobify.json"
+JOBIFY_URL = "https://jobify360.co.il/jobs/{}-in"
+UNCHECKED = re.compile(r"check by hand|title only|page 429|page not opened|snippet only|blocked|Cloudflare|no date|date unknown", re.I)
+LINKEDIN_ID = re.compile(r"(?:LinkedIn(?: alert)?\D{0,4}|jobs/view/|jobify360\.co\.il/jobs/)(\d{9,11})\b", re.I)
+OLD_DAYS = 30  # a LinkedIn listing posted longer ago than this is treated as closed
+
+
+def unchecked_linkedin_ids(leads_text, seen_text, today=None, days=14):
+    """LinkedIn job ids on lines the scout marked unchecked: every line of leads.md, and lines of seen.md
+    dated in the last `days` days. Oldest first, each once."""
+    today = today or time.strftime("%Y-%m-%d")
+    cutoff = time.strftime("%Y-%m-%d", time.localtime(time.mktime(time.strptime(today, "%Y-%m-%d")) - days * 86400))
+    lines = leads_text.splitlines()
+    lines += [l for l in seen_text.splitlines() if (m := re.match(r"- (\d{4}-\d{2}-\d{2})", l)) and m.group(1) >= cutoff]
+    ids = []
+    for l in lines:
+        if UNCHECKED.search(l):
+            for i in LINKEDIN_ID.findall(l):
+                if i not in ids:
+                    ids.append(i)
+    return ids
+
+
+def jobify_job(job_id, today=None):
+    """One LinkedIn job as its jobify360 mirror shows it: title, company, place, posted date, age and its own text
+    (no links or email addresses). found=False when the mirror has no such job."""
+    page = get(JOBIFY_URL.format(job_id))
+    post = None
+    for block in re.findall(r'(?s)<script[^>]*application/ld\+json[^>]*>(.*?)</script>', page):
+        try:
+            d = json.loads(block)
+        except ValueError:
+            continue
+        if isinstance(d, dict) and d.get("@type") == "JobPosting":
+            post = d
+            break
+    if not post:
+        return {"id": job_id, "found": False}
+    posted = (post.get("datePosted") or "")[:10]
+    today = today or time.strftime("%Y-%m-%d")
+    age = None
+    if re.match(r"\d{4}-\d{2}-\d{2}$", posted):
+        age = int((time.mktime(time.strptime(today, "%Y-%m-%d")) - time.mktime(time.strptime(posted, "%Y-%m-%d"))) // 86400)
+    i = page.find('id="white-border-box"')
+    i = page.find(">", i) + 1 if i >= 0 else -1
+    body = text(re.sub(r"(?s)<script.*?</script>|<style.*?</style>", " ", page[i:i + 20000])) if i > 0 else text(post.get("description") or "")
+    clean = lambda t: re.sub(r"\S+@\S+|https?://\S+|www\.\S+", "", t).strip()  # no links or addresses from the page
+    body = clean(body)[:1000]
+    place = ((post.get("jobLocation") or {}).get("address") or {}).get("addressLocality") or ""
+    return {"id": job_id, "found": True, "title": clean(text(post.get("title") or ""))[:200],
+            "company": clean(text((post.get("hiringOrganization") or {}).get("name") or ""))[:200], "location": clean(text(place))[:200],
+            "posted": posted, "age_days": age, "likely_closed": age is None or age > OLD_DAYS,
+            "description": body, "url": f"https://www.linkedin.com/jobs/view/{job_id}/"}
+
+
+def jobify_only(out_path, max_new=10):
+    """--jobify: fetch the jobify mirror once for each unchecked LinkedIn id (at most max_new a run, a pause
+    between pages) and keep every answer in out_path, so the cloud run can date and judge those leads."""
+    read = lambda n: open(os.path.join(DATA, n), encoding="utf-8").read() if os.path.exists(os.path.join(DATA, n)) else ""
+    try:
+        old = {j["id"]: j for j in json.load(open(out_path, encoding="utf-8")).get("items", [])}
+    except (OSError, ValueError):
+        old = {}
+    todo = [i for i in unchecked_linkedin_ids(read("leads.md"), read("seen.md")) if i not in old][:max_new]
+    fetched = 0
+    for job_id in todo:
+        try:
+            old[job_id] = dict(jobify_job(job_id), checked=time.strftime("%Y-%m-%d"))
+            fetched += 1
+        except urllib.error.HTTPError as e:
+            if e.code in (404, 410):  # jobify has no copy: say so once instead of asking again every hour
+                old[job_id] = {"id": job_id, "found": False, "checked": time.strftime("%Y-%m-%d")}
+                fetched += 1
+            else:
+                print(f"  jobify: {job_id} failed (HTTP {e.code})")
+        except Exception as e:
+            print(f"  jobify: {job_id} failed ({type(e).__name__})")
+        time.sleep(3)
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    json.dump({"at": time.time(), "items": list(old.values())}, open(out_path, "w"), ensure_ascii=False, indent=1)
+    print(f"jobify: {fetched} of {len(todo)} unchecked LinkedIn jobs fetched, {len(old)} kept -> {out_path}")
+
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--targets-only":
         found = target_list()
@@ -506,6 +594,8 @@ if __name__ == "__main__":
             print(f"  {i['source']} · {i['company']} · {i['title']} · {i['location']} · {i['url']}")
     elif len(sys.argv) > 1 and sys.argv[1] == "--gotfriends-only":
         gotfriends_only(sys.argv[2] if len(sys.argv) > 2 else MAC_FILE)
+    elif len(sys.argv) > 1 and sys.argv[1] == "--jobify":
+        jobify_only(sys.argv[2] if len(sys.argv) > 2 else os.path.join(DATA, JOBIFY_FILE))
     elif len(sys.argv) > 1 and sys.argv[1] == "--alerts":
         alerts_main(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "alerts.json", os.path.join(DATA, "seen.md"))
     elif len(sys.argv) > 1 and sys.argv[1] == "--quick":
