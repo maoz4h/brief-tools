@@ -4,27 +4,29 @@
 Usage: python3 collect.py [--data <your data folder>] [out.json]
        python3 collect.py --targets-only   (check only the companies in targets.md)
        python3 collect.py --gotfriends-only local/gotfriends.json   (run on your own computer)
+       python3 collect.py --data <your data folder> --alerts alerts.txt alerts.json   (every job in saved LinkedIn
+                                                                        alert-email bodies that seen.md doesn't have)
        python3 collect.py --data <your data folder> --quick quick.json   (quick check: only roles from the last 72 hours
                                                                         that seen.md doesn't have, by id or company + title)
 Your data folder (default: the current folder, or $JOB_SCOUT_DATA) holds targets.md, local/gotfriends.json
-and, optionally, collect.json to change the title filters: {"senior": "<regex>", "not_tech": "<regex>", "terms": ["..."]}.
+and, optionally, collect.json to change the title filters: {"senior": "<regex>", "not_tech": "<regex>", "country": "<country name on Getro boards>"}.
 Prints one line per source: how many senior listings it found, or why it failed.
 
 GotFriends blocks the cloud (403) but answers from a home computer. A scheduled job on your computer can run --gotfriends-only and push local/gotfriends.json; the cloud run
 falls back to that file when its own GotFriends fetch fails and the file is under 36 hours old.
 """
-import json, os, re, sys, time, html, urllib.request, urllib.parse
+import base64, json, os, re, sys, time, html, urllib.request, urllib.parse
 
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
 SENIOR = re.compile(r"\b(CTO|Chief Technology|VP|V\.P\.|Vice President|Head of (R&D|RnD|Engineering|Development|Software)|"
-                    r"Founding|Co-?founder|Director of (R&D|Engineering)|R&D Director|Engineering Director)\b|סמנכ\"?ל|מנהל/ת פיתוח|מנהל פיתוח|ראש תחום פיתוח|שותף מייסד|שותפה מייסדת|שותף טכנולוגי|שותפה טכנולוגית", re.I)
+                    r"Founding|Co-?founder|Director,? (of )?(R&D|(Software )?Engineering)|R&D Director|Engineering Director|Head of AI|Chief AI Officer)\b|סמנכ\"?ל|מנהל/ת פיתוח|מנהל פיתוח|ראש תחום פיתוח|שותף מייסד|שותפה מייסדת|שותף טכנולוגי|שותפה טכנולוגית", re.I)
 NOT_TECH = re.compile(r"\b(Sales|Marketing|Marketer|Go-To-Market|GTM|Finance|Legal|HR|People|Customer Success|Revenue|Partnerships|Security and IT|Design|"
                       r"Account Executive|Operations|Product Growth|Office of the CTO|CTO Office|Team Member|Staff Engineer|Forward Deployed|Assistant|Analyst)\b", re.I)
 GETRO = ["jobs.tlv.partners", "jobs.vertexventures.co.il", "careers.grovevc.com", "careers.viola-group.com",
          "jobs.nfx.com", "jobs.insightpartners.com", "jobs.ibexinvestors.com", "jobs.innovationendeavors.com",
-         "careers.hetz.vc", "careers.wing.vc", "jobs.accel.com", "jobs.generalcatalyst.com", "jobs.ggvc.com", "jobs.8vc.com"]
-ISRAEL = "eyJzZWFyY2hhYmxlX2xvY2F0aW9ucyI6WyJJc3JhZWwiXX0="
-TERMS = ["CTO", "VP", "Head of R&D", "Head of Engineering", "Founding", "Co-Founder"]
+         "careers.hetz.vc", "careers.wing.vc", "jobs.accel.com", "jobs.generalcatalyst.com", "jobs.ggvc.com", "jobs.8vc.com",
+         "jobs.battery.com", "jobs.menlovc.com"]
+COUNTRY = "Israel"  # the country name Getro boards filter on
 
 # The user's data folder: --data <dir>, else $JOB_SCOUT_DATA, else the current folder.
 if "--data" in sys.argv:
@@ -36,7 +38,7 @@ if os.path.exists(_cfg):
     _c = json.load(open(_cfg, encoding="utf-8"))
     if _c.get("senior"): SENIOR = re.compile(_c["senior"], re.I)
     if _c.get("not_tech"): NOT_TECH = re.compile(_c["not_tech"], re.I)
-    if _c.get("terms"): TERMS = list(_c["terms"])
+    if _c.get("country"): COUNTRY = _c["country"]
 
 
 def get(url):
@@ -86,39 +88,40 @@ def gotfriends_or_mac():
         return data["items"]
 
 
+def getro_page(board, flt):
+    """One Getro board page for a filter: (jobs on the page, the board's total for that filter)."""
+    f = base64.b64encode(json.dumps(flt, separators=(",", ":")).encode()).decode()
+    h = get(f"https://{board}/jobs?filter={urllib.parse.quote(f)}")
+    m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', h, re.S)
+    if not m:
+        raise RuntimeError("no board data on the page")
+    jobs = (((json.loads(m.group(1)).get("props") or {}).get("pageProps") or {}).get("initialState") or {}).get("jobs") or {}
+    return jobs.get("found") or [], jobs.get("total") or 0
+
+
 def getro():
+    """Senior roles in the country on each Getro board. The board's page shows only 20 jobs and ignores ?q=, but
+    it does apply its own filters, so ask for its top seniority ("director", which holds Head of, VP and CTO
+    roles); when a board has more than 20 of those, ask again for the software-engineering ones only."""
     out = []
     for board in GETRO:
-        for term in TERMS:
-            url = f"https://{board}/jobs?q={urllib.parse.quote(term)}&filter={ISRAEL}"
-            try:
-                h = get(url)
-            except Exception as e:
-                print(f"  Getro {board} '{term}': skipped ({type(e).__name__})")
-                continue
-            m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', h, re.S)
-            if not m:
-                continue
-            found = []
-
-            def walk(x):
-                if isinstance(x, dict):
-                    if "title" in x and ("organization" in x or "companyName" in x) and isinstance(x.get("title"), str):
-                        found.append(x)
-                    for v in x.values():
-                        walk(v)
-                elif isinstance(x, list):
-                    for v in x:
-                        walk(v)
-            walk(json.loads(m.group(1)))
-            for j in found:
-                org = j.get("organization") or {}
-                company = org.get("name") if isinstance(org, dict) else j.get("companyName", "")
-                slug = org.get("slug", "") if isinstance(org, dict) else ""
-                link = j.get("url") or (f"https://{board}/companies/{slug}/jobs/{j.get('slug', '')}" if slug else f"https://{board}/jobs")
-                out.append({"source": f"Getro {board}", "id": f"{company} · {j['title']}", "title": j["title"], "company": company or "",
-                            "url": link, "locations": j.get("locations") or j.get("searchableLocations"), "created": j.get("createdAt")})
-            time.sleep(0.5)
+        base = {"searchable_locations": [COUNTRY], "seniority": ["director"]}
+        try:
+            found, total = getro_page(board, base)
+            if total > len(found):
+                more, _ = getro_page(board, dict(base, job_functions=["Software Engineering"]))
+                found += more
+        except Exception as e:
+            print(f"  Getro {board}: skipped ({type(e).__name__})")
+            continue
+        for j in found:
+            org = j.get("organization") or {}
+            company = org.get("name") if isinstance(org, dict) else j.get("companyName", "")
+            slug = org.get("slug", "") if isinstance(org, dict) else ""
+            link = j.get("url") or (f"https://{board}/companies/{slug}/jobs/{j.get('slug', '')}" if slug else f"https://{board}/jobs")
+            out.append({"source": f"Getro {board}", "id": f"{company} · {j.get('title', '')}", "title": j.get("title", ""), "company": company or "",
+                        "url": link, "locations": j.get("locations") or j.get("searchableLocations"), "created": j.get("createdAt")})
+        time.sleep(0.5)
     return out
 
 
@@ -420,6 +423,47 @@ def main(out_path, quick_seen=None):
         print(f"total: {len(results)} ({sum(i['fresh72'] for i in results)} from the last 72 hours) -> {out_path}")
 
 
+LINKEDIN_JOB = re.compile(r"linkedin\.com/(?:comm/)?jobs/view/(\d{6,})")
+ALERT_NOISE = re.compile(r"^(Hi |Apply with|View job|See all jobs|Manage your|This email|Learn why|You are receiving|Unsubscribe|©|LinkedIn and)", re.I)
+ALERT_BADGE = re.compile(r"Top applicant|actively hiring|actively recruiting|alumni|connections?|applicants?|Easy Apply|Promoted|Viewed|"
+                         r"\b\d+\s+(minutes?|hours?|days?|weeks?) ago|Be an early applicant|Fast growing|Responds", re.I)
+
+
+def alert_jobs(body):
+    """Every job in LinkedIn job-alert emails (the plain-text bodies, one after another): a digest lists several jobs,
+    each as title, company, place, a few badge lines and a "View job" link, between rows of dashes. Keeps only the
+    job id and a clean link: the email's own links carry sign-in tokens and must never be saved anywhere."""
+    out, alert = {}, ""
+    for block in re.split(r"\n-{10,}\n", body):
+        a = re.search(r"based on your alert for [“\"](.+?)[”\"]", block)
+        alert = a.group(1) if a else alert
+        m = LINKEDIN_JOB.search(block)
+        if not m:
+            continue
+        lines = [l.strip() for l in block[:m.start()].splitlines() if l.strip()]
+        lines = [l for l in lines if not ALERT_NOISE.match(l) and "based on your alert" not in l
+                 and not re.search(r"https?:|otpToken|www\.", l, re.I)]  # no line with a link: links carry sign-in tokens
+        info = [l for l in lines if not ALERT_BADGE.search(l)]
+        badges = [l for l in lines if ALERT_BADGE.search(l)]
+        if not info or m.group(1) in out:
+            continue
+        info = info[-3:] if len(info) >= 3 else info + [""] * (3 - len(info))
+        out[m.group(1)] = {"source": "LinkedIn alert", "id": f"LinkedIn {m.group(1)}", "title": info[0], "company": info[1],
+                           "location": info[2], "badges": badges, "alert": alert,
+                           "url": f"https://www.linkedin.com/jobs/view/{m.group(1)}/"}
+    return list(out.values())
+
+
+def alerts_main(in_path, out_path, seen_path):
+    """--alerts: the jobs in saved alert-email bodies that seen.md doesn't have yet (by LinkedIn id), each marked senior or not."""
+    jobs = alert_jobs(open(in_path, encoding="utf-8").read())
+    seen = open(seen_path, encoding="utf-8").read() if os.path.exists(seen_path) else ""
+    new = [dict(j, senior=senior(j["title"])) for j in jobs if j["id"].split()[1] not in seen]
+    json.dump(new, open(out_path, "w"), ensure_ascii=False, indent=1)
+    print(f"LinkedIn alerts: {len(jobs)} jobs in the emails, {len(new)} not in seen.md "
+          f"({sum(j['senior'] for j in new)} with a senior title) -> {out_path}")
+
+
 def gotfriends_description(url):
     """The job's own text: from "תיאור המשרה" (job description) up to the job number, at most 1,500 characters."""
     t = text(re.sub(r"(?s)<script.*?</script>|<style.*?</style>", " ", get(url)))
@@ -462,6 +506,8 @@ if __name__ == "__main__":
             print(f"  {i['source']} · {i['company']} · {i['title']} · {i['location']} · {i['url']}")
     elif len(sys.argv) > 1 and sys.argv[1] == "--gotfriends-only":
         gotfriends_only(sys.argv[2] if len(sys.argv) > 2 else MAC_FILE)
+    elif len(sys.argv) > 1 and sys.argv[1] == "--alerts":
+        alerts_main(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "alerts.json", os.path.join(DATA, "seen.md"))
     elif len(sys.argv) > 1 and sys.argv[1] == "--quick":
         main(sys.argv[2] if len(sys.argv) > 2 else "quick.json", quick_seen=os.path.join(DATA, "seen.md"))
     else:

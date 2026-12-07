@@ -1,9 +1,7 @@
 # Changelog
 
-## v2026.12.06
-- The repo now has an AGENTS.md that points coding agents other than Claude Code (Codex CLI, Gemini CLI and others) to the README. No change to the plugins.
-
-## v2026.12.03-2
+## Unreleased
+- job-scout plugin 0.3.0, more leads: VC job boards are now read by seniority (Head of, VP, CTO), so they return senior roles instead of a random 20; every job in a LinkedIn alert email is picked up, not only the first; every daily step runs each time and the run logs a count per step; more senior titles match (Director of Software Engineering, Head of AI, Chief AI Officer). Nothing to set up: your next run uses it.
 - job-scout plugin 0.2.0, three optional extras, all off until you turn them on in config.md: quick checks a few times a day that alert only on strong roles from the last 72 hours, and never twice for one role, even when it shows up on a second board (`/job-scout:quick`, or a second routine); a "CV" line on each strong lead that reorders, stresses and rewords what's in your CV, never invents, and names what's missing; and 3 posts a day worth a comment, each with a draft, plus one draft of your own from an ideas bank. The scout never posts, comments or likes anything. Already set up? Run /job-scout:setup again and pick the extras you want.
 
 ## v2026.12.03
