@@ -22,6 +22,8 @@ Web search each topic for the last 7 days. Prefer primary sources (the company's
 ### 2b. Social pulse
 Also check what the most influential pages and people are saying on the big platforms (X, LinkedIn, YouTube, Reddit, Hacker News, Instagram, TikTok) about this week's topics. Start from `influencers.md`, and add a voice there when it keeps coming up with real substance. Only use a post if you can read its text and date and it's from the last 7 days. A viral post is a lead, not a source: find the primary source behind it. These are public figures, so their names may go into queries; the privacy rule still holds for everything about the user.
 
+**New voices from worth-it.** If `config.md` names the user's worth-it log, read it (read only). An author is a candidate when they have 2 or more Focus or Later lines in the last 60 days, none of them marked bait, and they aren't already in `influencers.md` or declined in `feedback.md`. Take the author from the line's author field; on older lines without one, from the link when it names the author (an X or LinkedIn post), else skip the line. When a bait post led to a real source the line names (a repo, a tool, a blog), that source's maker can be the candidate instead. Propose at most 3, at the very end of the issue before the closing line, under `New sources?`: the author, the platform, and the titles of their posts. Never add one yourself.
+
 ## 3. Filter like worth-it
 Read the worth-it skill's "Judge it" step (the signs of buzz and hype): `worth-it-SKILL.md` next to this file when it was fetched with it, else the installed worth-it plugin, else `plugins/worth-it/skills/worth-it/SKILL.md` in the public worth-it-skill repo. If `config.md` names the user's own worth-it lessons file, read it too; their corrections override your taste. Drop anything worth-it would call Skip: hype, no real source, a known free thing repackaged, an old feature sold as new. For each item you keep, note whether worth-it would call it Focus or Later.
 
@@ -49,5 +51,7 @@ As `config.md` says: a phone push with the first line and the Focus titles, or n
 
 ## 7. When they reply
 For each rated item, append to `feedback.md` under `## Ratings`: `- <date> · <good|not interesting> · <item title> · <topic> · rule: <a general rule for next time>`. Write rules for future weeks ("more hands-on AI coding tools, fewer funding announcements"), not for this one item. When two lines say the same thing, merge them into one rule under `## Rules` and delete the lines. Commit (`feedback: <date>`) and push, then confirm in one line which rules you saved.
+
+A reply `source <n>` adds that proposed source to `influencers.md` under the topic that fits, with the date; `no source <n>` appends `- <date> · declined source · <author>` to `feedback.md`, so it isn't proposed again.
 
 Taste and topics always go into the data repo, never into this file.
