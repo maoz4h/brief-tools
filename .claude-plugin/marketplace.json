@@ -25,6 +25,11 @@
       "description": "Once a week it finds events near home for the coming week (kids' activities, concerts, stand-up, talks) and learns your taste from your ratings. Your profile stays in your own private repo. Start with /events-scout:setup."
     },
     {
+      "name": "binge-scout",
+      "source": "./plugins/binge-scout",
+      "description": "Once a month it picks series and movies for your taste, old or new, on the streaming services you pay for, and says when one title is worth a month of a service you don't have. Keeps your watched list and wishlist; your taste stays in your own private repo. Start with /binge-scout:setup."
+    },
+    {
       "name": "newsletter",
       "source": "./plugins/newsletter",
       "description": "A weekly personal newsletter picked from your Brief: 3 to 6 new things from the past week that would change something for you, each with ideas and how to use it. Your issues and ratings stay in your own private repo. Start with /newsletter:setup."
