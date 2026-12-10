@@ -2,6 +2,8 @@
 
 Brief is how you get the most out of Claude without repeating yourself. It's a few private files about you: your work, your projects, your priorities and how you like to work. Every Claude chat reads them first, so answers fit you from the first message, not the fifth. On top of it you can add tools that work for you on a schedule, like a job scout that checks the boards every morning. They're plain files you own; if you move to another AI tool, they come with you.
 
+Want to see where it goes first? [A day with Brief](END-PRODUCT.md) shows a full day of it with a made-up user, and the ten steps that get you there.
+
 ## Start here
 
 Pick the one you use. Either way, Brief installs for you in every folder and the onboarding walks you through the rest.

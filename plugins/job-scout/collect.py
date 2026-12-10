@@ -141,7 +141,11 @@ def drushim():
     out = []
     for term in ["CTO", "VP R&D", 'סמנכ"ל פיתוח', "Head of R&D"]:
         h = get("https://www.drushim.co.il/jobs/search/" + urllib.parse.quote(term) + "/")
-        d = json.loads(re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', h, re.S).group(1))
+        m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', h, re.S)
+        if not m:  # e.g. a maintenance page served with 200 (2026-12-09)
+            title = re.search(r"<title>(.*?)</title>", h, re.S)
+            raise RuntimeError(f"no job data on the page (title: {text(title.group(1)) if title else 'none'})")
+        d = json.loads(m.group(1))
         for q in d["props"]["pageProps"]["dehydratedState"]["queries"]:
             for pg in ((q.get("state") or {}).get("data") or {}).get("pages", []) if isinstance((q.get("state") or {}).get("data"), dict) else []:
                 for j in pg.get("jobs", []):
