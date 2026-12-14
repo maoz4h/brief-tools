@@ -1,0 +1,8 @@
+{
+  "name": "binge-scout",
+  "version": "0.1.0",
+  "description": "Once a month it picks series and movies for your own taste, old or new, on the streaming services you already pay for, and says when one title is worth a month of a service you don't have. Keeps your watched list and wishlist. Your taste stays in your own private repo.",
+  "license": "MIT",
+  "author": { "name": "brief-tools" },
+  "repository": "https://github.com/maoz4h/brief-tools"
+}

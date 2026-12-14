@@ -1,0 +1,33 @@
+{
+  "name": "worth-it",
+  "interface": 2,
+  "summary": "Paste a social-media link and get Focus, Later or Skip, the real source behind the hype, and what to do with it.",
+  "runs": "both",
+  "schedule": "on demand",
+  "reads": [
+    "CONTEXT.md",
+    "me.md",
+    "tools.md",
+    "config/worth-it.md",
+    "data folder: lessons.md, log.md, todo.md, asked.md"
+  ],
+  "writes": [
+    "Brief inbox: Focus and Later items that touch a project, interests that keep coming back, answers to its questions",
+    "config/worth-it.md (setup, remove, upgrade only)",
+    "data folder (a private repo when the config names one): log.md, lessons.md, todo.md, asked.md, seen-version, last-review",
+    "a temporary folder per link (deleted video and audio; transcript and frames in the session's scratchpad)",
+    "local: the speech model in ~/.cache/worth-it"
+  ],
+  "morning": "morning.md",
+  "heartbeat": "none",
+  "needs": [
+    "brief"
+  ],
+  "secrets": [],
+  "local_data": [
+    "speech model (about 550 MB)",
+    "browser sign-in cookies, read locally on a Mac, only for the big social sites"
+  ],
+  "config_format": 1,
+  "sample": "sample.md"
+}

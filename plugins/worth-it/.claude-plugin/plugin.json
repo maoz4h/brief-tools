@@ -1,0 +1,8 @@
+{
+  "name": "worth-it",
+  "version": "1.0.0",
+  "description": "Paste an Instagram, TikTok, YouTube, X or LinkedIn link and get Focus, Later or Skip, the real source behind the hype, and what to do with it. Reads your Brief for ideas that fit your work; your log, lessons and to-do stay in your own data folder.",
+  "license": "MIT",
+  "author": { "name": "brief-tools" },
+  "repository": "https://github.com/maoz4h/brief-tools"
+}
