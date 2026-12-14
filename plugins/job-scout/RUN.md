@@ -88,9 +88,9 @@ A strong role seen a few hours after it's posted beats a perfect write-up the ne
 1. `git pull` the data repo, then read `config.md`, `profile.md`, `seen.md` and `cv.md` if named.
 2. Run `python3 <plugin folder>/collect.py --data <data repo> --quick <data repo>/quick.json`. It keeps only roles from the last 72 hours that `seen.md` doesn't have yet, by id or by company and title (so a role already alerted from one board isn't alerted again when it shows up on another). Never commit `quick.json`.
 3. With Gmail (read only): LinkedIn job-alert emails from the last day, as in section 2, keeping only jobs whose id, or company and title, aren't in `seen.md`.
-4. Score each as in section 3, reading the job's own page. A role counts as fresh only if posted in the last 72 hours.
+4. Score each as in section 3, reading the job's own page. A role counts as fresh only if posted in the last 72 hours. A job from a LinkedIn job-alert email received in the last 24 hours counts as fresh even when its page is blocked and its date unknown: LinkedIn sends those alerts for newly posted jobs. Don't lower its score for the missing date or for a blocked page; score it from the email, the company's own site and its careers page, and say "fresh by alert email".
 5. Write:
-   - At the alert score (8 or more unless `config.md` says otherwise) and fresh: the full lead entry at the top of `leads.md` as in section 4 (split, Weak, Cover, Write to, CV), with "new in <hours>h" after the title, and its `seen.md` line as `reported (<score>) · alerted <date> <HH:MM>`.
+   - At the alert score (8 or more unless `config.md` says otherwise; `config.md` may set a lower score for roles whose title is one of the user's top titles in `profile.md`) and fresh: the full lead entry at the top of `leads.md` as in section 4 (split, Weak, Cover, Write to, CV), with "new in <hours>h" after the title, and its `seen.md` line as `reported (<score>) · alerted <date> <HH:MM>`.
    - Scoring 7, or strong but not fresh: `seen.md` only, as `held (<score>)`, so the next daily run writes it up without an alert now.
    - Lower: `skipped (<score>)` as usual.
    - Nothing new: change nothing, commit nothing.
