@@ -1,0 +1,25 @@
+{
+  "name": "binge-scout",
+  "interface": 2,
+  "summary": "Once a month, series and movies for your taste on the streaming services you pay for, and when one title is worth a month of a service you don't have.",
+  "runs": "both",
+  "schedule": "monthly, first Sunday 07:30 (the routine fires weekly and skips the other weeks)",
+  "reads": [
+    "me.md",
+    "data repo: config.md, profile.md, taste.md, watched.md, wishlist.md, seen.md",
+    "replies folder named in config.md (read only)"
+  ],
+  "writes": [
+    "data repo: picks/<date>.md, watched.md, wishlist.md, taste.md, seen.md",
+    "tools.md (setup only)"
+  ],
+  "morning": "none",
+  "heartbeat": "none",
+  "needs": [
+    "brief"
+  ],
+  "secrets": [],
+  "local_data": [],
+  "config_format": 0,
+  "sample": "sample.md"
+}
