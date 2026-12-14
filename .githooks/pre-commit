@@ -1,0 +1,8 @@
+#!/bin/sh
+# Early warning only: the leak gate on the staged change, before it is even committed.
+# The server gate (the required leak-gate check on main) is what counts; this just saves a round trip.
+# Turn on once per checkout:  git config core.hooksPath .githooks
+# The personal word list is read from ~/.config/leak-gate/hashes.json (built on the owner's Mac);
+# without it only the generic checks run.
+ROOT=$(git rev-parse --show-toplevel) || exit 1
+exec python3 "$ROOT/.github/leak-gate/leakgate.py" staged --repo "$ROOT"
