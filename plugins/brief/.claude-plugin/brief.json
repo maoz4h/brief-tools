@@ -5,8 +5,26 @@
   "runs": "both",
   "schedule": "on demand",
   "sample": "sample.md",
-  "reads": ["CONTEXT.md", "me.md", "tools.md", "projects/<name>.md (only when a task needs it)", "actions.md", "checks.md", "config/brief.md", ".brief-tools.md", ".onboarding.md"],
-  "writes": ["the Brief folder: CONTEXT.md, me.md, projects/, tools.md, checks.md, .brief-tools.md, .onboarding.md, brief-rules.md (onboard, remember, setup, and checks lines; each change shown first)", "config/brief.md (setup, remove, upgrade only)", "the inbox repo (config/brief.md): one update file per tool per push (the brief skill)", "the global CLAUDE.md: one read line (onboard, on a yes)"],
+  "reads": [
+    "brief:profile",
+    "brief:projects",
+    "brief:tasks",
+    "tools.md",
+    "checks.md",
+    "config/brief.md",
+    ".brief-tools.md",
+    ".onboarding.md"
+  ],
+  "writes": [
+    "brief:profile",
+    "brief:projects",
+    "brief:dates",
+    "brief:tasks (onboard and remember only, each change shown first)",
+    "the inbox repo named in config/brief.md: one update file per tool per push (the brief skill, used by other tools)",
+    "tools.md, checks.md, .brief-tools.md, .onboarding.md, brief-rules.md",
+    "config/brief.md (setup, remove, upgrade only)",
+    "the global CLAUDE.md: one read line (onboard, on a yes)"
+  ],
   "morning": "none",
   "heartbeat": "none",
   "needs": [],
