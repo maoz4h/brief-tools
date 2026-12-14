@@ -1,0 +1,4 @@
+#!/bin/sh
+# Early warning only: the leak gate on the commit message. See pre-commit.
+ROOT=$(git rev-parse --show-toplevel) || exit 1
+exec python3 "$ROOT/.github/leak-gate/leakgate.py" message "$1"

@@ -1,0 +1,136 @@
+# The leak gate: nothing personal reaches this public repo. Required on main (branch protection).
+#
+# Runs on pull_request_target, so the gate's own code and this file always come from main, never from the pull
+# request: a pull request cannot switch the gate off by editing it. The pull request's commits are read as data only
+# (git diff / git show); nothing from the pull request is ever run. Pull requests from forks are refused.
+# The personal word list arrives as salted hashes in the LEAK_HASHES_* secrets; no plain term exists here.
+# The model review is not here: it runs on the owner's Mac with their own Claude Code and sets the commit status
+# `model-review` (no Claude token in GitHub). Branch protection requires both checks.
+name: leak-gate
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: leak-gate-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  leak-gate:
+    name: leak-gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Refuse pull requests from forks
+        if: github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          echo "::error title=leak-gate::Pull requests from forks are not accepted here. The owner copies outside changes by hand."
+          exit 1
+
+      - name: Check out the gate (from main)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.sha }}
+          path: gate
+          persist-credentials: false
+          sparse-checkout: .github
+
+      - name: Fetch the change (as data, never run)
+        id: range
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          REPO_URL: https://github.com/${{ github.repository }}.git
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          git init -q change
+          cd change
+          git remote add origin "$REPO_URL"
+          if [ "$EVENT" = pull_request_target ]; then
+            git fetch -q --no-tags origin "+refs/pull/$NUMBER/head:refs/pr/head" "+refs/heads/main:refs/remotes/origin/main"
+            HEAD="$PR_HEAD"
+            git cat-file -e "$HEAD^{commit}"
+            BASE=$(git merge-base "$HEAD" "$PR_BASE" 2>/dev/null || git merge-base "$HEAD" origin/main)
+          else
+            git fetch -q --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
+            HEAD="$GITHUB_SHA"
+            if [ -z "$PUSH_BEFORE" ] || [ "$PUSH_BEFORE" = 0000000000000000000000000000000000000000 ] || ! git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then
+              BASE=0000000000000000000000000000000000000000
+            else
+              BASE="$PUSH_BEFORE"
+            fi
+          fi
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          echo "head=$HEAD" >> "$GITHUB_OUTPUT"
+
+      - name: Pull request text (title, body, branch) as files
+        if: github.event_name == 'pull_request_target'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          mkdir -p prtext
+          printf '%s' "$TITLE" > prtext/title
+          printf '%s' "$BODY" > prtext/body
+          printf '%s' "$BRANCH" > prtext/branch
+
+      - name: Scan (personal word list, generic detectors, data files, images, commit messages)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          LEAK_HASHES_1: ${{ secrets.LEAK_HASHES_1 }}
+          LEAK_HASHES_2: ${{ secrets.LEAK_HASHES_2 }}
+          LEAK_HASHES_3: ${{ secrets.LEAK_HASHES_3 }}
+          LEAK_HASHES_4: ${{ secrets.LEAK_HASHES_4 }}
+          LEAK_HASHES_5: ${{ secrets.LEAK_HASHES_5 }}
+          LEAK_HASHES_6: ${{ secrets.LEAK_HASHES_6 }}
+          LEAK_HASHES_7: ${{ secrets.LEAK_HASHES_7 }}
+          LEAK_HASHES_8: ${{ secrets.LEAK_HASHES_8 }}
+          LEAK_HASHES_9: ${{ secrets.LEAK_HASHES_9 }}
+          LEAK_HASHES_10: ${{ secrets.LEAK_HASHES_10 }}
+          LEAK_HASHES_11: ${{ secrets.LEAK_HASHES_11 }}
+          LEAK_HASHES_12: ${{ secrets.LEAK_HASHES_12 }}
+          BASE: ${{ steps.range.outputs.base }}
+          HEAD: ${{ steps.range.outputs.head }}
+        run: |
+          set -uo pipefail
+          EXTRA=()
+          if [ -d prtext ]; then
+            EXTRA=(--text "PR title=prtext/title" --text "PR body=prtext/body" --text "branch name=prtext/branch")
+          fi
+          python3 gate/.github/leak-gate/leakgate.py --require-hashes --check-repos-online \
+            diff --repo change --base "$BASE" --head "$HEAD" --messages "${EXTRA[@]}"
+
+      - name: Plugin manifests not migrated yet (report only)
+        if: always() && steps.range.outcome == 'success'
+        env:
+          HEAD: ${{ steps.range.outputs.head }}
+        run: python3 gate/.github/leak-gate/leakgate.py manifests --repo change --rev "$HEAD"
+
+      - name: Secrets (gitleaks)
+        if: always() && steps.range.outcome == 'success'
+        env:
+          BASE: ${{ steps.range.outputs.base }}
+          HEAD: ${{ steps.range.outputs.head }}
+          GITLEAKS_VERSION: 8.30.1
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -sSfLO "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfLO "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep " gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz\$" "gitleaks_${GITLEAKS_VERSION}_checksums.txt" | sha256sum -c -
+          tar -xzf "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks
+          cd "$GITHUB_WORKSPACE/change"
+          if [ "$BASE" = 0000000000000000000000000000000000000000 ]; then RANGE="$HEAD"; else RANGE="$BASE..$HEAD"; fi
+          "$RUNNER_TEMP/gitleaks" git . --no-banner --redact --log-opts="$RANGE"

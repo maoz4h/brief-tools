@@ -3,7 +3,7 @@ import json, os, sys, tempfile, unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import collect
 
-DIGEST = """Hi Alex,
+DIGEST = """Hi Dana,
 Acme is hiring for a VP of Software Engineering role. This is based on your alert for “vp ai”.
 VP of Software Engineering
 Acme
