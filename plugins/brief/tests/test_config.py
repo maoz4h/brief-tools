@@ -44,6 +44,7 @@ class SavedFormats(unittest.TestCase):
         out = config.upgrade("Format: 1\n- Channel: nightly\n- Brief inbox: not a repo\n", TODAY)
         self.assertIn("- Channel: stable", out)
         self.assertIn("- Brief inbox: none", out)
+        self.assertIn("- Brief inbox: none", config.upgrade("- Brief inbox: dana-example/..\n", TODAY))
 
     def test_newer_format_is_refused(self):
         with self.assertRaises(ValueError):

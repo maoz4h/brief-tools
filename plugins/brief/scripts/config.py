@@ -16,7 +16,7 @@ CURRENT = 1
 FIELDS = {  # name: (allowed pattern, default)
     "Channel": (r"main|stable", "stable"),
     "Runs by default": (r"mac|cloud|ask", "ask"),
-    "Brief inbox": (r"none|[A-Za-z0-9-]+/[A-Za-z0-9._-]+", "none"),
+    "Brief inbox": (r"none|[A-Za-z0-9-]+/(?!\.+$)[A-Za-z0-9._-]+", "none"),
 }
 HEADER = """# brief config
 
