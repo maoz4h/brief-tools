@@ -62,7 +62,18 @@ news_line() {
       fi;;
   esac
 }
-NEWS="$(news_line)"
+# Settings (0.8.0): a Brief made before config/brief.md existed gets one offer of /brief:setup, in the main chat,
+# never during onboarding. It replaces the feature news in that chat, so there's only one offer at a time.
+setup_line() {
+  [ $IN_BRIEF = 1 ] && [ "$SOURCE" = "startup" ] || return 0
+  [ -f "$HERE/config/brief.md" ] && return 0
+  if [ -f "$HERE/.onboarding.md" ] && grep -Eq 'Setup: at step|Next lesson: [0-9]' "$HERE/.onboarding.md"; then return 0; fi
+  grep -q '^Setup offered:' "$HERE/.brief-tools.md" 2>/dev/null && return 0
+  local today; today="${BRIEF_TODAY:-$(date +%Y-%m-%d)}"
+  printf '%s' "Brief settings (Brief plugin 0.8.0): once in this chat, at a natural moment (not in the middle of a task), offer exactly: \"Brief now has a small settings file: where your tools run, which updates you get, and an inbox for your tools. Set it up now, about 2 minutes? yes or later\". When you ask, add the line \"Setup offered: $today\" to $HERE/.brief-tools.md (create the file if missing) and commit only that file (git commit -m \"brief: setup offered\" -- .brief-tools.md). On yes, do what the brief:setup command does. Don't offer it again in this chat."
+}
+NEWS="$(setup_line)"
+[ -z "$NEWS" ] && NEWS="$(news_line)"
 [ -n "$NEWS" ] && BODY="$BODY
 
 $NEWS"
