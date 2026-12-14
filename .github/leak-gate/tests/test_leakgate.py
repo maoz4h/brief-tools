@@ -423,6 +423,29 @@ class GateTest(unittest.TestCase):
         finally:
             shutil.rmtree(pub)
 
+    def test_unused_secret_filler_never_masks_log_text(self):
+        # Bug 2026-12-14: unused slots were "-", GitHub masked every hyphen in the gate's logs as ***.
+        chunks = L.split_for_secrets(test_payload())
+        fillers = {c for c in chunks if c == L.UNUSED_SLOT}
+        self.assertEqual(fillers, {L.UNUSED_SLOT})
+        self.assertGreaterEqual(len(L.UNUSED_SLOT), 12)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            L.report([{"rule": "commit-email", "where": "commit abc1234", "path": "", "line": 0, "msg": "use the noreply address"}])
+        self.assertNotIn(L.UNUSED_SLOT, out.getvalue())
+        old = {k: os.environ.get(k) for k in [f"LEAK_HASHES_{i}" for i in range(1, L.SECRET_SLOTS + 1)]}
+        os.environ.update({f"LEAK_HASHES_{i}": c for i, c in enumerate(chunks, 1)})
+        try:
+            self.assertTrue(L.Hashes.load().loaded)
+            os.environ.update({k: L.UNUSED_SLOT for k in old})
+            self.assertFalse(L.Hashes.load(None).loaded if not os.path.exists(L.LOCAL_HASHES) else False)
+        finally:
+            for k, v in old.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+
     def test_secret_chunks_round_trip(self):
         payload = test_payload()
         chunks = L.split_for_secrets(payload)
