@@ -10,9 +10,11 @@ Brief is also a way of working with Claude: one main chat you talk to, separate 
 
 **One main chat.** Open Claude Code in your Brief folder and say what you want in plain words. Questions, a look at a file and small edits happen right there. You don't need to remember commands.
 
-**Real work gets its own session.** Say "let's work on <project> again" and the main chat starts a separate session in that project's folder, tells it the goal and what to read first, and reports back what it finished. When the work is done (its pull request merged, or its last report in), the main chat archives that session without being asked. Linked sessions need the Claude desktop app; elsewhere, the main chat tells you which folder to open and what to paste there.
+**Real work gets its own session.** Say "let's work on <project> again" and the main chat starts a separate session in that project's folder, tells it the goal and what to read first, and reports back what it finished. When the work is done (its pull request merged, or its last report in), the main chat asks whether to archive that session and archives it on your yes. Linked sessions need the Claude desktop app; elsewhere, the main chat tells you which folder to open and what to paste there.
 
 **Changes to code go through a loop.** In your own repos that have tests, Claude works on a branch, runs the tests until they pass, runs a code review and a security review, and opens a pull request that starts with your own words. Then it asks "Merge? yes or no" and merges only on your yes. To turn it off for a repo, say "no build loop in <repo>".
+
+**Every pull request follows house rules.** It starts with "Ask:" and your own words, gets a security review before you're asked to merge, keeps the repo's roadmap current, ships a test with every bug fix, and ends with "What to check yourself": the riskiest change and a few things to look at. Your own CLAUDE.md can turn any of them off.
 
 **Nothing is left only in a chat.** Before a project session ends, it writes a short notes file in that repo (decisions, open questions, where it stopped) so the next session picks up from there. When work wraps up, Claude offers to save what it learned into your Brief and shows each change first. Say "remember this" any time.
 
@@ -28,7 +30,7 @@ Brief is also a way of working with Claude: one main chat you talk to, separate 
 
 | Tool | What it does | Install |
 |---|---|---|
-| brief | the base: `/brief:onboard` sets up your Brief and teaches it; `/brief:status` shows what's happening; `/brief:remember` writes what a session learned into your Brief, after you see each change; `/brief:add-tool` lists the tools and adds the ones you pick | `/plugin install brief@brief-tools` |
+| brief | the base: `/brief:onboard` sets up your Brief and teaches it; `/brief:setup` sets or changes its settings (and `/brief:remove` undoes it, keeping your files); `/brief:status` shows what's happening; `/brief:remember` writes what a session learned into your Brief, after you see each change; `/brief:add-tool` lists the tools and adds the ones you pick | `/plugin install brief@brief-tools` |
 | worth-it | paste a social-media link, get Focus, Later or Skip and what to do with it; its ideas name your own projects from your Brief; your log and to-do stay in your own data folder | `/plugin install worth-it@brief-tools`, then `/worth-it:setup` |
 | events-scout | once a week, 3 to 8 events near home for the coming week; learns your taste from your ratings; your profile stays in your own private repo | `/plugin install events-scout@brief-tools`, then `/events-scout:setup` |
 | binge-scout | once a month, 5 to 8 series and movies for your taste, old or new, on the services you pay for, and when one title is worth a month of a service you don't have; keeps your watched list and wishlist in your own private repo | `/plugin install binge-scout@brief-tools`, then `/binge-scout:setup` |

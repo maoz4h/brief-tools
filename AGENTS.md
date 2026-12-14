@@ -4,7 +4,9 @@ This repo is public. Nothing personal goes in it: no real names, places, schedul
 links to anyone's own repos and documents. Each person's details live in their private Brief and data repos; plugins
 read them at run time. Examples and tests use only the fake persona Dana (`dana@example.com`, `050-0000000`).
 
-1. Turn on the early warning once per checkout: `git config core.hooksPath .githooks`.
+1. Setup, once per clone (every worktree of the clone shares it): `git config core.hooksPath .githooks`. Then
+   `pre-commit` scans what you stage and `pre-push` scans every branch you push (changes, commit messages, commit
+   emails) before it is public. Never bypass it (`--no-verify`); a block names the rule and the place.
 2. Commit with your GitHub noreply email (`git config user.email <id>+<user>@users.noreply.github.com`).
 3. Never push to `main`. Open a pull request. Two checks must pass before the owner merges it:
    - `leak-gate` (GitHub Actions, `.github/leak-gate/`): the hashed personal word list, generic detectors, data files,

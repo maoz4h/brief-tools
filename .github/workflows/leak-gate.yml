@@ -6,6 +6,8 @@
 # The personal word list arrives as salted hashes in the LEAK_HASHES_* secrets; no plain term exists here.
 # The model review is not here: it runs on the owner's Mac with their own Claude Code and sets the commit status
 # `model-review` (no Claude token in GitHub). Branch protection requires both checks.
+# GitHub blocks pull_request_target on public repos unless an Actions policy allows it (startup_failure otherwise).
+# The policy is safe only while this file never checks out or runs PR code: tests/test_workflow.py pins that.
 name: leak-gate
 
 on:
@@ -74,17 +76,19 @@ jobs:
           echo "base=$BASE" >> "$GITHUB_OUTPUT"
           echo "head=$HEAD" >> "$GITHUB_OUTPUT"
 
+      # Read from the event file, not through env: GitHub prints a step's env in its public log, so a leaked word in
+      # the PR text would stay in the log after the PR is edited.
       - name: Pull request text (title, body, branch) as files
         if: github.event_name == 'pull_request_target'
-        env:
-          TITLE: ${{ github.event.pull_request.title }}
-          BODY: ${{ github.event.pull_request.body }}
-          BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
           mkdir -p prtext
-          printf '%s' "$TITLE" > prtext/title
-          printf '%s' "$BODY" > prtext/body
-          printf '%s' "$BRANCH" > prtext/branch
+          python3 - <<'PY'
+          import json, os
+          pr = json.load(open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8"))["pull_request"]
+          for name, value in (("title", pr.get("title")), ("body", pr.get("body")), ("branch", pr["head"]["ref"])):
+              with open(os.path.join("prtext", name), "w", encoding="utf-8") as f:
+                  f.write(value or "")
+          PY
 
       - name: Scan (personal word list, generic detectors, data files, images, commit messages)
         env:
