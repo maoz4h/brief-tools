@@ -21,7 +21,6 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: old data is copied, never moved or deleted (`worth_it_data.py move`); a file that differs is kept beside as `<name>.old-<date>`. The user deletes old folders themselves.
 - Decision: the CHANGELOG stays inside the skill folder (`skills/worth-it/CHANGELOG.md`), because the phone copy (a skill folder copied into the person's repo) needs it next to SKILL.md for the "what's new" line.
 - Decision: manifest `sample` is a file (`sample.md`), as the leak gate requires.
-- The leak gate's word list flags the long name of the Mac installer (a generic word that is in the owner's Brief); the skill says "brew" instead. A false alarm, to allow in the private builder.
 - binge-scout was restored from the commit before it went missing (2026-12-10, a publish that mirrored with `--delete` from a source that didn't list it). It got a v2 manifest because the gate treats it as a new plugin; its config is still format 0 in its data repo.
 - The publish script that mirrored the private source with `--delete` (it removed binge-scout on 2026-12-10) is paused as of 2026-12-14; it must not run again in that form.
 - Open: `plugins/newsletter` still fetches worth-it's SKILL.md from the old repo's path; that path now holds a pointer to this folder. Point it here when newsletter is next changed.
