@@ -38,6 +38,9 @@ LONG_LINE = 40          # a private line this long (characters) is protected wor
 SECRET_SLOTS = 12
 SECRET_CHUNK = 45000    # GitHub secrets hold up to 48 KB each
 LOCAL_HASHES = os.path.expanduser("~/.config/leak-gate/hashes.json")
+# Filler for unused LEAK_HASHES_n secrets (GitHub refuses empty ones). GitHub masks every secret value in the logs,
+# so the filler must be a string that never appears in a log ("-" once turned every hyphen into ***).
+UNUSED_SLOT = "leak-gate-unused-slot"
 
 
 def load_config():
@@ -162,7 +165,7 @@ class Hashes:
             with open(path, encoding="utf-8") as f:
                 return cls(json.load(f))
         chunks = [os.environ.get(f"LEAK_HASHES_{i}", "").strip() for i in range(1, SECRET_SLOTS + 1)]
-        joined = "".join(c for c in chunks if c and c != "-")
+        joined = "".join(c for c in chunks if c and c not in ("-", UNUSED_SLOT))
         if joined:
             return cls(json.loads(joined))
         if os.path.exists(LOCAL_HASHES):
@@ -240,7 +243,7 @@ def split_for_secrets(payload):
     parts = [s[i:i + SECRET_CHUNK] for i in range(0, len(s), SECRET_CHUNK)]
     if len(parts) > SECRET_SLOTS:
         raise SystemExit(f"leak-gate: hash list needs {len(parts)} secrets, only {SECRET_SLOTS} slots")
-    return parts + ["-"] * (SECRET_SLOTS - len(parts))
+    return parts + [UNUSED_SLOT] * (SECRET_SLOTS - len(parts))
 
 
 # ---------------------------------------------------------------- detectors
@@ -872,7 +875,7 @@ def main(argv=None):
                     f.write(chunk)
         h = Hashes(payload)
         print(f"leak-gate build: {len(h.terms)} term hashes, {len(h.lines)} line hashes, "
-              f"{len(split_for_secrets(payload)) - split_for_secrets(payload).count('-')} secret(s); "
+              f"{len(split_for_secrets(payload)) - split_for_secrets(payload).count(UNUSED_SLOT)} secret(s); "
               f"{len(rep.get('dropped', []))} terms dropped as already public, {len(rep.get('live', []))} kept terms ARE in the public repo")
         if a.show_dropped:
             for t in rep.get("dropped", []):

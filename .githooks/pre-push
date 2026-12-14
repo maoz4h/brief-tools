@@ -1,0 +1,5 @@
+#!/bin/sh
+# The leak gate on every branch you push, before it is public. Turn on once per clone (all its worktrees share it):
+#   git config core.hooksPath .githooks
+ROOT=$(git rev-parse --show-toplevel) || exit 1
+exec python3 "$ROOT/.githooks/prepush.py"

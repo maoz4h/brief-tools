@@ -53,7 +53,19 @@ python3 .github/leak-gate/leakgate.py history           # every commit ever
 python3 -m unittest discover -s .github/leak-gate/tests # the planted-leak tests
 ```
 
-Early warning in a checkout (the server gate is what counts): `git config core.hooksPath .githooks`.
+Before anything is public (the server gate is what counts; these stop it reaching GitHub at all):
+- `git config core.hooksPath .githooks` once per clone (worktrees share it): `pre-commit` scans what you stage,
+  `commit-msg` the message, `pre-push` every branch you push (`.githooks/prepush.py`).
+- Draft, not installed: `.githooks/claude-guard.py`, a Claude Code PreToolUse hook (settings in
+  `.githooks/claude-settings.draft.json`). Installed as `.claude/settings.json`, it would run before every Bash
+  command in every session and block `git push` (also with `--no-verify`) and `gh pr`/`gh issue` create, edit and
+  comment whose title, body or body file has a finding. Git can't force hooks from a repo; this is the part a session
+  can't skip. It waits for the owner's yes.
+
+The workflow uses `pull_request_target`, which GitHub blocks on public repos by default since December 2026 (the
+run ends in `startup_failure`). The owner allows it with an Actions policy (Settings, Actions, Policies: allow the
+`pull_request_target` event for this repo). That is safe only while the workflow never checks out or runs the pull
+request's code; `tests/test_workflow.py` pins that.
 Locally the word list is read from `~/.config/leak-gate/hashes.json`, which the private builder writes.
 
 ## When it fails

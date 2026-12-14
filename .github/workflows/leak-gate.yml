@@ -6,6 +6,8 @@
 # The personal word list arrives as salted hashes in the LEAK_HASHES_* secrets; no plain term exists here.
 # The model review is not here: it runs on the owner's Mac with their own Claude Code and sets the commit status
 # `model-review` (no Claude token in GitHub). Branch protection requires both checks.
+# GitHub blocks pull_request_target on public repos unless an Actions policy allows it (startup_failure otherwise).
+# The policy is safe only while this file never checks out or runs PR code: tests/test_workflow.py pins that.
 name: leak-gate
 
 on:
