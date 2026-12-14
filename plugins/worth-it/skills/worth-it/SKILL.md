@@ -80,11 +80,10 @@ For every Focus or Later verdict, add its "How to implement" as one checkbox lin
 
 So recommendations don't get forgotten, review the open to-do items once a week:
 
-- **Automatically:** when you answer a link and `last-review` is missing or 7 or more days old, and `todo.md` has open items, add a short review after the verdict: at most 5 open items, Focus first and oldest first, one line each with its next step and how old it is, then "and N more: say 'weekly review' for all". For an item open more than 2 weeks, suggest doing it this week, moving it down, or dropping it. End with "Which one this week?" Then write today's date to `last-review`.
-- **Where the review goes:** the config's `- Weekly review:` line says `in answers` (the default), `Morning` (their Morning shows open items, so never add it to an answer) or `off`.
+- **Where it goes, decided on every run:** `python3 "${CLAUDE_SKILL_DIR}/worth_it_data.py" review-place --config <config/worth-it.md> --tools <Brief>/tools.md --plugins <Claude config dir>/plugins/installed_plugins.json` (leave out any file that doesn't exist). It prints `morning` when the `morning` plugin is installed (then Morning shows open items from `morning.md` in this plugin, and an answer never does), `answers` when it isn't, or `off`. A `- Weekly review:` line in the config overrides it; without one, installing Morning later switches it with no edit.
+- **In an answer** (`answers`): when `last-review` is missing or 7 or more days old, and `todo.md` has open items, add a short review after the verdict: at most 5 open items, Focus first and oldest first, one line each with its next step and how old it is, then "and N more: say 'weekly review' for all". For an item open more than 2 weeks, suggest doing it this week, moving it down, or dropping it. End with "Which one this week?" Then write today's date to `last-review`.
 - **On demand:** "weekly review" or "review my to-do" gives the review with every open item, any time.
-- **The first time** a Focus or Later item lands in `todo.md`, tell the user in one line: "I'll remind you of open items once a week, when you next send a link. Say 'weekly review' any time."
-- When the `morning` plugin is installed, it shows open items itself (`morning.md` in this plugin); then skip the automatic review unless they ask, whatever the config says.
+- **The first time** a Focus or Later item lands in `todo.md`, tell the user in one line: "I'll remind you of open items once a week (in your Morning if you have it, else under a verdict). Say 'weekly review' any time."
 
 ## Tell Brief what you learned
 
@@ -130,7 +129,7 @@ Run this before sending; fix anything that fails, don't mention the check.
 3. **Fit:** `lessons.md` rules applied; the "for you" part names something real from their Brief or config, or says none; any question follows "Ask on a pattern".
 4. **Saved:** the log line is appended, a Focus or Later item is in `todo.md`, and when the data folder is in a repo, the commit and push succeeded (check the output, don't assume).
 5. **Brief:** you read it (or said it wasn't there); a push went out only if something was new.
-6. **Weekly review:** if `last-review` is 7 or more days old and there are open items, the review is in this answer (unless the config says `Morning` or `off`, or the morning plugin is installed).
+6. **Weekly review:** if `last-review` is 7 or more days old and there are open items, and `review-place` printed `answers`, the review is in this answer.
 7. **What's new:** if the top `## ` heading of `CHANGELOG.md` differs from `seen-version`, end the answer with one line, `**worth-it was updated:** <the first line under that heading>`, then write that heading to `seen-version`.
 
 ## Rules

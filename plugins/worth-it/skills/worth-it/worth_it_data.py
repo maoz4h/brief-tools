@@ -6,12 +6,14 @@
   worth_it_data.py upgrade-config <file> --data <folder> [--today YYYY-MM-DD]
                                                   print the config upgraded to the current format
   worth_it_data.py check-config <file>            OK, or the problems and exit 1
+  worth_it_data.py review-place [--config <file>] [--tools <tools.md>] [--plugins <installed_plugins.json>]
+                                                  where the weekly review goes: morning, answers or off
 
 Config formats:
   0  profile.md in the old plugin's data folder (worth-it-skill, up to 2026-12): no Format line.
   1  config/worth-it.md in the person's Brief (interface v2).
 """
-import datetime, filecmp, os, re, shutil, sys
+import datetime, filecmp, json, os, re, shutil, sys
 
 CURRENT_FORMAT = 1
 DATA_FILES = ["profile.md", "lessons.md", "log.md", "todo.md", "asked.md", "seen-version", "last-review"]
@@ -133,6 +135,34 @@ def check(text):
     return problems
 
 
+def morning_installed(tools_text="", plugins_text=""):
+    """Is the morning plugin installed? From Claude Code's installed_plugins.json (a "morning@<marketplace>"
+    entry), or from the person's tools.md, which brief builds from installed manifests (a "## morning" section)."""
+    if plugins_text:
+        try:
+            data = json.loads(plugins_text)
+            names = data.get("plugins", data) if isinstance(data, dict) else {}
+            if any(str(k).split("@")[0] == "morning" for k in names):
+                return True
+        except ValueError:
+            pass
+    return bool(re.search(r"^#{1,6}\s*morning\b", tools_text or "", re.I | re.M))
+
+
+def review_place(config_text="", tools_text="", plugins_text=""):
+    """morning, answers or off. A 'Weekly review:' line in the config overrides; otherwise it follows Morning:
+    installed (now, or later with no edit) means Morning shows the review, never an answer."""
+    m = re.search(r"^- Weekly review:\s*(.+?)\s*$", config_text or "", re.M)
+    choice = m.group(1).strip().lower() if m else "auto"
+    if choice.startswith("off"):
+        return "off"
+    if choice.startswith("morning"):
+        return "morning"
+    if choice.startswith("in answers") or choice.startswith("answers"):
+        return "answers"
+    return "morning" if morning_installed(tools_text, plugins_text) else "answers"
+
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__)
@@ -154,6 +184,13 @@ def main(argv):
         problems = check(open(argv[2], encoding="utf-8").read())
         print("OK" if not problems else "\n".join("PROBLEM: " + p for p in problems))
         return 1 if problems else 0
+    if cmd == "review-place":
+        def opt(name):
+            if name in argv and os.path.isfile(argv[argv.index(name) + 1]):
+                return open(argv[argv.index(name) + 1], encoding="utf-8").read()
+            return ""
+        print(review_place(opt("--config"), opt("--tools"), opt("--plugins")))
+        return 0
     print(__doc__)
     return 2
 

@@ -52,6 +52,39 @@ class ConfigUpgrade(unittest.TestCase):
         self.assertTrue(any("secret" in p for p in w.check(bad)))
 
 
+class WeeklyReviewPlace(unittest.TestCase):
+    """Without Morning the review shows in an answer; with Morning installed it goes to Morning, never an answer,
+    and installing Morning later switches it with no config edit (HQ 2026-12-14)."""
+    NO_OVERRIDE = read("format-1.md").replace("- Weekly review: Morning\n", "")
+    PLUGINS_WITH = '{"version": 2, "plugins": {"brief@brief-tools": [], "morning@brief-tools": []}}'
+    PLUGINS_WITHOUT = '{"version": 2, "plugins": {"brief@brief-tools": [], "worth-it@brief-tools": []}}'
+
+    def test_without_morning_the_review_goes_in_answers(self):
+        self.assertEqual(w.review_place(self.NO_OVERRIDE, "# Tools\n## worth-it\n", self.PLUGINS_WITHOUT), "answers")
+        self.assertEqual(w.review_place(), "answers")
+
+    def test_with_morning_installed_it_goes_to_morning(self):
+        self.assertEqual(w.review_place(self.NO_OVERRIDE, "", self.PLUGINS_WITH), "morning")
+
+    def test_morning_in_tools_md_counts_when_plugins_list_is_out_of_reach(self):
+        # a cloud session has no installed_plugins.json, only the Brief's generated tools.md
+        self.assertEqual(w.review_place(self.NO_OVERRIDE, "# Tools\n## morning\nEvery day at 07:00.\n", ""), "morning")
+        self.assertEqual(w.review_place(self.NO_OVERRIDE, "Reads mail before Morning.\n", ""), "answers")
+
+    def test_installing_morning_later_switches_with_no_edit(self):
+        cfg = self.NO_OVERRIDE
+        self.assertEqual(w.review_place(cfg, "", self.PLUGINS_WITHOUT), "answers")
+        self.assertEqual(w.review_place(cfg, "", self.PLUGINS_WITH), "morning")
+
+    def test_config_line_overrides(self):
+        self.assertEqual(w.review_place(read("format-1.md"), "", self.PLUGINS_WITHOUT), "morning")
+        self.assertEqual(w.review_place(self.NO_OVERRIDE + "- Weekly review: off\n", "", self.PLUGINS_WITH), "off")
+        self.assertEqual(w.review_place(self.NO_OVERRIDE + "- Weekly review: in answers\n", "", self.PLUGINS_WITH), "answers")
+
+    def test_a_broken_plugins_file_falls_back_to_tools_md(self):
+        self.assertEqual(w.review_place(self.NO_OVERRIDE, "## Morning\n", "{not json"), "morning")
+
+
 class MoveData(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()

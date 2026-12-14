@@ -22,7 +22,7 @@ Work with me one short question per message, and end each with the choices in wo
 4. **Answers:** language and length, if `me.md` or `config/brief.md` doesn't say (default: English, short).
 5. **Brief pushes:** "When a post touches one of your projects, or an interest keeps coming back, I send one line to your Brief inbox for you to approve. On?" (default on; only with a Brief).
 6. **Automatic updates** (only when worth-it is installed as a plugin): recommended. On yes, add `"autoUpdate": true` to the marketplace worth-it came from under `extraKnownMarketplaces` in `~/.claude/settings.json` (`brief-tools`, or `worth-it-skill` for older installs), change nothing else, and check the file is still valid JSON. On no, tell me the manual way (`/plugin` → Marketplaces → that marketplace → Update).
-7. **Weekly review:** "Once a week I can list your oldest open to-do items under a verdict. In answers, or does your Morning show them already?" (in answers, Morning or off; only ask when the person has a Morning).
+7. **Weekly review:** don't ask. Tell me in one line where it will show, from `worth_it_data.py review-place`: in my Morning when the morning plugin is installed, otherwise under a verdict once a week, and that it moves to Morning by itself if I install Morning later. Only if I want something else, write it as an override.
 8. **Phone** (only on a computer): "Want worth-it on your phone too? About 2 minutes." On yes, do **Phone** below after the first link.
 
 ## 3. Write it
@@ -42,7 +42,7 @@ Work with me one short question per message, and end each with the choices in wo
       - Brief pushes: on or off
       - Answers: <language>, <length>
       - Never show: <kinds> or none
-      - Weekly review: in answers, Morning or off
+      - Weekly review: only if I asked for an override (in answers, Morning or off); leave the line out otherwise
 
       ## About me, beyond my Brief
 

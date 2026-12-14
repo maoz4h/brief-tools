@@ -7,6 +7,7 @@ worth-it moved to the brief-tools collection and now reads your Brief, so its id
 - Nothing to do: your profile, lessons, log and to-do stay where they are, and old installs keep updating.
 - With a Brief, `/worth-it:setup` saves your settings in your Brief (config/worth-it.md) and can keep your data in a private repo, so your phone sees it too. `/worth-it:remove` turns it off and keeps your data.
 - Answers can follow your language and length, and skip kinds of posts you never want to see.
+- The weekly reminder of open to-do items lists at most 5. It shows in your Morning when you have the morning plugin, and under a verdict once a week when you don't; it moves by itself if you add Morning later.
 
 ## 2026-12-06
 Nothing changes in how worth-it works: the repo now has an AGENTS.md, so coding agents other than Claude Code can find their way around it.

@@ -43,7 +43,7 @@ RULES = {
     "a changed verdict moves its to-do item": ["A verdict changed"],
     "weekly review": ["`last-review`", "7 or more days old", "\"weekly review\""],
     # side-by-side run, 2026-12-14: the new review listed 35 items; the old copy had none (Morning shows them)
-    "weekly review in an answer is short, and off when Morning shows it": ["at most 5 open items", "`- Weekly review:`", "`Morning`"],
+    "weekly review in an answer is short; Morning decides by itself": ["at most 5 open items", "review-place", "an answer never does"],
     "unreadable link: no verdict, logged Unread, judged again later": ["Nothing readable at all", "`Unread`", "(not `Unread`)"],
     "no duplicate to-do items": ["never add a duplicate"],
     "commit and push data and check the push": ["commit and push it, and check the push succeeded"],
