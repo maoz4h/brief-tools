@@ -12,6 +12,7 @@ This gate checks that. It is the required `leak-gate` check on `main`: no change
 | Data files | data-shaped files by name, folder and type (profile, seen, leads, config with values, contacts, calendars, mail, databases, media) outside `templates/`, `examples/` and `tests/` | `config.json` |
 | The fake persona | in examples, tests, fixtures, templates and demo, the only person is **Dana** (דנה). Any other common first name is a hit | `common-names.hashes` |
 | Hidden places | file names, code comments, commit messages and their author emails, the pull request's title, body and branch name, text and metadata inside images and PDFs (any EXIF, XMP or PNG text is refused) | `leakgate.py` |
+| Plugin manifests | a plugin a pull request adds or changes needs `.claude-plugin/brief.json` (interface v2) and a `sample` message file (Dana only); plugins already on main without one only get a warning until migrated (`leakgate.py manifests` lists them) | `leakgate.py` |
 | Secrets | keys and tokens | gitleaks, pinned and checksum-checked |
 | Model review | what word lists miss: hints about a specific life (a child's school, a real schedule, a real client) | runs on the owner's Mac with their own Claude Code (no Claude token in GitHub) and sets the commit status `model-review`, also required |
 

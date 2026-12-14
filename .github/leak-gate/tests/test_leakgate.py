@@ -242,6 +242,65 @@ class GateTest(unittest.TestCase):
         self.repo.commit("ci")
         self.assertClean()
 
+    # ------------------------------------------------ plugin manifests (interface v2)
+
+    MANIFEST = {"name": "tool", "interface": 2, "summary": "Does one thing.", "runs": "both", "schedule": "on demand",
+                "reads": ["CONTEXT.md"], "writes": ["brief-inbox"], "morning": None, "heartbeat": None, "needs": ["brief"],
+                "secrets": [], "local_data": [], "config_format": 1, "sample": "sample.md"}
+
+    def add_plugin(self, manifest=True, sample="Morning, Dana: one new event this week.\n", **changes):
+        self.repo.write("plugins/tool/.claude-plugin/plugin.json", '{"name": "tool"}\n')
+        self.repo.write("plugins/tool/RUN.md", "Run it.\n")
+        if manifest:
+            self.repo.write("plugins/tool/.claude-plugin/brief.json", json.dumps(dict(self.MANIFEST, **changes)))
+        if sample:
+            self.repo.write("plugins/tool/sample.md", sample)
+
+    def test_new_plugin_with_manifest_passes(self):
+        self.add_plugin()
+        self.repo.commit("new plugin")
+        self.assertClean()
+
+    def test_new_plugin_without_manifest_fails(self):
+        self.add_plugin(manifest=False)
+        self.repo.commit("new plugin")
+        self.assertLeak("manifest", path="plugins/tool/.claude-plugin/brief.json")
+
+    def test_new_plugin_without_sample_fails(self):
+        self.add_plugin(sample=None)
+        self.repo.commit("new plugin")
+        self.assertLeak("manifest")
+
+    def test_bad_manifest_fails(self):
+        self.add_plugin(interface=1, needs=[])
+        self.repo.commit("new plugin")
+        self.assertLeak("manifest")
+
+    def test_sample_with_other_name_fails(self):
+        self.add_plugin(sample="Morning, " + "Mich" + "ael: one new event.\n")
+        self.repo.commit("new plugin")
+        self.assertLeak("not-dana", path="plugins/tool/sample.md")
+
+    def test_existing_plugin_without_manifest_only_warns(self):
+        self.repo.write("plugins/old/.claude-plugin/plugin.json", '{"name": "old"}\n')
+        self.repo.commit("old plugin")
+        self.repo.base = self.repo.rev()
+        self.repo.write("plugins/old/RUN.md", "Run it better.\n")
+        self.repo.commit("change")
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = L.main(["--hashes", self.hashes, "--json", "diff", "--repo", self.repo.dir, "--base", self.repo.base, "--head", self.repo.rev()])
+        self.assertEqual((code, json.loads(out.getvalue())), (0, []))
+        self.assertIn("manifest", err.getvalue())
+
+    def test_migrated_plugin_must_keep_its_manifest(self):
+        self.add_plugin()
+        self.repo.commit("plugin")
+        self.repo.base = self.repo.rev()
+        self.repo.write("plugins/tool/.claude-plugin/brief.json", "{}")
+        self.repo.commit("break it")
+        self.assertLeak("manifest")
+
     # ------------------------------------------------ disguises
 
     def test_disguises(self):

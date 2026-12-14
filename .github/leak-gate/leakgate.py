@@ -321,7 +321,8 @@ def in_example_area(path):
         return False
     parts = path.lower().split("/")
     base = parts[-1]
-    return any(p in CFG["data_files"]["safe_dirs"] for p in parts[:-1]) or base.startswith("test_") or "_test." in base or base.startswith("example")
+    return (any(p in CFG["data_files"]["safe_dirs"] for p in parts[:-1]) or base.startswith(("test_", "example", "sample"))
+            or "_test." in base)
 
 
 class RepoChecker:
@@ -365,6 +366,12 @@ class Scanner:
         self.h = hashes
         self.repos = repos or RepoChecker()
         self.findings = []
+        self.warnings = []
+
+    def warn(self, rule, path, msg):
+        w = {"rule": rule, "path": path, "msg": msg}
+        if w not in self.warnings:
+            self.warnings.append(w)
 
     def add(self, rule, where, path, line, msg):
         f = {"rule": rule, "where": where, "path": path or "", "line": line, "msg": msg}
@@ -672,6 +679,97 @@ def scan_workflows(sc, repo, diff_args, blob_of):
                    "a job named like a required check (leak-gate, model-review) with triggers other than main's leak-gate workflow. It could pass in place of the real gate.")
 
 
+MANIFEST_LISTS = ("reads", "writes", "needs", "secrets", "local_data")
+
+
+def manifest_problems(plugin, text, exists):
+    """What is wrong with plugins/<plugin>/.claude-plugin/brief.json (interface v2). exists(path) -> bool, plugin-relative."""
+    if text is None:
+        return ["no .claude-plugin/brief.json (the interface v2 manifest)"]
+    try:
+        m = json.loads(text)
+    except ValueError:
+        return ["brief.json is not valid JSON"]
+    if not isinstance(m, dict):
+        return ["brief.json is not a JSON object"]
+    out = []
+    if m.get("name") != plugin:
+        out.append("name must be the plugin's folder name")
+    if m.get("interface") != 2:
+        out.append("interface must be 2")
+    for key in ("summary", "schedule"):
+        if not isinstance(m.get(key), str) or not m.get(key).strip():
+            out.append(f"{key} is missing")
+    if m.get("runs") not in ("cloud", "mac", "both"):
+        out.append("runs must be cloud, mac or both")
+    for key in MANIFEST_LISTS:
+        if not isinstance(m.get(key), list):
+            out.append(f"{key} must be a list")
+    if plugin != "brief" and "brief" not in (m.get("needs") or []):
+        out.append("needs must include brief")
+    if not isinstance(m.get("config_format"), int):
+        out.append("config_format must be a number")
+    for key in ("morning", "heartbeat"):
+        v = m.get(key)
+        if v not in (None, "none") and not (isinstance(v, str) and exists(v)):
+            out.append(f"{key} must name a file in the plugin, or none")
+    sample = m.get("sample")
+    if not (isinstance(sample, str) and exists(sample)):
+        out.append("sample must name a sample-message file in the plugin (what the person receives; persona Dana only)")
+    return out
+
+
+def _tree_has(repo, rev, path):
+    if rev == EMPTY_TREE:
+        return False
+    r = subprocess.run(["git", "-C", repo, "cat-file", "-e", f"{rev}:{path}"], capture_output=True)
+    return r.returncode == 0
+
+
+def _blob_text(repo, rev, path):
+    if not _tree_has(repo, rev, path):
+        return None
+    return git(repo, "cat-file", "blob", f"{rev}:{path}")
+
+
+def scan_manifests(sc, repo, base, head):
+    """A plugin a pull request adds or changes needs its v2 manifest and a Dana-only sample message.
+    Plugins that were already on main without a manifest only get a warning until they are migrated."""
+    changed = git(repo, "diff", "--no-ext-diff", "--name-only", "--diff-filter=AMRC", base, head).split("\n")
+    plugins = sorted({p.split("/")[1] for p in changed if p.startswith("plugins/") and p.count("/") >= 2})
+    for name in plugins:
+        root = f"plugins/{name}"
+        if not _tree_has(repo, head, f"{root}/.claude-plugin/plugin.json"):
+            continue                                  # not a plugin folder (or removed)
+        text = _blob_text(repo, head, f"{root}/.claude-plugin/brief.json")
+        probs = manifest_problems(name, text, lambda rel: _tree_has(repo, head, f"{root}/{rel}"))
+        if not probs:
+            continue
+        grandfathered = (_tree_has(repo, base, f"{root}/.claude-plugin/plugin.json")
+                         and not _tree_has(repo, base, f"{root}/.claude-plugin/brief.json"))
+        msg = "; ".join(probs)
+        if grandfathered:
+            sc.warn("manifest", root, f"not migrated to interface v2 yet: {msg}")
+        else:
+            sc.add("manifest", "plugin", f"{root}/.claude-plugin/brief.json", 0, msg)
+
+
+def missing_manifests(repo, rev):
+    """Every plugin at rev and what its manifest lacks (the migration list)."""
+    out = {}
+    for line in git(repo, "ls-tree", "-d", "--name-only", rev, "plugins/").split("\n"):
+        if not line:
+            continue
+        name = line.split("/")[1]
+        if not _tree_has(repo, rev, f"{line}/.claude-plugin/plugin.json"):
+            continue
+        probs = manifest_problems(name, _blob_text(repo, rev, f"{line}/.claude-plugin/brief.json"),
+                                  lambda rel: _tree_has(repo, rev, f"{line}/{rel}"))
+        if probs:
+            out[name] = probs
+    return out
+
+
 def scan_messages(sc, repo, rng):
     log = git(repo, "log", "--format=%H%x1f%ae%x1f%ce%x1f%B%x1e", rng)
     for rec in log.split("\x1e"):
@@ -690,11 +788,17 @@ def scan_messages(sc, repo, rng):
 
 # ---------------------------------------------------------------- output
 
-def report(findings, as_json=False):
+def report(findings, as_json=False, warnings=()):
     if as_json:
         print(json.dumps(findings, ensure_ascii=False, indent=1))
+        if warnings:
+            print(json.dumps(list(warnings), ensure_ascii=False), file=sys.stderr)
         return
     gh = os.environ.get("GITHUB_ACTIONS") == "true"
+    for w in warnings:
+        print(f"WARN [{w['rule']}] {w['path']}: {w['msg']}")
+        if gh:
+            print(f"::warning title=leak-gate {w['rule']}::{w['path']}: {w['msg']}")
     for f in findings:
         loc = f["path"] + (f":{f['line']}" if f["line"] else "") if f["path"] else ""
         line = f"LEAK [{f['rule']}] {f['where']}{(' ' + loc) if loc else ''}: {f['msg']}"
@@ -728,6 +832,8 @@ def main(argv=None):
     p = sub.add_parser("message"); p.add_argument("file")
     p = sub.add_parser("tree"); p.add_argument("--repo", default="."); p.add_argument("--rev", default="HEAD")
     p = sub.add_parser("history"); p.add_argument("--repo", default=".")
+    p = sub.add_parser("manifests", help="list plugins not yet migrated to the interface v2 manifest (report only)")
+    p.add_argument("--repo", default="."); p.add_argument("--rev", default="HEAD")
     p = sub.add_parser("build")
     p.add_argument("--terms", required=True, help="one term per line; a leading ! means keep even if the public repo has it")
     p.add_argument("--lines", nargs="*", default=[], help="private data files whose long lines are protected")
@@ -775,6 +881,13 @@ def main(argv=None):
                 print("  LIVE IN PUBLIC REPO:", t)
         return 1 if rep.get("live") else 0
 
+    if a.cmd == "manifests":
+        miss = missing_manifests(a.repo, a.rev)
+        for name, probs in miss.items():
+            print(f"plugins/{name}: {'; '.join(probs)}")
+        print(f"manifests: {len(miss)} plugin(s) not migrated" if miss else "manifests: every plugin has a valid v2 manifest")
+        return 0
+
     hashes = Hashes.load(a.hashes)
     sc = Scanner(hashes, RepoChecker(online=a.check_repos_online))
     if a.require_hashes and not hashes.loaded:
@@ -787,6 +900,7 @@ def main(argv=None):
         blob = lambda p: git(a.repo, "cat-file", "blob", f"{a.head}:{p}", text=False)
         scan_changes(sc, a.repo, [base, a.head], blob)
         scan_workflows(sc, a.repo, [base, a.head], blob)
+        scan_manifests(sc, a.repo, base, a.head)
         if a.messages:
             rng = a.head if base == EMPTY_TREE else f"{base}..{a.head}"
             scan_messages(sc, a.repo, rng)
@@ -815,7 +929,7 @@ def main(argv=None):
             for f in sc.findings[before:]:
                 if "commit" not in f["where"]:
                     f["where"] = f"{f['where']} (commit {sha[:7]})"
-    report(sc.findings, a.json)
+    report(sc.findings, a.json, sc.warnings)
     return 1 if sc.findings else 0
 
 

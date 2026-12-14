@@ -112,6 +112,12 @@ jobs:
           python3 gate/.github/leak-gate/leakgate.py --require-hashes --check-repos-online \
             diff --repo change --base "$BASE" --head "$HEAD" --messages "${EXTRA[@]}"
 
+      - name: Plugin manifests not migrated yet (report only)
+        if: always() && steps.range.outcome == 'success'
+        env:
+          HEAD: ${{ steps.range.outputs.head }}
+        run: python3 gate/.github/leak-gate/leakgate.py manifests --repo change --rev "$HEAD"
+
       - name: Secrets (gitleaks)
         if: always() && steps.range.outcome == 'success'
         env:

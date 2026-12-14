@@ -11,4 +11,5 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: commit author/committer emails must be GitHub noreply addresses; all commits up to 2026-12-14 carry a real address (reported privately, not rewritten).
 - The gate's files (`.github/`, `.githooks/`, `docs/`) exist only here, not in the plugins' source folder, so the publish script must leave them alone (it used to mirror with `--delete`).
 - Open: branch protection on main (requires `leak-gate` and `model-review`) is not on yet; it needs the owner's yes once the workflow is merged and green.
+- Decision (HQ, 2026-12-14): plugins need the interface v2 manifest `.claude-plugin/brief.json` plus a `sample` field naming a Dana-only sample message file (the field isn't in interface.md v2 yet; added here, HQ to add it to the spec). New or migrated plugins fail without it; the five plugins on main (brief, events-scout, inbox-zero, job-scout, newsletter) only warn until migrated. Reason: the onboarding page is generated from manifests.
 - Known limit: a fact that appears nowhere in the private Brief and reads as generic text can still pass; the model review is the net for that.

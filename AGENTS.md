@@ -13,6 +13,8 @@ read them at run time. Examples and tests use only the fake persona Dana (`dana@
      GitHub. **Maintainer's sessions: right after every push to a PR branch, run**
      `python3 ~/Dev/Brief/scripts/brief-tools-model-review.py --pr <number>`
      (it sets the `model-review` status in about a minute; an hourly check runs it as a backup).
-4. A failed check names the rule and the place, never the value. Fix the text; never add a personal word to this repo
+4. Every plugin needs `.claude-plugin/brief.json` (the interface v2 manifest) and a sample message file named in its
+   `sample` field, using only Dana. A new plugin without them fails; older plugins get a warning until migrated.
+5. A failed check names the rule and the place, never the value. Fix the text; never add a personal word to this repo
    to "allow" it. Details: `.github/leak-gate/README.md`.
-5. Notes for the next session: `docs/from-old-sessions.md`.
+6. Notes for the next session: `docs/from-old-sessions.md`.
