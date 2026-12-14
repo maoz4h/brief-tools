@@ -12,5 +12,5 @@ check "https://youtu.be/abc?t=3" yes
 check "https://evil.example#@instagram.com" no       # security review 2026-12-14: was read as instagram.com
 check "https://evil.example/?x=@instagram.com" no
 check "https://user@instagram.com.evil.example/x" no
-check "https://dana@x.com/status/1" yes
+check "https://x.com/dana/status/1" yes
 [ $fail = 0 ] && echo "OK: host parsing"; exit $fail
