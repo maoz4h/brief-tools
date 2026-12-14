@@ -12,6 +12,7 @@ Dana's settings. This file lives only in Dana's private Brief, at config/worth-i
 - Brief pushes: on
 - Answers: English, short.
 - Never show: crypto, "get rich" reels.
+- Weekly review: Morning
 
 ## About me, beyond my Brief
 

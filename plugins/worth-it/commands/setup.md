@@ -22,7 +22,8 @@ Work with me one short question per message, and end each with the choices in wo
 4. **Answers:** language and length, if `me.md` or `config/brief.md` doesn't say (default: English, short).
 5. **Brief pushes:** "When a post touches one of your projects, or an interest keeps coming back, I send one line to your Brief inbox for you to approve. On?" (default on; only with a Brief).
 6. **Automatic updates** (only when worth-it is installed as a plugin): recommended. On yes, add `"autoUpdate": true` to the marketplace worth-it came from under `extraKnownMarketplaces` in `~/.claude/settings.json` (`brief-tools`, or `worth-it-skill` for older installs), change nothing else, and check the file is still valid JSON. On no, tell me the manual way (`/plugin` → Marketplaces → that marketplace → Update).
-7. **Phone** (only on a computer): "Want worth-it on your phone too? About 2 minutes." On yes, do **Phone** below after the first link.
+7. **Weekly review:** "Once a week I can list your oldest open to-do items under a verdict. In answers, or does your Morning show them already?" (in answers, Morning or off; only ask when the person has a Morning).
+8. **Phone** (only on a computer): "Want worth-it on your phone too? About 2 minutes." On yes, do **Phone** below after the first link.
 
 ## 3. Write it
 - **Move my old data** into the chosen data folder with `worth_it_data.py move "<old>" "<data folder>"` for each old folder found, and show what it printed. It copies and never deletes. Tell me the old folder can go once I've checked, with the one command; never delete it yourself.
@@ -41,6 +42,7 @@ Work with me one short question per message, and end each with the choices in wo
       - Brief pushes: on or off
       - Answers: <language>, <length>
       - Never show: <kinds> or none
+      - Weekly review: in answers, Morning or off
 
       ## About me, beyond my Brief
 

@@ -14,7 +14,7 @@ RULES = {
     "no video: read the page or ask for a screenshot": ["`NO_VIDEO`", "ask for a screenshot"],
     "follow what the post points to": ["Follow what the post points to", "quoted or reposted post", "author's own replies"],
     "several links in parallel": ["ingest them in parallel"],
-    "a link already in the log is not judged again": ["A link already in `log.md`: say so"],
+    "a link already in the log is not judged again": ["A link already in `log.md` with a verdict", "say so and give the verdict from the log"],
     # judging
     "lessons first, they override taste": ["read `lessons.md`", "override your own taste"],
     "check against the original source": ["check the claim against the original source"],
@@ -42,6 +42,10 @@ RULES = {
     "to-do commands": ["\"what's open?\"", "\"done <name>\"", "move it to `## Done`"],
     "a changed verdict moves its to-do item": ["A verdict changed"],
     "weekly review": ["`last-review`", "7 or more days old", "\"weekly review\""],
+    # side-by-side run, 2026-12-14: the new review listed 35 items; the old copy had none (Morning shows them)
+    "weekly review in an answer is short, and off when Morning shows it": ["at most 5 open items", "`- Weekly review:`", "`Morning`"],
+    "unreadable link: no verdict, logged Unread, judged again later": ["Nothing readable at all", "`Unread`", "(not `Unread`)"],
+    "no duplicate to-do items": ["never add a duplicate"],
     "commit and push data and check the push": ["commit and push it, and check the push succeeded"],
     # Brief
     "push to Brief only when new": ["only when this link taught something"],

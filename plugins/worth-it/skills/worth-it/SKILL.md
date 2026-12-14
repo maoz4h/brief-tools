@@ -34,8 +34,9 @@ This skill holds no details about anyone. Everything personal comes from the use
    - Read `info.txt` (title, author, date, caption, likes) and `transcript.txt` (what is said, any language).
    - Look at 3–5 frames from `frames/`, spread across the video, more only when the screen carries the substance (code, a prompt, a chart, a list). Never claim you watched the video: you read its transcript and frames.
    - `NO_VIDEO` (a text post, a thread, an image): read the page with the browser tools (get_page_text) or WebFetch; if the site needs a sign-in, ask for a screenshot.
+   - **Nothing readable at all:** give no verdict. Say so in one line, ask for a screenshot, and log it with the verdict `Unread`, so a later screenshot or resend is judged, not skipped as already seen.
    - **Follow what the post points to.** The substance is often one hop away: a quoted or reposted post, a link card, the author's own replies under the post ("instructions here", "link below"), a repo or tool name in the frames. Open each of these (on X, `find` for status links and open the quoted post), and name the real tool, link or MCP server in the verdict. "Comment X and I'll DM you" means look for the source yourself.
-   - Several links: ingest them in parallel. A link already in `log.md`: say so and give the verdict from the log instead of judging it again.
+   - Several links: ingest them in parallel. A link already in `log.md` with a verdict (not `Unread`): say so and give the verdict from the log instead of judging it again.
 2. **Judge it.** First read `lessons.md` in the data folder: the user's past corrections, which override your own taste (its `## Rules` heading first). Then check the claim against the original source when there is one (the tool's own docs, the company's announcement, the paper, the repo). Search when it's not in the post. Signs of buzz: "comment X and I'll DM you", "this changes everything", no source, a known free thing repackaged, an old feature sold as new, numbers with nothing behind them.
 3. **Relate it to the user.** Read their Brief: `CONTEXT.md` (projects, priorities, open decisions), `me.md` (work, interests, things they own, life outside work) and `tools.md` (their tools and what each does; new ones appear there first), plus "About me, beyond my Brief" in their config. Where the Brief and the config differ, the Brief wins. Personal usefulness counts as much as work. Say what it touches, or that it touches nothing.
    - A project the Brief marks paused, dormant or on hold: a post that fits only it is Later at most, never Focus.
@@ -72,16 +73,18 @@ For every Focus or Later verdict, add its "How to implement" as one checkbox lin
 - "my to-do", "action items", "what's open?": show the open items, Focus first, as a short list. No tables.
 - "done <name>" or "I did X": tick it, move it to `## Done` with the date.
 - A verdict changed (a correction or new info): move its item to match, or remove it if it's now Skip.
+- The same post already has an item (sent before, or the same idea from another post): update that item, never add a duplicate.
 - Other tools may add items here in the same format (Morning, the newsletter); keep them.
 
 ## Weekly review
 
 So recommendations don't get forgotten, review the open to-do items once a week:
 
-- **Automatically:** when you answer a link and `last-review` is missing or 7 or more days old, and `todo.md` has open items, add a short review after the verdict: every open item, Focus first, one line each with its next step and how old it is. For an item open more than 2 weeks, suggest doing it this week, moving it down, or dropping it. End with "Which one this week?" Then write today's date to `last-review`.
-- **On demand:** "weekly review" or "review my to-do" gives the same review any time.
+- **Automatically:** when you answer a link and `last-review` is missing or 7 or more days old, and `todo.md` has open items, add a short review after the verdict: at most 5 open items, Focus first and oldest first, one line each with its next step and how old it is, then "and N more: say 'weekly review' for all". For an item open more than 2 weeks, suggest doing it this week, moving it down, or dropping it. End with "Which one this week?" Then write today's date to `last-review`.
+- **Where the review goes:** the config's `- Weekly review:` line says `in answers` (the default), `Morning` (their Morning shows open items, so never add it to an answer) or `off`.
+- **On demand:** "weekly review" or "review my to-do" gives the review with every open item, any time.
 - **The first time** a Focus or Later item lands in `todo.md`, tell the user in one line: "I'll remind you of open items once a week, when you next send a link. Say 'weekly review' any time."
-- When the `morning` plugin is installed, it shows open items itself (`morning.md` in this plugin); then skip the automatic review unless they ask.
+- When the `morning` plugin is installed, it shows open items itself (`morning.md` in this plugin); then skip the automatic review unless they ask, whatever the config says.
 
 ## Tell Brief what you learned
 
@@ -127,7 +130,7 @@ Run this before sending; fix anything that fails, don't mention the check.
 3. **Fit:** `lessons.md` rules applied; the "for you" part names something real from their Brief or config, or says none; any question follows "Ask on a pattern".
 4. **Saved:** the log line is appended, a Focus or Later item is in `todo.md`, and when the data folder is in a repo, the commit and push succeeded (check the output, don't assume).
 5. **Brief:** you read it (or said it wasn't there); a push went out only if something was new.
-6. **Weekly review:** if `last-review` is 7 or more days old and there are open items, the review is in this answer (unless Morning shows them).
+6. **Weekly review:** if `last-review` is 7 or more days old and there are open items, the review is in this answer (unless the config says `Morning` or `off`, or the morning plugin is installed).
 7. **What's new:** if the top `## ` heading of `CHANGELOG.md` differs from `seen-version`, end the answer with one line, `**worth-it was updated:** <the first line under that heading>`, then write that heading to `seen-version`.
 
 ## Rules
