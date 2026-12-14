@@ -50,7 +50,7 @@ Work with me one short question per message, and end each with the choices in wo
 
   Run `worth_it_data.py check-config` on it and fix until it prints OK. Show it to me; fix until I say it's right. Commit it in my Brief as its own commit ("worth-it: setup") and push if the Brief has a remote. Keep `profile.md` where it was.
 - **Without a Brief:** write the same answers to `profile.md` in the data folder.
-- If the data folder is a repo: commit "Set up worth-it" and push; check the push succeeded.
+- If the data folder is a repo: check it is private (`gh repo view --json visibility -q .visibility` prints `PRIVATE`; stop and tell me if not), then commit "Set up worth-it" and push; check the push succeeded.
 
 ## 4. Phone
 Claude Code on the phone runs only in a cloud session on a GitHub repo. Use my data repo (create one as in step 2.1 if I chose a local folder, and move my data there first). In it:
@@ -63,7 +63,7 @@ Claude Code on the phone runs only in a cloud session on a GitHub repo. Use my d
        - My data lives in `.worth-it/`. After every change to it, commit and push straight to the default branch.
        - Updates: at the start of a session, before the first link, refresh `.claude/skills/worth-it/` from `plugins/worth-it/skills/worth-it/` in https://github.com/maoz4h/brief-tools (shallow clone, replace the folder, commit and push if anything changed). Never touch `.worth-it/` when updating.
 
-4. Commit "worth-it for the phone" and push; check the push succeeded.
+4. Check the repo is private, as in step 3; then commit "worth-it for the phone" and push; check the push succeeded.
 5. Give Claude access: open https://github.com/apps/claude/installations/select_target in my browser and tell me: pick your account → Only select repositories → the repo → Install. Only I can do this tap; wait for me to say done.
 6. Note `Phone: <repo>` in my config, and tell me: in the Claude app → Code, start a session on that repo and paste a link.
 If a step fails, stop and tell me exactly which one and what I can do by hand.

@@ -44,6 +44,9 @@ def move(src, dst, today=None):
         s, d = os.path.join(src, name), os.path.join(dst, name)
         if not os.path.isfile(s) or os.path.islink(s):
             continue
+        if os.path.islink(d):
+            report.append("SKIPPED: " + name + " is a link in the new folder; not writing through it")
+            continue
         if not os.path.exists(d) or os.path.getsize(d) == 0:
             shutil.copy2(s, d)
             report.append(("COPIED" if filecmp.cmp(s, d, shallow=False) else "FAILED") + ": " + name)
@@ -56,10 +59,13 @@ def move(src, dst, today=None):
     for name in DATA_DIRS:
         s, d = os.path.join(src, name), os.path.join(dst, name)
         if os.path.isdir(s) and not os.path.islink(s):
+            if os.path.islink(d):
+                report.append("SKIPPED: " + name + "/ is a link in the new folder; not writing through it")
+                continue
             os.makedirs(d, exist_ok=True)
             for f in sorted(os.listdir(s)):
                 sf, df = os.path.join(s, f), os.path.join(d, f)
-                if os.path.isfile(sf) and not os.path.islink(sf) and not os.path.exists(df):
+                if os.path.isfile(sf) and not os.path.islink(sf) and not os.path.lexists(df):
                     shutil.copy2(sf, df)
                     report.append("COPIED: " + name + "/" + f)
     return report

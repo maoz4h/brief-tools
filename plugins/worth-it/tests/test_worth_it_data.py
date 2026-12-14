@@ -92,6 +92,19 @@ class MoveData(unittest.TestCase):
         os.symlink(outside, os.path.join(self.src, "log.md"))
         self.assertEqual(w.move(self.src, self.dst), [])
 
+    def test_never_writes_through_a_link_in_the_destination(self):
+        # security review 2026-12-14: a dangling link in the new folder must not redirect the copy
+        target = os.path.join(self.tmp, "elsewhere.md")
+        write(os.path.join(self.src, "log.md"), "x\n")
+        write(os.path.join(self.src, "brief-outbox", "a.md"), "y\n")
+        os.makedirs(self.dst)
+        os.symlink(target, os.path.join(self.dst, "log.md"))
+        os.symlink(os.path.join(self.tmp, "elsewhere-dir"), os.path.join(self.dst, "brief-outbox"))
+        report = w.move(self.src, self.dst)
+        self.assertFalse(os.path.lexists(target))
+        self.assertFalse(os.path.lexists(os.path.join(self.tmp, "elsewhere-dir")))
+        self.assertTrue(all(r.startswith("SKIPPED") for r in report))
+
     def test_finds_old_plugin_and_git_clone_folders_that_hold_data(self):
         home = os.path.join(self.tmp, "home")
         old_plugin = os.path.join(home, ".claude", "plugins", "data", "worth-it-worth-it-skill")

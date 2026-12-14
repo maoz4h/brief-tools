@@ -62,7 +62,7 @@ case "$URL" in
   http://*|https://*) ;;
   *) echo "NOT_A_LINK: expected an http(s) link"; exit 3 ;;
 esac
-HOST="${URL#*://}"; HOST="${HOST%%/*}"; HOST="${HOST%%\?*}"; HOST="${HOST##*@}"; HOST="${HOST%%:*}"; HOST="$(printf %s "$HOST" | tr A-Z a-z)"
+HOST="${URL#*://}"; HOST="${HOST%%/*}"; HOST="${HOST%%\?*}"; HOST="${HOST%%#*}"; HOST="${HOST##*@}"; HOST="${HOST%%:*}"; HOST="$(printf %s "$HOST" | tr A-Z a-z)"
 # Browser cookies are offered only to these sites, never to an unknown link.
 social_host() {
   case "$HOST" in
