@@ -64,7 +64,8 @@ Before anything is public (the server gate is what counts; these stop it reachin
 
 The workflow uses `pull_request_target`, which GitHub blocks on public repos by default since December 2026 (the
 run ends in `startup_failure`). The owner allows it with an Actions policy (Settings, Actions, Policies: allow the
-`pull_request_target` event for this repo). That is safe only while the workflow never checks out or runs the pull
+`pull_request_target` event for this repo). The policy targets the workflow file by path, so a workflow added or
+renamed later needs its own target in the policy, or it is blocked again. That is safe only while the workflow never checks out or runs the pull
 request's code; `tests/test_workflow.py` pins that.
 Locally the word list is read from `~/.config/leak-gate/hashes.json`, which the private builder writes.
 
