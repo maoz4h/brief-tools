@@ -91,6 +91,10 @@ Explain in one line first: "CLAUDE.md is the instructions file Claude reads at t
 
 Use the real folder path. If the line (or one pointing at the same folder) is already there, say so and skip.
 
+## 4b. Settings
+
+Follow sections 2 to 4 of `${CLAUDE_PLUGIN_ROOT}/commands/setup.md` (where tools run by default, the update channel, the inbox repo): one question at a time, as everywhere here. Note "Settings: done" in the progress file.
+
 ## 5. Lessons
 
 Say once: "Your Brief is ready. Now 8 short lessons on how it all works, one at a time. Say next, skip, stop, or ask me anything."

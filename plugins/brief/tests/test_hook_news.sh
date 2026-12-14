@@ -3,7 +3,7 @@
 set -u
 HOOK="$(cd "$(dirname "$0")/.." && pwd)/hooks/session-start.sh"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
-B="$T/brief"; mkdir -p "$B"; echo "# My Brief" > "$B/CLAUDE.md"; echo "x" > "$B/CONTEXT.md"
+B="$T/brief"; mkdir -p "$B/config"; echo "# My Brief" > "$B/CLAUDE.md"; echo "x" > "$B/CONTEXT.md"; echo "Format: 1" > "$B/config/brief.md"
 fail=0
 run() { # <name> <expect: ask|offer|none> <state lines> [source] [onboarding]
   printf '%s\n' "$3" > "$B/.brief-tools.md"
@@ -22,7 +22,7 @@ run "two no's: stopped"           none  "Feature news: stopped"
 run "yes, features left"          offer "Feature news: yes
 Features offered: installed-note, remember"
 run "yes, all offered"            none  "Feature news: yes
-Features offered: build-loop, installed-note, remember, no-worse"
+Features offered: build-loop, installed-note, remember, no-worse, house-rules, settings"
 run "resume, not startup"         none  "" resume
 run "during onboarding"           none  "" startup "Setup: done
 Next lesson: 4"
@@ -34,4 +34,20 @@ case "$out" in *"Feature news"*) echo "FAIL project folder got news"; fail=1;; *
 # the offered feature is the first not offered
 out="$(printf '%s\n%s\n' 'Feature news: yes' 'Features offered: installed-note' > "$B/.brief-tools.md"; cd "$B" && echo '{"source":"startup"}' | BRIEF_DIR="$B" BRIEF_TODAY=2026-12-02 bash "$HOOK")"
 case "$out" in *"features.md: build-loop."*) echo "ok   offers build-loop first";; *) echo "FAIL wrong feature"; fail=1;; esac
+# Settings offer (0.8.0): a Brief with no config/brief.md is offered /brief:setup once, instead of the news
+rm "$B/config/brief.md"
+setup() { # <name> <expect: setup|ask|none> <state> [onboarding]
+  printf '%s\n' "$3" > "$B/.brief-tools.md"
+  rm -f "$B/.onboarding.md"; [ -n "${4:-}" ] && printf '%s\n' "$4" > "$B/.onboarding.md"
+  out="$(cd "$B" && echo '{"source":"startup"}' | BRIEF_DIR="$B" BRIEF_TODAY=2026-12-02 bash "$HOOK")"
+  got=none
+  case "$out" in *"Brief now has a small settings file"*) got=setup;; *"Want to hear about new Brief features"*) got=ask;; esac
+  case "$out" in *"Brief now has a small settings file"*"Want to hear"*) got=both;; esac
+  if [ "$got" = "$2" ]; then echo "ok   $1"; else echo "FAIL $1: expected $2, got $got"; fail=1; fi
+}
+setup "no config: offer setup, not news" setup ""
+setup "setup offered: back to news"      ask   "Setup offered: 2026-11-30"
+setup "no config, during onboarding"     none  "" "Setup: at step 3"
+echo "Format: 1" > "$B/config/brief.md"
+setup "config present: no setup offer"  ask   ""
 exit $fail

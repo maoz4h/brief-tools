@@ -17,7 +17,11 @@ You can open any session yourself and talk to it directly. The main chat is just
 
 Before a session finishes, it writes what the next session needs and the code doesn't show into its repo's `docs/from-old-sessions.md`: decisions and why, standing instructions from you, open questions, and where it stopped. Short and dated, committed with the work. Nothing important is left only in a chat.
 
-To make this automatic, add one line to your global `~/.claude/CLAUDE.md`: "Before you finish a task in a project repo, write what the next session needs into its docs/from-old-sessions.md and commit it with your work."
+This is one of Brief's house rules, so it's on in every session once you have a Brief, with no setup.
+
+## Every pull request follows the house rules
+
+Every pull request a session opens starts with "Ask:" and your own words that started the work, gets a security review before you're asked to merge (the result is in the description), keeps the repo's roadmap current, ships a test with every bug fix, and ends with "What to check yourself": the riskiest change and 2 or 3 things to look at. Your own CLAUDE.md can turn any of these off by name.
 
 ## A weekly clean-up
 
@@ -28,9 +32,9 @@ Once a week (Sunday works well), the main chat:
 
 The chat stays permanent; only its history is cleared. Everything it needs is in files, so nothing is lost.
 
-## Finished sessions are archived
+## Finished sessions are archived, on your yes
 
-A session is archived once its pull request is merged and nothing waits on you. A session stays open only while it holds work in flight: an open pull request, or a question for you. That keeps your session list short enough to read.
+Once a session's pull request is merged (or its last report is in) and nothing waits on you, the main chat asks in the same turn: "<session> is done. Archive it? yes or no". It archives only on your yes. A session stays open only while it holds work in flight: an open pull request, or a question for you. That keeps your session list short enough to read.
 
 ## Approvals come only from you, in the main chat
 
