@@ -13,18 +13,23 @@ This gate checks that. It is the required `leak-gate` check on `main`: no change
 | The fake persona | in examples, tests, fixtures, templates and demo, the only person is **Dana** (דנה). Any other common first name is a hit | `common-names.hashes` |
 | Hidden places | file names, code comments, commit messages and their author emails, the pull request's title, body and branch name, text and metadata inside images and PDFs (any EXIF, XMP or PNG text is refused) | `leakgate.py` |
 | Secrets | keys and tokens | gitleaks, pinned and checksum-checked |
-| Model review | what word lists miss: hints about a specific life (a child's school, a real schedule, a real client) | `model_review.py`, needs the `ANTHROPIC_API_KEY` secret |
+| Model review | what word lists miss: hints about a specific life (a child's school, a real schedule, a real client) | runs on the owner's Mac with their own Claude Code (no Claude token in GitHub) and sets the commit status `model-review`, also required |
 
 Each finding names the rule and the place (file and line, or the commit), never the value it saw, so the public
-check log repeats nothing. The gate fails closed: no word list, no model key, or an error is a failure.
+check log repeats nothing. The gate fails closed: no word list or an error is a failure, and without a `model-review`
+status there is no merge. A pull request may not add a job named like a required check (`check-name` rule).
 
 ## Why it cannot be skipped or switched off
 
 - It runs on `pull_request_target`: the workflow and the gate's code come from `main`, never from the pull request.
   A pull request that edits the gate only changes it after it has merged. Nothing from the pull request is run;
   its commits are read as data. Pull requests from forks are refused.
-- Branch protection on `main` (pull request required, `leak-gate` required, admins included) means every change
-  passes through it.
+- Branch protection on `main` (pull request required, `leak-gate` and `model-review` required, admins included) means
+  every change passes through it.
+- A pull request cannot add its own job called `leak-gate` or `model-review` to pass in place of the real one: the gate
+  refuses any workflow that defines such a job with triggers other than main's gate workflow.
+- Limit: a commit status can be set by anyone with write access. The owner's Mac logs every review it runs and the
+  hourly check compares the statuses on open pull requests with that log.
 
 ## The personal word list, without a word list in public
 

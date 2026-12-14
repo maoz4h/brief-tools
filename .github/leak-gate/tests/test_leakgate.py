@@ -214,6 +214,34 @@ class GateTest(unittest.TestCase):
         self.repo.commit("docs")
         self.assertLeak("personal-line")
 
+    def test_added_line_starting_with_plus_plus(self):
+        # bug found in the security review: an added line whose text starts with "++" looked like a +++ header
+        self.repo.write("plugins/tool/run.c", "int i;\n++ ask Zorblat\n+++ and Plimra\n")
+        self.repo.commit("code")
+        findings = self.assertLeak("personal-term", path="plugins/tool/run.c", line=2)
+        self.assertTrue(any(f["line"] == 3 for f in findings))
+
+    def test_workflow_imitating_the_gate(self):
+        self.repo.write(".github/workflows/fake.yml", "name: fake\non:\n  pull_request:\njobs:\n  leak-gate:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: exit 0\n")
+        self.repo.commit("ci")
+        self.assertLeak("check-name", path=".github/workflows/fake.yml")
+
+    def test_workflow_with_job_name_imitating_the_gate(self):
+        self.repo.write(".github/workflows/ci.yml", "name: ci\non: [pull_request]\njobs:\n  build:\n    name: model-review\n    runs-on: ubuntu-24.04\n    steps:\n      - run: exit 0\n")
+        self.repo.commit("ci")
+        self.assertLeak("check-name")
+
+    def test_other_workflow_passes(self):
+        self.repo.write(".github/workflows/ci.yml", "name: ci\non: [pull_request]\njobs:\n  build:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: echo ok\n")
+        self.repo.commit("ci")
+        self.assertClean()
+
+    def test_the_real_gate_workflow_passes(self):
+        with open(os.path.join(GATE, "..", "workflows", "leak-gate.yml"), encoding="utf-8") as f:
+            self.repo.write(".github/workflows/leak-gate.yml", f.read())
+        self.repo.commit("ci")
+        self.assertClean()
+
     # ------------------------------------------------ disguises
 
     def test_disguises(self):

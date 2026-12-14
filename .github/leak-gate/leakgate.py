@@ -619,25 +619,57 @@ def scan_changes(sc, repo, diff_args, blob_of):
         if is_binary(data, path):
             continue
         patch = git(repo, "diff", "--no-ext-diff", "--no-textconv", "-M", "-U0", "--no-color", *diff_args, "--", path)
-        block, start, ln = [], None, 0
+        block, start, ln, in_hunk = [], None, 0, False
         for line in patch.split("\n"):
             if line.startswith("@@"):
                 if block:
                     sc.scan_text("\n".join(block), "text", path, start)
                 m = re.search(r"\+(\d+)", line)
                 ln = int(m.group(1)) if m else 0
-                block, start = [], ln
-            elif line.startswith("+") and not line.startswith("+++"):
+                block, start, in_hunk = [], ln, True
+            elif not in_hunk:
+                continue                          # file headers (diff --git, ---, +++) come before the first @@
+            elif line.startswith("+"):            # every added line, also one whose text starts with ++
                 if not block:
                     start = ln
                 block.append(line[1:])
                 ln += 1
-            elif line.startswith("-") and not line.startswith("---"):
+            elif line.startswith("-"):
                 if block:
                     sc.scan_text("\n".join(block), "text", path, start)
                     block = []
         if block:
             sc.scan_text("\n".join(block), "text", path, start)
+
+
+GUARDED_CHECKS = ("leak-gate", "model-review")
+
+
+def _on_block(text):
+    m = re.search(r"(?ms)^on:\s*\n(.*?)(?=^\S)", text + "\nend:")
+    return m.group(1).strip() if m else None
+
+
+def scan_workflows(sc, repo, diff_args, blob_of):
+    """A pull request must not add a second check named like a required one (a job that always passes)."""
+    raw = git(repo, "diff", "--no-ext-diff", "--no-textconv", "--name-only", "--diff-filter=AMRC", *diff_args)
+    main_wf = os.path.join(HERE, "..", "workflows", "leak-gate.yml")
+    main_on = None
+    if os.path.exists(main_wf):
+        with open(main_wf, encoding="utf-8") as f:
+            main_on = _on_block(f.read())
+    for path in raw.split("\n"):
+        if not re.match(r"\.github/workflows/[^/]+\.ya?ml$", path):
+            continue
+        data = blob_of(path)
+        text = data.decode("utf-8", "replace") if data else ""
+        names = set(re.findall(r"(?m)^  ([A-Za-z0-9_-]+):\s*$", text)) | set(re.findall(r"(?m)^\s+name:\s*['\"]?([^'\"\n#]+?)['\"]?\s*$", text))
+        dynamic = re.search(r"(?m)^\s+name:.*\$\{\{", text)
+        if dynamic:
+            sc.add("check-name", "workflow", path, 0, "a job name built from an expression could imitate a required check. Use a fixed name.")
+        if any(n.strip() in GUARDED_CHECKS for n in names) and _on_block(text) != main_on:
+            sc.add("check-name", "workflow", path, 0,
+                   "a job named like a required check (leak-gate, model-review) with triggers other than main's leak-gate workflow. It could pass in place of the real gate.")
 
 
 def scan_messages(sc, repo, rng):
@@ -752,7 +784,9 @@ def main(argv=None):
 
     if a.cmd == "diff":
         base = a.base if a.base.strip("0") else EMPTY_TREE
-        scan_changes(sc, a.repo, [base, a.head], lambda p: git(a.repo, "cat-file", "blob", f"{a.head}:{p}", text=False))
+        blob = lambda p: git(a.repo, "cat-file", "blob", f"{a.head}:{p}", text=False)
+        scan_changes(sc, a.repo, [base, a.head], blob)
+        scan_workflows(sc, a.repo, [base, a.head], blob)
         if a.messages:
             rng = a.head if base == EMPTY_TREE else f"{base}..{a.head}"
             scan_messages(sc, a.repo, rng)

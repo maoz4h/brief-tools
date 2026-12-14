@@ -4,6 +4,8 @@
 # request: a pull request cannot switch the gate off by editing it. The pull request's commits are read as data only
 # (git diff / git show); nothing from the pull request is ever run. Pull requests from forks are refused.
 # The personal word list arrives as salted hashes in the LEAK_HASHES_* secrets; no plain term exists here.
+# The model review is not here: it runs on the owner's Mac with their own Claude Code and sets the commit status
+# `model-review` (no Claude token in GitHub). Branch protection requires both checks.
 name: leak-gate
 
 on:
@@ -126,19 +128,3 @@ jobs:
           cd "$GITHUB_WORKSPACE/change"
           if [ "$BASE" = 0000000000000000000000000000000000000000 ]; then RANGE="$HEAD"; else RANGE="$BASE..$HEAD"; fi
           "$RUNNER_TEMP/gitleaks" git . --no-banner --redact --log-opts="$RANGE"
-
-      - name: Model review (hints about a real life that word lists miss)
-        if: always() && steps.range.outcome == 'success'
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          BASE: ${{ steps.range.outputs.base }}
-          HEAD: ${{ steps.range.outputs.head }}
-        run: |
-          set -uo pipefail
-          python3 -m venv "$RUNNER_TEMP/review-venv"
-          "$RUNNER_TEMP/review-venv/bin/pip" install --quiet --disable-pip-version-check "anthropic==2.20.0"
-          EXTRA=()
-          if [ -d prtext ]; then
-            EXTRA=(--text "PR title=prtext/title" --text "PR body=prtext/body" --text "branch name=prtext/branch")
-          fi
-          "$RUNNER_TEMP/review-venv/bin/python" gate/.github/leak-gate/model_review.py --repo change --base "$BASE" --head "$HEAD" "${EXTRA[@]}"

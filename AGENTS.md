@@ -1,0 +1,18 @@
+# Working in brief-tools (for any coding agent: Claude Code, Codex CLI, Gemini CLI or others)
+
+This repo is public. Nothing personal goes in it: no real names, places, schedules, emails, phones, data files or
+links to anyone's own repos and documents. Each person's details live in their private Brief and data repos; plugins
+read them at run time. Examples and tests use only the fake persona Dana (`dana@example.com`, `050-0000000`).
+
+1. Turn on the early warning once per checkout: `git config core.hooksPath .githooks`.
+2. Commit with your GitHub noreply email (`git config user.email <id>+<user>@users.noreply.github.com`).
+3. Never push to `main`. Open a pull request. Two checks must pass before the owner merges it:
+   - `leak-gate` (GitHub Actions, `.github/leak-gate/`): the hashed personal word list, generic detectors, data files,
+     image metadata, commit messages, the PR text, gitleaks.
+   - `model-review`: Claude reads the change for hints about a real life. It runs on the maintainer's Mac, not in
+     GitHub. **Maintainer's sessions: right after every push to a PR branch, run**
+     `python3 ~/Dev/Brief/scripts/brief-tools-model-review.py --pr <number>`
+     (it sets the `model-review` status in about a minute; an hourly check runs it as a backup).
+4. A failed check names the rule and the place, never the value. Fix the text; never add a personal word to this repo
+   to "allow" it. Details: `.github/leak-gate/README.md`.
+5. Notes for the next session: `docs/from-old-sessions.md`.
