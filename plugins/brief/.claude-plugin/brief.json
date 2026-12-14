@@ -1,0 +1,16 @@
+{
+  "name": "brief",
+  "interface": 2,
+  "summary": "Your context layer: one private repo every Claude Code session reads first, the house rules every session follows, and the inbox every tool writes to.",
+  "runs": "both",
+  "schedule": "on demand",
+  "sample": "sample.md",
+  "reads": ["CONTEXT.md", "me.md", "tools.md", "projects/<name>.md (only when a task needs it)", "actions.md", "checks.md", "config/brief.md", ".brief-tools.md", ".onboarding.md"],
+  "writes": ["the Brief folder: CONTEXT.md, me.md, projects/, tools.md, checks.md, .brief-tools.md, .onboarding.md, brief-rules.md (onboard, remember, setup, and checks lines; each change shown first)", "config/brief.md (setup, remove, upgrade only)", "the inbox repo (config/brief.md): one update file per tool per push (the brief skill)", "the global CLAUDE.md: one read line (onboard, on a yes)"],
+  "morning": "none",
+  "heartbeat": "none",
+  "needs": [],
+  "secrets": [],
+  "local_data": [],
+  "config_format": 1
+}
