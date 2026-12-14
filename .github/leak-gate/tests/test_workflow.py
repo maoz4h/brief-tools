@@ -39,10 +39,10 @@ class WorkflowPromises(unittest.TestCase):
         for line in self.code.splitlines():
             s = line.strip()
             self.assertNotRegex(s, r"(^|\s)(\./)?change/\S+\.(sh|py|js)\b|(bash|sh|python3?|node|source|\.)\s+change/")
-        # PR text reaches the shell only through env variables, never pasted into a script (injection).
-        for line in self.code.splitlines():
-            if re.search(r"github\.event\.pull_request\.(title|body|head\.ref)", line):
-                self.assertRegex(line.strip(), r"^[A-Z_]+: \$\{\{")
+        # PR text never appears as an expression: pasted into a script it is injection, passed through env GitHub
+        # prints it in the public log. It is read from the event file instead.
+        self.assertNotRegex(self.code, r"github\.event\.pull_request\.(title|body|head\.ref)")
+        self.assertIn('GITHUB_EVENT_PATH', self.code)
 
     def test_forks_refused(self):
         self.assertIn("github.event.pull_request.head.repo.full_name != github.repository", self.code)
