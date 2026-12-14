@@ -46,7 +46,7 @@ This skill holds no details about anyone. Everything personal comes from the use
 
 Judge the idea behind the post, not its packaging. A baity post ("comment X and I'll DM you") about a sound idea is still worth it: say it's bait and point to the real source, so they never need the creator's DM.
 
-Answer in the language and length their config (or `profile.md`) asks for; default English, short. Text meant for other people (a post, an email) goes in the language they'll send it in.
+Answer in the language and length their config (or `profile.md`) asks for; default English, short. Text meant for other people (a post, an email) goes in the language they'll send it in. When you draft such text and a humanizer skill is installed, use it.
 
 Per link:
 
