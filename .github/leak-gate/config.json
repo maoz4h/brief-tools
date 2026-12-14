@@ -1,0 +1,47 @@
+{
+  "_about": "Public settings of the leak gate. Nothing personal lives here: the personal word list is only in a GitHub secret, as salted hashes. See README.md.",
+  "persona": {
+    "_about": "The one fake person examples and tests may use. Any other first name in examples, tests, fixtures, templates or demo is a hit.",
+    "names": ["dana", "dana levi", "levi", "דנה", "דנה לוי", "לוי"],
+    "emails": ["dana@example.com"],
+    "phones": ["0500000000", "0501234567", "972500000000", "972501234567"]
+  },
+  "public_repos": {
+    "_about": "Repos of the owner that are public on purpose. A link to any other repo of the owner is a hit (the gate also asks GitHub whether it is public).",
+    "owners": ["maoz4h"],
+    "repos": ["brief-tools", "worth-it-skill", "job-scout-template", "maoz4h"]
+  },
+  "email_allow": {
+    "domains": ["example.com", "example.org", "example.net", "users.noreply.github.com", "anthropic.com"],
+    "domain_suffixes": [".example", ".test", ".invalid", ".localhost", ".example.com", ".example.org"],
+    "addresses": ["jobalerts-noreply@linkedin.com", "jobs-listings@linkedin.com", "git@github.com", "noreply@github.com"]
+  },
+  "private_hosts": {
+    "_about": "Links that point at one person's own services, documents or chats.",
+    "patterns": [
+      "[a-z0-9-]+\\.vercel\\.app", "[a-z0-9-]+\\.netlify\\.app", "[a-z0-9-]+\\.onrender\\.com", "[a-z0-9-]+\\.fly\\.dev",
+      "[a-z0-9-]+\\.up\\.railway\\.app", "[a-z0-9-]+\\.herokuapp\\.com", "[a-z0-9-]+\\.ngrok(-free)?\\.(app|io|dev)",
+      "[a-z0-9-]+\\.trycloudflare\\.com", "[a-z0-9-]+\\.supabase\\.co", "[a-z0-9-]+\\.workers\\.dev", "[a-z0-9-]+\\.pages\\.dev",
+      "docs\\.google\\.com/(document|spreadsheets|presentation|forms)/d/[A-Za-z0-9_-]{10,}",
+      "drive\\.google\\.com/(file/d|drive/folders|open\\?id=)[/=]?[A-Za-z0-9_-]{10,}",
+      "calendar\\.google\\.com/calendar/[^\\s]*(src|cid)=",
+      "chat\\.whatsapp\\.com/[A-Za-z0-9]{10,}", "wa\\.me/\\d{6,}", "t\\.me/(?!\\w*example)[A-Za-z0-9_+]{4,}",
+      "claude\\.ai/(code|chat|project|share|public/artifacts)/[A-Za-z0-9_-]{8,}",
+      "notion\\.so/[A-Za-z0-9-]*[0-9a-f]{32}", "[a-z0-9-]+\\.slack\\.com/archives/", "dropbox\\.com/(s|scl)/",
+      "photos\\.app\\.goo\\.gl/", "maps\\.app\\.goo\\.gl/", "goo\\.gl/maps/"
+    ]
+  },
+  "home_path_allow": ["runner", "you", "your-name", "yourname", "username", "user", "name", "me", "dana", "shared", "example", "someone", "me.example"],
+  "data_files": {
+    "_about": "Data-shaped files never belong in a public tool. Allowed only under a templates/, examples/ or tests/ folder (and there they must be fake: the other rules still run).",
+    "safe_dirs": ["templates", "examples", "example", "tests", "test", "fixtures", "demo"],
+    "names": ["profile.md", "seen.md", "leads.md", "cv.md", "ideas.md", "posts.md", "feedback.md", "state.md", "me.md", "context.md", "actions.md", "log.md", "checks.md", "queue.md", "headhunters.md", "targets.md", "influencers.md", "channels.md", "manual.md", "sources.md", "config.md", ".env", "token.json", "credentials.json", "cookies.txt", "cookies.json"],
+    "dirs": ["picks", "digests", "feedback", "faces", "logs", "exports", "outbox", "inbox", "photos", "data", "private"],
+    "extensions_anywhere": [".vcf", ".ics", ".eml", ".mbox", ".msg", ".sqlite", ".sqlite3", ".db", ".heic", ".mov", ".mp4", ".m4a", ".opus", ".ogg", ".wav", ".pst", ".p12", ".pem", ".key", ".kdbx"],
+    "extensions_outside_safe": [".csv", ".tsv", ".jsonl", ".log", ".zip", ".jpg", ".jpeg", ".pdf"]
+  },
+  "images": {
+    "_about": "Images may carry hidden text (EXIF, XMP, PNG text chunks): camera, place, owner, software. Any metadata is refused; strip it first: exiftool -all= <file>",
+    "extensions": [".png", ".jpg", ".jpeg", ".gif", ".webp", ".tif", ".tiff", ".heic", ".svg", ".pdf"]
+  }
+}

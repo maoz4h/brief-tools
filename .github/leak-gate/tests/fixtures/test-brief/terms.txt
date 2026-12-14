@@ -1,0 +1,10 @@
+# The private-side word list of the test Brief (invented words only).
+Zorblat
+Quenwick
+Quenwick Dynamics
+Kfar Yaffelon
+Plimra
+Tobbin
+Glimmerbox
+Vantrello Choir
+zorblat.quenwick@example.com

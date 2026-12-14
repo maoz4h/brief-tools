@@ -1,0 +1,41 @@
+# The leak gate's own tests: planted leaks in every hiding place must fail, clean changes must pass.
+# Runs the pull request's own copy of the gate (no secrets: the tests use an invented test Brief).
+name: leak-gate-tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths: [".github/leak-gate/**", ".github/workflows/leak-gate*.yml", ".githooks/**"]
+  push:
+    branches: [main]
+    paths: [".github/leak-gate/**", ".github/workflows/leak-gate*.yml", ".githooks/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install gitleaks (checksum checked)
+        env:
+          GITLEAKS_VERSION: 8.30.1
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -sSfLO "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfLO "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep " gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz\$" "gitleaks_${GITLEAKS_VERSION}_checksums.txt" | sha256sum -c -
+          tar -xzf "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Planted-leak tests
+        run: |
+          git config --global user.name Dana
+          git config --global user.email dana@example.com
+          python3 -m unittest discover -v -s .github/leak-gate/tests
+      - name: The gate passes its own files (generic checks)
+        run: python3 .github/leak-gate/leakgate.py tree --repo .
