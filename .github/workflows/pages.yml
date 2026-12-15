@@ -1,12 +1,11 @@
 # Publishes the Brief sales page in site/ to GitHub Pages.
-# Temporary home: the page moves to the owner's own domain later, and then
-# this workflow and site/ are removed.
+# site/ is the page's only source. It may later also be served from the owner's own domain.
 name: pages
 
 on:
   push:
     branches: [main]
-    paths: ["site/**", ".github/workflows/pages.yml"]
+    paths: ["site/**", ".github/workflows/pages.yml", ".claude-plugin/marketplace.json"]
   workflow_dispatch:
 
 permissions:
@@ -28,6 +27,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+      - name: Every tool has its card
+        run: python3 .github/site-check/check.py
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
