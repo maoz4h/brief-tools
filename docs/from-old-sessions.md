@@ -49,3 +49,8 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - `plugins/inbox-zero/humanizer.md` stays as a pinned copy (inbox-zero's update downloads that exact path into the user's repo for its locked cloud runs). A test in humanizer fails if the two differ; copy SKILL.md there in the same PR.
 - The skill's name in a session is `humanizer:humanizer`; prompts and CLAUDE.md lines that say "the humanizer skill" still find it.
 - The maintainer's Mac switches after this merges (installed plugin in, old symlink moved aside, kept 7 days); their private Brief's log records it.
+
+## 2026-12-15: README install steps on top
+- "## Start here" now sits right after the opening: only the two desktop-app steps and the one-line terminal command (a fenced block). The first-run screens, "What we checked" and "Install by hand" moved to "## Install notes" further down, linked from Start here. Reason: the sales page's "Start in 10 minutes" button lands on this repo, and the install steps were about 55 lines down.
+- Keep the commands in Start here identical to the sales page's inline steps; change both together.
+- No roadmap file exists in this repo, so none was updated.

@@ -4,6 +4,22 @@ Claude forgets you between chats. Brief fixes that.
 
 You set it up once, in a short interview. After that, every Claude Code chat starts out knowing your work, your projects, the people around you and how you like answers. You stop pasting the same background in.
 
+## Start here
+
+Pick the one you use. Either way, Brief installs for you in every folder and the onboarding walks you through the rest.
+
+**In the Claude desktop app:**
+1. In the Code tab, start a session in any folder and send: "Please run `claude plugin install brief --marketplace maoz4h/brief-tools`, then create the folder ~/Dev/brief." Allow the command when Claude asks.
+2. Start a new Code session in ~/Dev/brief and type `/brief:onboard`.
+
+**In the terminal:** paste this one line.
+
+```bash
+claude plugin install brief --marketplace maoz4h/brief-tools && mkdir -p ~/Dev/brief && cd ~/Dev/brief && claude "/brief:onboard $PWD"
+```
+
+First-run screens, what we checked, and how to install by hand: [Install notes](#install-notes).
+
 Brief is also a way of working with Claude: one main chat you talk to, separate sessions for real work, and a few habits that keep both from getting heavy.
 
 ## How you work with it
@@ -49,17 +65,7 @@ More tools are added one at a time.
 - Your Brief goes only to Claude (your chats, and the cloud routines you set up in your own Claude account) and to your own private GitHub repo if you keep it there. No tool here sends it to anyone else. What a tool finds for you, like a job lead, reaches you only through channels you set up yourself, such as a phone notification or your own Telegram bot.
 - Brief never sends anything on its own. Onboarding offers one optional public note to Brief's maker (an issue titled "Installed Brief" with only the Brief version and the names of the tools you picked), and opens it only after you see the exact text and say yes.
 
-## Start here
-
-Pick the one you use. Either way, Brief installs for you in every folder and the onboarding walks you through the rest.
-
-**In the Claude desktop app:**
-1. In the Code tab, start a session in any folder and send: "Please run `claude plugin install brief --marketplace maoz4h/brief-tools`, then create the folder ~/Dev/brief." Allow the command when Claude asks.
-2. Start a new Code session in ~/Dev/brief and type `/brief:onboard`.
-
-**In the terminal:** paste this one line.
-
-    claude plugin install brief --marketplace maoz4h/brief-tools && mkdir -p ~/Dev/brief && cd ~/Dev/brief && claude "/brief:onboard $PWD"
+## Install notes
 
 Claude Code may show a few screens of its own before the onboarding starts:
 - **Log in:** if you've never signed in, follow its login steps.
