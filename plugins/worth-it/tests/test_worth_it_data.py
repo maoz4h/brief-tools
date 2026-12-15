@@ -54,7 +54,7 @@ class ConfigUpgrade(unittest.TestCase):
 
 class WeeklyReviewPlace(unittest.TestCase):
     """Without Morning the review shows in an answer; with Morning installed it goes to Morning, never an answer,
-    and installing Morning later switches it with no config edit (HQ 2026-12-14)."""
+    and installing Morning later switches it with no config edit (owner 2026-12-14)."""
     NO_OVERRIDE = read("format-1.md").replace("- Weekly review: Morning\n", "")
     PLUGINS_WITH = '{"version": 2, "plugins": {"brief@brief-tools": [], "morning@brief-tools": []}}'
     PLUGINS_WITHOUT = '{"version": 2, "plugins": {"brief@brief-tools": [], "worth-it@brief-tools": []}}'
