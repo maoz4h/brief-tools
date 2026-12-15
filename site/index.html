@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brief: works while you're away</title>
+<meta name="claude:search" content="A one-screen landing page for Brief, a set of open Claude Code plugins. It shows one day as a 24-hour timeline with six jobs Claude Code does on its own, a looping five-step example beside the headline of one reel becoming a feature in a personal project, with a Listen button that reads each step aloud, a picture of a private Git repo of Markdown files, three short reasons to choose it, and a start button. Switches between English and Hebrew.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=Heebo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e6f4f9);--soft:light-dark(#3d5c68,#9fbfcb);--card:light-dark(#ffffff,#0c3242);--pink:#ff2e7e;--line:light-dark(#b9dbe6,#174556)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+[dir=rtl] body,[dir=rtl] h1,[dir=rtl] h2{font-family:Heebo,Inter,system-ui,sans-serif}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+nav{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.logo{font:700 20px/1 'Space Grotesk',Heebo,sans-serif;letter-spacing:-.01em}
+.lang{display:flex;gap:4px}
+.lang button{font:600 14px Inter,Heebo,sans-serif;min-height:44px;min-width:44px;padding:0 12px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:22px;cursor:pointer}
+.lang button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+h1{font:700 clamp(34px,5.4vw,52px)/1.05 'Space Grotesk',sans-serif;margin:28px 0 12px;max-width:16ch}
+.sub{font-size:17px;color:var(--soft);max-width:60ch;margin:0}
+/* day */
+.day{margin-top:clamp(24px,4vw,44px);background:var(--card);border-radius:20px;padding:22px clamp(14px,2.4vw,28px) 26px}
+.track{position:relative;height:56px;border-radius:28px;background:linear-gradient(90deg,#0b2c3d 0%,#0b2c3d 22%,#ffd27a 30%,#bfe8f5 50%,#ffd27a 75%,#0b2c3d 85%,#0b2c3d 100%)}
+.dot{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--pink);border:3px solid #fff;box-shadow:0 2px 6px #0004}
+[dir=rtl] .dot{margin:-9px -9px 0 0}
+.dot.soon{background:#fff;border-color:var(--pink)}
+.hours{display:flex;justify-content:space-between;font-size:13px;color:var(--soft);margin:6px 4px 18px}
+.items{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.item{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;padding:12px 0;border-top:1px solid var(--line)}
+.ic{font-size:26px;line-height:1;grid-row:span 3}
+.dh2{font:700 22px 'Space Grotesk',Heebo,sans-serif;margin:0 0 6px}
+.what{font-weight:600}
+.so{grid-column:2;color:var(--soft);font-size:15px}
+.tag{grid-column:2;font-size:13px;color:var(--pink);font-weight:600}
+.note{font-size:13px;color:var(--soft);margin:14px 0 0}
+/* story */
+.story{margin-top:clamp(24px,4vw,44px)}
+.ex{margin:0 0 4px;font-weight:600;color:var(--pink)}.exs{margin:-6px 0 16px;color:var(--soft);max-width:70ch}
+.story h2{font:700 clamp(24px,3vw,32px)/1.1 'Space Grotesk',Heebo,sans-serif;margin:0 0 16px}
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;position:relative}
+.st{background:var(--card);border-radius:16px;padding:14px;border:2px solid transparent;opacity:.45;transform:translateY(6px);transition:opacity .4s,transform .4s,border-color .4s}
+.st.on{opacity:1;transform:none;border-color:var(--pink)}
+.st.done{opacity:1;transform:none}
+.st .n{font:700 13px Inter,Heebo,sans-serif;color:var(--pink)}
+.st h3{font:700 17px/1.2 'Space Grotesk',Heebo,sans-serif;margin:4px 0 10px}
+.mock{border-radius:10px;padding:10px;font-size:14px;line-height:1.4;min-height:92px}
+.m1{background:linear-gradient(160deg,#ff2e7e,#7a2cff);color:#fff;font-weight:600}
+.m2{background:#06222e;color:#e6f4f9}.m2 b{color:#ff2e7e}
+.m3,.m5{background:#0b1f29;color:#bfe8f5;font:13px/1.6 ui-monospace,Menlo,monospace}
+.m4{background:light-dark(#f1f8fb,#06222e);border:1px solid var(--line)}
+.m4 .pr{font-weight:700}.m4 .ok{color:#1a9e5c;font-weight:600}
+.cap{font-size:14px;color:var(--soft);margin-top:8px}
+.prog{height:4px;background:var(--line);border-radius:2px;margin-top:14px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--pink);transition:width .4s}
+.replay{margin-top:10px;font:600 14px Inter,Heebo,sans-serif;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+@media(max-width:900px){.flow{grid-template-columns:minmax(0,1fr)}.st{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.st{opacity:1;transform:none;transition:none}}
+/* stage */
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(18px,3vw,44px);align-items:center}
+.stage{margin:28px 0 0;background:#06222e;color:#e6f4f9;border-radius:20px;padding:16px 18px 14px;box-shadow:0 14px 40px #06222e33}
+.stage .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.stage .ex{color:#ff7aa8;font-weight:600;font-size:14px}
+.clk{flex:none;font:700 24px 'Space Grotesk',sans-serif;font-variant-numeric:tabular-nums}
+.fade{min-height:250px;transition:opacity .45s;display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:center;margin-top:10px}
+.fade.out{opacity:0}
+.fade .n{color:#9fbfcb;font-size:13px}
+.fade h3{font:700 22px/1.15 'Space Grotesk',Heebo,sans-serif;margin:2px 0 8px}
+.fade .cap{color:#9fbfcb}
+.vis{height:260px;position:relative;font-size:12px;line-height:1.35}
+/* reel */
+.reel{position:absolute;inset:0 18px;border-radius:22px;background:linear-gradient(165deg,#f9a03f,#ff2e7e 45%,#6a2cff);overflow:hidden;border:3px solid #0b1f29}
+.reel .big{position:absolute;top:56px;left:12px;right:34px;color:#fff;font:800 17px/1.15 'Space Grotesk',Heebo,sans-serif;text-shadow:0 2px 8px #0005}
+.reel .side{position:absolute;right:8px;bottom:46px;display:grid;gap:12px}
+[dir=rtl] .reel .side{right:auto;left:8px}
+.reel .side svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2}
+.reel .share{animation:pulse .5s 2.1s 2 alternate}
+@keyframes pulse{to{transform:scale(1.45)}}
+.reel .who{position:absolute;left:10px;right:34px;bottom:16px;color:#fff}
+.reel .who b{display:block}
+.reel .pb{position:absolute;left:0;right:0;bottom:0;height:3px;background:#ffffff44}
+.reel .pb i{display:block;height:100%;background:#fff;width:0;animation:grow 3.4s linear forwards}
+@keyframes grow{to{width:100%}}
+.toast{position:absolute;left:50%;top:14px;transform:translate(-50%,-10px);background:#fff;color:#06222e;font-weight:700;padding:5px 10px;border-radius:12px;white-space:nowrap;opacity:0;animation:pop .4s 2.6s forwards}
+@keyframes pop{to{opacity:1;transform:translate(-50%,0)}}
+/* chat */
+.chat{position:absolute;inset:0;background:#f5f1ea;color:#1f1e1c;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.chat .hd{font-weight:700;font-size:11px;color:#6b665e}
+.bub{max-width:88%;padding:7px 9px;border-radius:12px;opacity:0;transform:translateY(8px);animation:up .35s forwards}
+@keyframes up{to{opacity:1;transform:none}}
+.bub.me{align-self:flex-end;background:#e8e2d6;animation-delay:.3s}
+.bub.me u{color:#3b6fd8}
+.bub.ai{align-self:flex-start;background:#fff;animation-delay:2.6s}
+.typing{align-self:flex-start;display:flex;gap:4px;padding:8px;opacity:0;animation:up .2s 1s forwards,gone .1s 2s forwards}
+.typing i{width:6px;height:6px;border-radius:50%;background:#b5ada0;animation:blink 1s infinite}
+.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+@keyframes blink{50%{opacity:.3}}@keyframes gone{to{opacity:0;height:0;padding:0}}
+.rdg{font-size:11px;color:#6b665e;display:flex;flex-wrap:wrap;gap:4px;align-items:center;opacity:0;animation:up .3s 1s forwards}
+.fc{background:#fff;border:1px solid #ddd5c8;border-radius:6px;padding:1px 5px;font:11px ui-monospace,Menlo,monospace;color:#1f1e1c;opacity:.3;animation:hl .3s forwards}
+.f1{animation-delay:1.4s}.f2{animation-delay:1.9s}
+@keyframes hl{to{opacity:1;border-color:#ff2e7e}}
+.badge{display:inline-block;background:var(--pink);color:#fff;font-weight:700;padding:1px 7px;border-radius:6px;margin-inline-end:4px}
+/* file */
+.file{position:absolute;inset:0;background:#0b1f29;border-radius:14px;padding:10px;font:12px/1.6 ui-monospace,Menlo,monospace;color:#9fbfcb;overflow:hidden}
+.file .tab{color:#fff;border-bottom:1px solid #1d3f4d;padding-bottom:6px;margin-bottom:6px}
+.file .add{color:#7ee2a8;background:#0f3a2a;display:block;overflow:hidden;white-space:nowrap;max-width:0;animation:type 1.6s steps(28) .6s forwards}
+@keyframes type{to{max-width:100%}}
+/* pr */
+.pr2{position:absolute;inset:0;background:#fff;color:#1f2328;border-radius:14px;padding:10px;border:1px solid #d0d7de}
+.pr2 .t{font-weight:700;font-size:13px}
+.pr2 .open{display:inline-block;background:#1f883d;color:#fff;border-radius:10px;padding:1px 8px;font-weight:600;margin:6px 0}
+.ck{display:flex;align-items:center;gap:6px;margin-top:6px}
+.ck i{width:12px;height:12px;border-radius:50%;border:2px solid #bf8700;border-top-color:transparent;animation:spin .8s linear infinite}
+.ck.a i{animation:spin .8s linear infinite,okk 0s 1.2s forwards}.ck.b i{animation:spin .8s linear infinite,okk 0s 2s forwards}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes okk{to{border-color:#1f883d;background:#1f883d;animation-play-state:paused}}
+.merge{margin-top:12px;display:inline-block;background:#1f883d;color:#fff;font-weight:700;padding:5px 10px;border-radius:8px;opacity:.35;animation:lit 0s 2.4s forwards}
+@keyframes lit{to{opacity:1}}
+/* morning */
+.lks{position:absolute;inset:0 18px;border-radius:22px;background:linear-gradient(180deg,#1b3a5c,#0b1f29);border:3px solid #0b1f29;color:#fff;text-align:center;overflow:hidden}
+.lks .tm{font:700 40px 'Space Grotesk',sans-serif;margin-top:18px}
+.note2{position:absolute;left:8px;right:8px;top:96px;background:#ffffffee;color:#06222e;border-radius:12px;padding:8px;text-align:start;transform:translateY(-30px);opacity:0;animation:drop .5s .5s cubic-bezier(.2,1.4,.4,1) forwards}
+@keyframes drop{to{transform:none;opacity:1}}
+.note2 b{display:block;font-size:11px;color:#3d5c68}
+@media(max-width:560px){.fade{grid-template-columns:minmax(0,1fr)}.vis{max-width:240px;margin:0 auto;width:100%}}
+@media(prefers-reduced-motion:reduce){.vis *{animation-duration:0s!important;animation-delay:0s!important}}
+.stage .foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:6px}
+.dots{display:flex;gap:6px}
+.dots button{width:28px;height:28px;border:0;background:transparent;padding:0;cursor:pointer;display:grid;place-items:center}
+.dots button::after{content:"";width:10px;height:10px;border-radius:50%;background:#3d5c68;transition:background .3s,transform .3s}
+.dots button[aria-current=true]::after{background:var(--pink);transform:scale(1.3)}
+.stage .replay{margin:0;color:#e6f4f9;border-color:#3d5c68}
+.story{margin-top:clamp(24px,4vw,44px)}
+.story .st{opacity:1;transform:none}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}.stage{margin-top:8px}}
+/* tree */
+.own{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(18px,3vw,40px);align-items:center;margin-top:clamp(24px,4vw,44px)}
+.repo{background:#0b1f29;color:#d7eaf1;border-radius:16px;padding:16px 18px 18px;font:14px/1.75 ui-monospace,SFMono-Regular,Menlo,monospace;box-shadow:0 10px 30px #06222e33}
+.repo .bar{display:flex;align-items:center;gap:8px;font:600 13px Inter,sans-serif;color:#9fbfcb;margin-bottom:10px}
+.repo .bar i{width:10px;height:10px;border-radius:50%;background:#3d5c68;display:inline-block}
+.repo .lock{margin-inline-start:auto;border:1px solid #3d5c68;border-radius:10px;padding:0 8px}
+.repo .row{display:flex;gap:12px;white-space:nowrap;overflow:hidden}.repo .row>span:first-child{flex:none}.repo .c{flex:1 1 0;min-width:0}
+.repo .d{color:#ffffff;font-weight:700}
+.repo .f{color:#bfe8f5}
+.repo .c{color:#6f97a6;overflow:hidden;text-overflow:ellipsis}
+.repo .pk{color:var(--pink)}
+.repo .commit{margin-top:12px;padding-top:10px;border-top:1px solid #1d3f4d;color:#9fbfcb;white-space:normal}
+.own .why{margin-top:0;grid-template-columns:minmax(0,1fr);gap:18px}
+@media(max-width:760px){.own{grid-template-columns:minmax(0,1fr)}}@media(max-width:560px){.repo .c{display:none}}
+/* why */
+.why{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,3vw,40px);margin-top:clamp(24px,4vw,44px)}
+.why h2{font:700 22px/1.15 'Space Grotesk',sans-serif;margin:0 0 6px}
+.why p{margin:0;color:var(--soft)}
+.start{margin-top:20px;background:#0b1f29;color:#e6f4f9;border-radius:18px;padding:18px 22px;max-width:760px}
+.start ol{margin:0;padding-inline-start:22px;display:grid;gap:14px}
+.cmd{display:flex;gap:8px;align-items:flex-start;margin-top:6px;background:#06151c;border:1px solid #1d3f4d;border-radius:10px;padding:8px 10px}
+.cmd code{flex:1;font:13px/1.5 ui-monospace,Menlo,monospace;color:#9fe3ff;overflow-wrap:anywhere;direction:ltr;text-align:left}
+.cp{flex:none;background:var(--pink);color:#fff;border:0;border-radius:8px;padding:4px 10px;font-weight:700;cursor:pointer}
+.start .s3{color:#9fbfcb;margin:14px 0 6px}
+.start summary{cursor:pointer;color:#9fbfcb}
+button.go{border:0;cursor:pointer}
+.duet{margin-top:22px;border-inline-start:4px solid var(--pink);padding:4px 0 4px 18px;max-width:760px}[dir=rtl] .duet{padding:4px 18px 4px 0}.duet h2{font:700 20px 'Space Grotesk',Heebo,sans-serif;margin:0 0 6px}.duet p{margin:0;color:var(--muted,#3d5c68)}
+.cta{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;margin-top:clamp(28px,4vw,48px)}
+.go{display:inline-flex;align-items:center;min-height:52px;padding:0 28px;border-radius:26px;background:var(--pink);color:#fff;font:700 18px 'Space Grotesk',Heebo,sans-serif;text-decoration:none}
+.more{color:var(--ink);font-weight:600}
+.small{font-size:13px;color:var(--soft);margin-top:14px}
+@media(max-width:760px){.items,.why{grid-template-columns:minmax(0,1fr)}.track{height:40px}}
+</style>
+</head>
+<body>
+<main class="band"><div class="wrap">
+<nav>
+  <span class="logo">Brief</span>
+  <div class="lang" role="group" aria-label="Language">
+    <button id="l-en" type="button" aria-pressed="true">EN</button>
+    <button id="l-he" type="button" aria-pressed="false">עב</button>
+  </div>
+</nav>
+
+<div class="hero">
+<div>
+<h1 data-k="h1">Claude Code works for you even when you're not at the keyboard.</h1>
+<p class="sub" data-k="sub">Brief is a set of open plugins for Claude Code. It learns your projects and people once, then does the daily jobs on its own and tells you only what needs you.</p>
+</div>
+<figure class="stage" id="stage" aria-label="One example, step by step">
+  <div class="top"><span class="ex" data-k="ex">One example of the tools and your Brief working together</span><span class="clk" id="ck">08:14</span></div>
+  <div class="fade" id="fade"></div>
+  <div class="foot"><div class="dots" id="dots"></div><button class="replay" id="read" type="button" aria-pressed="false" data-k="read">Listen</button></div>
+</figure>
+</div>
+
+<section class="day" aria-label="What it does for you">
+  <h2 class="dh2" data-k="cardsh">What it can do for you</h2>
+  <div class="items" id="items"></div>
+</section>
+
+<section class="own">
+  <figure class="repo" aria-label="Example private Brief repository" style="margin:0">
+    <div class="bar"><i></i><i></i><i></i><span>dana-brief</span><span class="lock" data-k="priv">private</span></div>
+    <div id="tree"></div>
+    <div class="commit" data-k="commit">✓ today 08:02 · Morning: 2 projects updated, 1 question for you</div>
+  </figure>
+  <section class="why">
+  <div><h2 data-k="w1h">It's yours</h2><p data-k="w1">Every rule is a plain file in your own private Git. Read it, change it, delete it.</p></div>
+  <div><h2 data-k="w2h">Leave anytime</h2><p data-k="w2">Plain text any agent can run, plus a guide for moving off Claude Code if prices or plans change.</p></div>
+  <div><h2 data-k="w3h">Nothing changes without you</h2><p data-k="w3">Changes arrive as pull requests you approve. Email is drafts only: it never sends or archives.</p></div>
+</section>
+<aside class="duet"><h2 data-k="dh">Already using Claude Duet?</h2><p data-k="dp">Duet needs no setup and has a polished phone app. Brief keeps what Claude knows about you in your own files: plain text in your private Git, every rule readable and yours to change, and no lock-in to one company. Claude\u2019s own memory lives in your Anthropic account; your Brief is a knowledge base about you that you keep, in files you can read, back up and take anywhere. If prices or plans change, your Brief moves with you to another AI tool. They also work together: Duet can be the front, Brief the brain.</p></aside>
+
+</section>
+
+<div class="cta">
+  <button class="go" id="go" aria-expanded="false" aria-controls="start" data-k="go">Start in 10 minutes</button>
+</div>
+<section class="start" id="start" hidden>
+  <ol>
+    <li><span data-k="s1">In the Claude desktop app, open the Code tab, start a session in any folder and send:</span>
+      <div class="cmd"><code id="c1">Please run claude plugin install brief --marketplace maoz4h/brief-tools, then create the folder ~/Dev/brief.</code><button class="cp" data-c="c1" data-k="cp">Copy</button></div></li>
+    <li><span data-k="s2">Start a new Code session in ~/Dev/brief and type:</span>
+      <div class="cmd"><code id="c2">/brief:onboard</code><button class="cp" data-c="c2" data-k="cp">Copy</button></div></li>
+  </ol>
+  <p class="s3" data-k="s3">That's it. The onboarding asks you about your work in plain words and sets everything up, one short step at a time.</p>
+  <details><summary data-k="term">Use the terminal instead?</summary>
+    <div class="cmd"><code id="c3">claude plugin install brief --marketplace maoz4h/brief-tools &amp;&amp; mkdir -p ~/Dev/brief &amp;&amp; cd ~/Dev/brief &amp;&amp; claude "/brief:onboard $PWD"</code><button class="cp" data-c="c3" data-k="cp">Copy</button></div>
+  </details>
+</section>
+<p class="small" data-k="small">For people who already use Claude Code. Free and open source; you pay only for your own Claude plan.</p>
+</div></main>
+
+<script>
+{
+const day=[
+ {i:'💬',soon:1,en:['The kids’ WhatsApp groups, summed up','Dates, what to bring, payments, in a few lines. Read on your own computer, so the chats never leave it.'],he:['קבוצות הוואטסאפ של הילדים, בתקציר','תאריכים, מה להביא, תשלומים, בכמה שורות. נקרא על המחשב שלך, כך שההודעות לא יוצאות ממנו.']},
+ {i:'📰',en:['A newsletter that reads for you','Once a week, 3 to 6 new things picked by what you’re working on, with how to use each.'],he:['ניוזלטר שקורא בשבילך','פעם בשבוע, 3 עד 6 דברים חדשים שנבחרו לפי מה שאתה עובד עליו, עם איך להשתמש בכל אחד.']},
+ {i:'✉️',en:['Email that needs you','Sorted, with replies drafted. You send.'],he:['המיילים שצריכים אותך','ממוינים, עם טיוטות תשובה. אתה שולח.']}
+];
+const tx={
+ en:{h1:"Claude Code works for you even when you're not at the keyboard.",sub:"Brief is a set of open plugins for Claude Code. It learns your projects and people once, then does the daily jobs on its own and tells you only what needs you.",note:"A sample day. Filled dots work today; open dots are in Brief's own setup and coming to the public plugins.",w1h:"It's yours",w1:"Every rule is a plain file in your own private Git. Read it, change it, delete it.",w2h:"Leave anytime",w2:"Plain text any agent can run, plus a guide for moving off Claude Code if prices or plans change.",w3h:"Nothing changes without you",w3:"Changes arrive as pull requests you approve. Email is drafts only: it never sends or archives.",go:"Start in 10 minutes",cardsh:"What it can do for you",dh:"Already using Claude Duet?",dp:"Duet needs no setup and has a polished phone app. Brief keeps what Claude knows about you in your own files: plain text in your private Git, every rule readable and yours to change, and no lock-in to one company. Claude\u2019s own memory lives in your Anthropic account; your Brief is a knowledge base about you that you keep, in files you can read, back up and take anywhere. If prices or plans change, your Brief moves with you to another AI tool. They also work together: Duet can be the front, Brief the brain.",s1:"In the Claude desktop app, open the Code tab, start a session in any folder and send:",s2:"Start a new Code session in ~/Dev/brief and type:",s3:"That\u2019s it. The onboarding asks you about your work in plain words and sets everything up, one short step at a time.",term:"Use the terminal instead?",cp:"Copy",copied:"Copied",more:"See a full day with Brief",small:"For people who already use Claude Code. Free and open source; you pay only for your own Claude plan.",soon:"coming",ex:"One example of the tools and your Brief working together",exs:"The same handoff runs everywhere: an email becomes a task, a job lead lands in your search, a meeting updates a project. Each tool reads your Brief and writes back what it learned.",sh:"One reel, a working feature by evening",read:"▶ Listen",back:"■ Stop",priv:"private",commit:"✓ today 08:02 · Morning: 2 projects updated, 1 question for you"},
+ he:{h1:"Claude Code עובד בשבילך גם כשאתה לא מול המחשב.",sub:"Brief הוא אוסף תוספים פתוחים ל-Claude Code. הוא לומד פעם אחת את הפרויקטים והאנשים שלך, ואז עושה לבד את העבודות היומיות ומספר לך רק מה שצריך אותך.",note:"יום לדוגמה. נקודה מלאה עובדת היום; נקודה ריקה כבר רצה אצל היוצר ובדרך לתוספים הציבוריים.",w1h:"זה שלך",w1:"כל כלל הוא קובץ טקסט ב-Git הפרטי שלך. אפשר לקרוא, לשנות ולמחוק.",w2h:"אפשר לעזוב מתי שרוצים",w2:"טקסט פשוט שכל סוכן יכול להריץ, ומדריך למעבר מ-Claude Code אם המחירים או התוכניות משתנים.",w3h:"שום דבר לא משתנה בלעדיך",w3:"כל שינוי מגיע כבקשת מיזוג שאתה מאשר. במייל רק טיוטות: הוא אף פעם לא שולח ולא מארכב.",go:"מתחילים ב-10 דקות",cardsh:"מה זה יכול לעשות בשבילך",dh:"כבר משתמשים ב-Claude Duet?",dp:"Duet לא דורש שום הגדרה ויש לו אפליקציה מלוטשת לטלפון. Brief שומר את מה ש-Claude יודע עליך בקבצים שלך: טקסט פשוט ב-Git פרטי שלך, כל כלל אפשר לקרוא ולשנות, ואין תלות בחברה אחת. הזיכרון של Claude עצמו יושב בחשבון שלך ב-Anthropic; ה-Brief הוא מאגר ידע עליך שנשאר אצלך, בקבצים שאפשר לקרוא, לגבות ולקחת לכל מקום. אם המחירים או התוכניות משתנים, ה-Brief עובר איתך לכלי AI אחר. והם גם עובדים יחד: Duet יכול להיות הפנים, ו-Brief המוח.",s1:"באפליקציית Claude למחשב, פותחים את לשונית Code, מתחילים שיחה בכל תיקייה ושולחים:",s2:"פותחים שיחת Code חדשה בתיקייה \u2066~/Dev/brief\u2069 וכותבים:",s3:"זהו. ההיכרות שואלת אותך על העבודה שלך במילים פשוטות ומגדירה הכול, צעד קצר אחד בכל פעם.",term:"מעדיפים טרמינל?",cp:"העתקה",copied:"הועתק",more:"יום שלם עם Brief",small:"למי שכבר משתמש ב-Claude Code. חינמי וקוד פתוח; משלמים רק על מנוי Claude שלך.",soon:"בקרוב",ex:"דוגמה אחת לעבודה משותפת של הכלים וה-Brief שלך",exs:"אותה מסירה קורית בכל מקום: מייל הופך למשימה, משרה נכנסת לחיפוש, פגישה מעדכנת פרויקט. כל כלי קורא את ה-Brief שלך וכותב בחזרה מה שלמד.",sh:"ריל אחד, פיצ'ר עובד עד הערב",read:"▶ להאזנה",back:"■ עצירה",priv:"פרטי",commit:"✓ היום 08:02 · Morning: עודכנו 2 פרויקטים, שאלה אחת בשבילך"}
+};
+const story=[
+ {en:['Dana sees a reel','"Your bank emails can sort your spending for you."','08:14 · Instagram'],he:['דנה רואה ריל','"המיילים מהבנק יכולים למיין לך את ההוצאות."','08:14 · אינסטגרם'],m:'m1',body:{en:'▶  Stop sorting receipts by hand. Comment SORT and I\u2019ll DM you',he:'▶  די למיין קבלות ידנית. כתבו SORT ואשלח בפרטי'}},
+ {en:['worth-it knows her projects','She pastes the link. It checks whether the reel\u2019s claim is true, then reads her Brief: she\u2019s building a home-budget app, and this idea fits its next step.','08:15'],he:['worth-it מכיר את הפרויקטים שלה','היא מדביקה את הקישור. הוא בודק אם מה שהריל טוען נכון, ואז קורא את ה-Brief שלה: היא בונה אפליקציית תקציב, והרעיון מתאים לשלב הבא שלה.','08:15'],m:'m2',body:{en:'<b>Focus</b> · the idea is sound, the DM is bait. Fits your home-budget app: tag card charges from the bank email.',he:'<b>עכשיו</b> · הרעיון טוב, ה-DM הוא פיתיון. מתאים לאפליקציית התקציב שלך: תיוג חיובים מהמייל של הבנק.'}},
+ {en:['Brief remembers','The idea lands where her project lives.','08:15'],he:['Brief זוכר','הרעיון נכנס למקום שבו הפרויקט שלה גר.','08:15'],m:'m3',body:{en:'projects/home-budget.md\n+ [ ] tag charges from bank emails',he:'projects/home-budget.md\n+ [ ] תיוג חיובים ממיילים של הבנק'}},
+ {en:['Claude Code builds it','In the evening she says "do it". A session opens a pull request.','20:40'],he:['Claude Code בונה','בערב היא אומרת "תעשה". סשן פותח בקשת מיזוג.','20:40'],m:'m4',body:{en:'<span class="pr">#12 Tag charges from bank emails</span><br><span class="ok">✓ tests pass</span> · leak check ✓',he:'<span class="pr">#12 תיוג חיובים ממיילים של הבנק</span><br><span class="ok">✓ הבדיקות עברו</span> · בדיקת דליפה ✓'}},
+ {en:['She merges, Brief updates','Next morning it\u2019s in her summary.','08:00'],he:['היא ממזגת, Brief מתעדכן','למחרת בבוקר זה בסיכום שלה.','08:00'],m:'m5',body:{en:'✓ home-budget: bank charges now tagged\n  idea from a reel, 12 hours',he:'✓ home-budget: החיובים מתויגים\n  רעיון מריל, 12 שעות'}}
+];
+const tree=[
+ [0,'d','CONTEXT.md','who you are, in 80 lines','כל מה שצריך לדעת, ב-80 שורות'],
+ [0,'d','me.md','what you care about','מה חשוב לך'],
+ [0,'dir','projects/','',''],
+ [1,'f','self-serve-launch.md','status, decisions, people','סטטוס, החלטות, אנשים'],
+ [1,'f','hiring-designer.md','',''],
+ [0,'d','actions.md','waiting on you','מחכה לך'],
+ [0,'dir','config/','',''],
+ [1,'f','inbox-zero.md','your rules for email','הכללים שלך למייל'],
+ [1,'f','job-scout.md','',''],
+ [0,'d','log.md','every change, dated','כל שינוי, עם תאריך']
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const items=document.getElementById('items');
+function render(l){
+ const r=document.documentElement;r.lang=l;r.dir=l==='he'?'rtl':'ltr';
+ document.querySelectorAll('[data-k]').forEach(e=>{e.textContent=tx[l][e.dataset.k]});
+ const side=l==='he'?'right':'left';
+ items.innerHTML=day.map(d=>`<div class="item"><span class="ic" aria-hidden="true">${d.i}</span><span class="what">${esc(d[l][0])}</span><span class="so">${esc(d[l][1])}</span>${d.soon?`<span class="tag">${esc(tx[l].soon)}</span>`:''}</div>`).join('');
+ document.getElementById('tree').innerHTML=tree.map(r=>`<div class="row" style="padding-inline-start:${r[0]*20}px"><span class="${r[1]==='dir'?'d':'f'}">${esc(r[2])}</span>${(l==='he'?r[4]:r[3])?`<span class="c"># ${esc(l==='he'?r[4]:r[3])}</span>`:''}</div>`).join('');
+ lang=l;
+ document.getElementById('dots').innerHTML=story.map((x,i)=>`<button type="button" aria-label="${i+1}" data-i="${i}"></button>`).join('');
+ if(reading){aud.pause();reading=false}
+ show(cur);
+ document.getElementById('read').textContent=tx[l][reading?'back':'read'];
+ document.getElementById('read').hidden=(l==='he')||noAudio;
+ document.getElementById('l-en').setAttribute('aria-pressed',l==='en');
+ document.getElementById('l-he').setAttribute('aria-pressed',l==='he');
+ try{localStorage.setItem('brief-lang',l)}catch(e){}
+}
+const ico={heart:'<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',chat:'<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>',send:'<svg viewBox="0 0 24 24"><path d="M3 11l18-7-7 18-2-8z"/></svg>'};
+const vis=[
+ l=>`<div class="reel"><div class="toast">${l==='he'?'הקישור הועתק':'Link copied'}</div><div class="big">${l==='he'?'די למיין קבלות ידנית':'Stop sorting receipts by hand'}</div><div class="side">${ico.heart}${ico.chat}<span class="share">${ico.send}</span></div><div class="who"><b>@a.creator</b>${l==='he'?'כתבו SORT ואשלח בפרטי':'Comment SORT for the DM'}</div><div class="pb"><i></i></div></div>`,
+ l=>`<div class="chat"><div class="hd">Claude · worth-it</div><div class="bub me"><u>instagram.com/reel/…</u><br>${l==='he'?'שווה?':'worth it?'}</div><div class="rdg">${l==='he'?'קורא את ה-Brief שלך':'Reading your Brief'}<span class="fc f1">CONTEXT.md</span><span class="fc f2">projects/home-budget.md</span></div><div class="bub ai"><span class="badge">${l==='he'?'עכשיו':'Focus'}</span>${l==='he'?'ה-DM פיתיון, הרעיון טוב. זה השלב הבא ב<b>אפליקציית התקציב</b> שלך. להוסיף?':'DM is bait, idea is sound. It\u2019s the next step for your <b>home-budget app</b>. Add it?'}</div></div>`,
+ l=>`<div class="file"><div class="tab">projects/home-budget.md</div>## ${l==='he'?'רעיונות':'Ideas'}<br>- [x] ${l==='he'?'ייבוא CSV':'CSV import'}<br><span class="add">+ - [ ] ${l==='he'?'תיוג חיובים ממיילים':'tag charges from bank emails'}</span></div>`,
+ l=>`<div class="pr2"><div class="t">${l==='he'?'תיוג חיובים ממיילים של הבנק':'Tag charges from bank emails'} #12</div><span class="open">Open</span><div class="ck a"><i></i>${l==='he'?'בדיקות':'tests'}</div><div class="ck b"><i></i>${l==='he'?'תצוגה מקדימה':'preview build'}</div><span class="merge">${l==='he'?'מיזוג':'Merge'}</span></div>`,
+ l=>`<div class="lks"><div class="tm">08:00</div><div class="note2"><b>Brief · Morning</b>${l==='he'?'✓ home-budget: החיובים מתויגים. רעיון מריל, תוך 12 שעות.':'✓ home-budget: bank charges now tagged. An idea from a reel, done in 12 hours.'}</div></div>`
+];
+let lang='en',cur=0,timer=null;
+const clocks=['08:14','08:15','08:15','20:40','08:00'];
+function show(i){
+ cur=i;const f=document.getElementById('fade'),x=story[i],l=lang;
+ f.classList.add('out');
+ setTimeout(()=>{
+  f.innerHTML=`<div class="vis">${vis[i](l)}</div><div><div class="n">${i+1} / ${story.length}</div><h3>${esc(x[l][0])}</h3><div class="cap">${esc(x[l][1])}</div></div>`;
+  document.getElementById('ck').textContent=clocks[i];
+  document.querySelectorAll('#dots button').forEach((d,k)=>d.setAttribute('aria-current',k===i));
+  f.classList.remove('out');
+ },reduce()?0:450);
+}
+const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+let seen=false,reading=false;
+const aud=new Audio();aud.preload='auto';
+let noAudio=false;{const pr=new Audio();pr.preload='auto';pr.onerror=()=>{noAudio=true;document.getElementById('read').hidden=true};pr.src='sell-audio/en-0.mp4'}
+function say(i){
+ if(!reading)return;show(i);
+ aud.src='sell-audio/'+lang+'-'+i+'.mp4';
+ aud.onended=()=>{if(!reading)return;if(i<story.length-1)setTimeout(()=>{if(reading&&cur===i)say(i+1)},400);else endRead()};
+ aud.onerror=()=>endRead();
+ aud.play().catch(()=>endRead());
+}
+function endRead(){reading=false;const b=document.getElementById('read');b.setAttribute('aria-pressed','false');b.textContent=tx[lang].read;play()}
+function play(){clearInterval(timer);timer=null;if(reduce()||!seen||document.hidden||reading)return;timer=setInterval(()=>show((cur+1)%story.length),8500)}
+function stop(){clearInterval(timer);timer=null}
+let start='en';try{start=localStorage.getItem('brief-lang')||'en'}catch(e){}
+document.getElementById('l-en').addEventListener('click',()=>render('en'));
+document.getElementById('l-he').addEventListener('click',()=>render('he'));
+render(start);
+const io=new IntersectionObserver(es=>{seen=es[0].intersectionRatio>=0.6;seen?play():stop()},{threshold:[0,0.6,1]});
+io.observe(document.getElementById('stage'));
+document.addEventListener('visibilitychange',()=>document.hidden?stop():play());
+document.getElementById('dots').addEventListener('click',e=>{const b=e.target;if(b.tagName!=='BUTTON')return;if(reading){aud.pause();say(+b.dataset.i)}else{show(+b.dataset.i);play()}});
+document.getElementById('go').addEventListener('click',e=>{const st=document.getElementById('start'),b=e.currentTarget;st.hidden=!st.hidden;b.setAttribute('aria-expanded',!st.hidden);if(!st.hidden)st.scrollIntoView({behavior:reduce()?'auto':'smooth',block:'nearest'})});
+document.querySelectorAll('.cp').forEach(b=>b.addEventListener('click',()=>{navigator.clipboard.writeText(document.getElementById(b.dataset.c).textContent).then(()=>{b.textContent=tx[lang].copied;setTimeout(()=>b.textContent=tx[lang].cp,1500)})}));
+document.getElementById('read').addEventListener('click',e=>{const b=e.currentTarget;if(reading){aud.pause();endRead();return}reading=true;b.setAttribute('aria-pressed','true');b.textContent=tx[lang].back;stop();say(cur)});
+play();
+}
+</script>
+</body>
+</html>
