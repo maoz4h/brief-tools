@@ -59,3 +59,9 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - `site/` holds the Brief sales page (no narration: leak-gate treats every .mp4 as personal data, so the Listen button hides itself here); `.github/workflows/pages.yml` deploys only `site/` to Pages (source: GitHub Actions).
 - Temporary: the page moves to the owner's own domain later, and then `site/` plus the workflow get removed from this repo.
 - The page's source of truth is in the owner's private Brief repo; copy it here, don't edit it here. Hebrew has no narration on purpose (the Hebrew voice made mistakes).
+
+## 2026-12-15 · Sales page: site/ is now its only source
+- The owner decided the page lives here only, so it stays current by itself. Edit `site/index.html` here, in a PR; the private copy in the owner's Brief is gone. The note above about copying it from the Brief no longer holds.
+- The tool cards come from `site/tools.js`. `.github/site-check/check.py` fails a PR (and the Pages deploy) when a plugin in `.claude-plugin/marketplace.json` has no card, a card names a plugin that isn't there, or a card lacks English or Hebrew. A tool that isn't out yet: `"plugin": ""` and `"coming": true`.
+- Adding a plugin means adding its card in the same PR (AGENTS.md says so).
+- The owner's own domain may later serve the same files; this repo stays the source. No narration here (leak-gate treats .mp4 as personal).

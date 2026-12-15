@@ -33,6 +33,12 @@ h1{font:700 clamp(34px,5.4vw,52px)/1.05 'Space Grotesk',sans-serif;margin:28px 0
 .hours{display:flex;justify-content:space-between;font-size:13px;color:var(--soft);margin:6px 4px 18px}
 .items{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .item{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;padding:12px 0;border-top:1px solid var(--line)}
+.dhead{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.cnav{display:flex;gap:6px}
+.arr2{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:transparent;color:inherit;font:700 22px/1 sans-serif;cursor:pointer;display:grid;place-items:center;padding:0 0 3px}
+[dir=rtl] .arr2{transform:scaleX(-1)}
+#items,#how{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 10px;scrollbar-width:thin}
+#items .item,#how .item{flex:0 0 min(260px,78%);scroll-snap-align:start;border:1px solid var(--line);border-radius:14px;padding:14px;align-content:start}
 .ic{font-size:26px;line-height:1;grid-row:span 3}
 .dh2{font:700 22px 'Space Grotesk',Heebo,sans-serif;margin:0 0 6px}
 .what{font-weight:600}
@@ -129,6 +135,13 @@ h1{font:700 clamp(34px,5.4vw,52px)/1.05 'Space Grotesk',sans-serif;margin:28px 0
 .note2 b{display:block;font-size:11px;color:#3d5c68}
 @media(max-width:560px){.fade{grid-template-columns:minmax(0,1fr)}.vis{max-width:240px;margin:0 auto;width:100%}}
 @media(prefers-reduced-motion:reduce){.vis *{animation-duration:0s!important;animation-delay:0s!important}}
+.nav{display:flex;align-items:center;gap:4px}
+.arr{width:36px;height:36px;border-radius:50%;border:1px solid #2b5464;background:transparent;color:#e6f4f9;font:700 22px/1 sans-serif;cursor:pointer;display:grid;place-items:center;padding:0 0 3px}
+.arr:hover{background:#1a3a48}
+[dir=rtl] .arr{transform:scaleX(-1)}
+.prog{height:3px;background:#1d3f4d;border-radius:2px;margin-top:10px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--pink)}
+.prog i.run{transition:width linear}
 .stage .foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:6px}
 .dots{display:flex;gap:6px}
 .dots button{width:28px;height:28px;border:0;background:transparent;padding:0;cursor:pointer;display:grid;place-items:center}
@@ -190,13 +203,20 @@ button.go{border:0;cursor:pointer}
 <figure class="stage" id="stage" aria-label="One example, step by step">
   <div class="top"><span class="ex" data-k="ex">One example of the tools and your Brief working together</span><span class="clk" id="ck">08:14</span></div>
   <div class="fade" id="fade"></div>
-  <div class="foot"><div class="dots" id="dots"></div><button class="replay" id="read" type="button" aria-pressed="false" data-k="read">Listen</button></div>
+  <div class="prog" aria-hidden="true"><i id="prog"></i></div>
+  <div class="foot"><div class="nav"><button type="button" class="arr" id="prev" aria-label="Previous step">‹</button><div class="dots" id="dots"></div><button type="button" class="arr" id="next" aria-label="Next step">›</button></div><button class="replay" id="read" type="button" aria-pressed="false" data-k="read">Listen</button></div>
 </figure>
 </div>
 
 <section class="day" aria-label="What it does for you">
-  <h2 class="dh2" data-k="cardsh">What it can do for you</h2>
-  <div class="items" id="items"></div>
+  <div class="dhead"><h2 class="dh2" data-k="cardsh">What it can do for you</h2><div class="cnav"><button type="button" class="arr2" id="cprev" aria-label="Previous tools">‹</button><button type="button" class="arr2" id="cnext" aria-label="More tools">›</button></div></div>
+  <div class="items" id="items" tabindex="0"></div>
+  <p class="note" data-k="cardsn">Pick only the tools you want. Each one sets itself up in a short chat: it reads your Brief and asks only what it doesn’t know yet. Swipe for more.</p>
+</section>
+
+<section class="day" aria-label="How you work">
+  <div class="dhead"><h2 class="dh2" data-k="howh">Under the hood: how you work in Claude Code</h2><div class="cnav"><button type="button" class="arr2" data-row="how" data-d="-1" aria-label="Previous">‹</button><button type="button" class="arr2" data-row="how" data-d="1" aria-label="More">›</button></div></div>
+  <div class="items" id="how" tabindex="0"></div>
 </section>
 
 <section class="own">
@@ -209,6 +229,7 @@ button.go{border:0;cursor:pointer}
   <div><h2 data-k="w1h">It's yours</h2><p data-k="w1">Every rule is a plain file in your own private Git. Read it, change it, delete it.</p></div>
   <div><h2 data-k="w2h">Leave anytime</h2><p data-k="w2">Plain text any agent can run, plus a guide for moving off Claude Code if prices or plans change.</p></div>
   <div><h2 data-k="w3h">Nothing changes without you</h2><p data-k="w3">Changes arrive as pull requests you approve. Email is drafts only: it never sends or archives.</p></div>
+  <div><h2 data-k="w4h">It teaches you as you go</h2><p data-k="w4">Short lessons in the onboarding show how to work with AI well: one main chat, a separate session for real work, and what runs in the cloud while your computer sleeps.</p></div>
 </section>
 <aside class="duet"><h2 data-k="dh">Already using Claude Duet?</h2><p data-k="dp">Duet needs no setup and has a polished phone app. Brief keeps what Claude knows about you in your own files: plain text in your private Git, every rule readable and yours to change, and no lock-in to one company. Claude\u2019s own memory lives in your Anthropic account; your Brief is a knowledge base about you that you keep, in files you can read, back up and take anywhere. If prices or plans change, your Brief moves with you to another AI tool. They also work together: Duet can be the front, Brief the brain.</p></aside>
 
@@ -232,16 +253,21 @@ button.go{border:0;cursor:pointer}
 <p class="small" data-k="small">For people who already use Claude Code. Free and open source; you pay only for your own Claude plan.</p>
 </div></main>
 
+<script src="tools.js"></script>
 <script>
 {
-const day=[
- {i:'💬',soon:1,en:['The kids’ WhatsApp groups, summed up','Dates, what to bring, payments, in a few lines. Read on your own computer, so the chats never leave it.'],he:['קבוצות הוואטסאפ של הילדים, בתקציר','תאריכים, מה להביא, תשלומים, בכמה שורות. נקרא על המחשב שלך, כך שההודעות לא יוצאות ממנו.']},
- {i:'📰',en:['A newsletter that reads for you','Once a week, 3 to 6 new things picked by what you’re working on, with how to use each.'],he:['ניוזלטר שקורא בשבילך','פעם בשבוע, 3 עד 6 דברים חדשים שנבחרו לפי מה שאתה עובד עליו, עם איך להשתמש בכל אחד.']},
- {i:'✉️',en:['Email that needs you','Sorted, with replies drafted. You send.'],he:['המיילים שצריכים אותך','ממוינים, עם טיוטות תשובה. אתה שולח.']}
+const how=[
+ {i:'🧭',en:['One main chat','Say what you want in plain words. No commands to remember.'],he:['שיחה ראשית אחת','אומרים מה רוצים במילים פשוטות. בלי פקודות לזכור.']},
+ {i:'🪟',en:['Real work opens its own session','The main chat starts it in the project’s folder, gives it the goal, and tells you when it’s done.'],he:['עבודה אמיתית נפתחת בשיחה משלה','השיחה הראשית פותחת אותה בתיקיית הפרויקט, נותנת לה את המטרה, ומעדכנת אותך כשהיא מסיימת.']},
+ {i:'🔁',en:['Every code change goes through a loop','A branch, tests until they pass, a code review and a security review, then one question: merge? yes or no.'],he:['כל שינוי בקוד עובר לולאה','ענף, בדיקות עד שהן עוברות, סקירת קוד וסקירת אבטחה, ואז שאלה אחת: למזג? כן או לא.']},
+ {i:'📝',en:['Nothing is left only in a chat','Each session leaves notes for the next one, and offers to save what it learned to your Brief.'],he:['שום דבר לא נשאר רק בצ׳אט','כל שיחה משאירה הערות לבאה אחריה, ומציעה לשמור ב-Brief את מה שלמדה.']},
+ {i:'🧹',en:['A weekly tidy-up','The main chat moves what matters into your Brief, lists what waits on you, and offers to start fresh.'],he:['ניקיון שבועי','השיחה הראשית מעבירה את מה שחשוב ל-Brief, מציגה מה מחכה לך, ומציעה להתחיל נקי.']},
+ {i:'✅',en:['Changes get checked','Every change gets a date to look at it. Anything that got worse is undone before anything new goes in.'],he:['שינויים נבדקים','לכל שינוי יש תאריך בדיקה. מה שהחמיר מבוטל לפני שנכנס משהו חדש.']}
 ];
+const day=(window.TOOLS||[]).map(t=>({i:t.icon,soon:t.coming?1:0,en:t.en,he:t.he}));
 const tx={
- en:{h1:"Claude Code works for you even when you're not at the keyboard.",sub:"Brief is a set of open plugins for Claude Code. It learns your projects and people once, then does the daily jobs on its own and tells you only what needs you.",note:"A sample day. Filled dots work today; open dots are in Brief's own setup and coming to the public plugins.",w1h:"It's yours",w1:"Every rule is a plain file in your own private Git. Read it, change it, delete it.",w2h:"Leave anytime",w2:"Plain text any agent can run, plus a guide for moving off Claude Code if prices or plans change.",w3h:"Nothing changes without you",w3:"Changes arrive as pull requests you approve. Email is drafts only: it never sends or archives.",go:"Start in 10 minutes",cardsh:"What it can do for you",dh:"Already using Claude Duet?",dp:"Duet needs no setup and has a polished phone app. Brief keeps what Claude knows about you in your own files: plain text in your private Git, every rule readable and yours to change, and no lock-in to one company. Claude\u2019s own memory lives in your Anthropic account; your Brief is a knowledge base about you that you keep, in files you can read, back up and take anywhere. If prices or plans change, your Brief moves with you to another AI tool. They also work together: Duet can be the front, Brief the brain.",s1:"In the Claude desktop app, open the Code tab, start a session in any folder and send:",s2:"Start a new Code session in ~/Dev/brief and type:",s3:"That\u2019s it. The onboarding asks you about your work in plain words and sets everything up, one short step at a time.",term:"Use the terminal instead?",cp:"Copy",copied:"Copied",more:"See a full day with Brief",small:"For people who already use Claude Code. Free and open source; you pay only for your own Claude plan.",soon:"coming",ex:"One example of the tools and your Brief working together",exs:"The same handoff runs everywhere: an email becomes a task, a job lead lands in your search, a meeting updates a project. Each tool reads your Brief and writes back what it learned.",sh:"One reel, a working feature by evening",read:"▶ Listen",back:"■ Stop",priv:"private",commit:"✓ today 08:02 · Morning: 2 projects updated, 1 question for you"},
- he:{h1:"Claude Code עובד בשבילך גם כשאתה לא מול המחשב.",sub:"Brief הוא אוסף תוספים פתוחים ל-Claude Code. הוא לומד פעם אחת את הפרויקטים והאנשים שלך, ואז עושה לבד את העבודות היומיות ומספר לך רק מה שצריך אותך.",note:"יום לדוגמה. נקודה מלאה עובדת היום; נקודה ריקה כבר רצה אצל היוצר ובדרך לתוספים הציבוריים.",w1h:"זה שלך",w1:"כל כלל הוא קובץ טקסט ב-Git הפרטי שלך. אפשר לקרוא, לשנות ולמחוק.",w2h:"אפשר לעזוב מתי שרוצים",w2:"טקסט פשוט שכל סוכן יכול להריץ, ומדריך למעבר מ-Claude Code אם המחירים או התוכניות משתנים.",w3h:"שום דבר לא משתנה בלעדיך",w3:"כל שינוי מגיע כבקשת מיזוג שאתה מאשר. במייל רק טיוטות: הוא אף פעם לא שולח ולא מארכב.",go:"מתחילים ב-10 דקות",cardsh:"מה זה יכול לעשות בשבילך",dh:"כבר משתמשים ב-Claude Duet?",dp:"Duet לא דורש שום הגדרה ויש לו אפליקציה מלוטשת לטלפון. Brief שומר את מה ש-Claude יודע עליך בקבצים שלך: טקסט פשוט ב-Git פרטי שלך, כל כלל אפשר לקרוא ולשנות, ואין תלות בחברה אחת. הזיכרון של Claude עצמו יושב בחשבון שלך ב-Anthropic; ה-Brief הוא מאגר ידע עליך שנשאר אצלך, בקבצים שאפשר לקרוא, לגבות ולקחת לכל מקום. אם המחירים או התוכניות משתנים, ה-Brief עובר איתך לכלי AI אחר. והם גם עובדים יחד: Duet יכול להיות הפנים, ו-Brief המוח.",s1:"באפליקציית Claude למחשב, פותחים את לשונית Code, מתחילים שיחה בכל תיקייה ושולחים:",s2:"פותחים שיחת Code חדשה בתיקייה \u2066~/Dev/brief\u2069 וכותבים:",s3:"זהו. ההיכרות שואלת אותך על העבודה שלך במילים פשוטות ומגדירה הכול, צעד קצר אחד בכל פעם.",term:"מעדיפים טרמינל?",cp:"העתקה",copied:"הועתק",more:"יום שלם עם Brief",small:"למי שכבר משתמש ב-Claude Code. חינמי וקוד פתוח; משלמים רק על מנוי Claude שלך.",soon:"בקרוב",ex:"דוגמה אחת לעבודה משותפת של הכלים וה-Brief שלך",exs:"אותה מסירה קורית בכל מקום: מייל הופך למשימה, משרה נכנסת לחיפוש, פגישה מעדכנת פרויקט. כל כלי קורא את ה-Brief שלך וכותב בחזרה מה שלמד.",sh:"ריל אחד, פיצ'ר עובד עד הערב",read:"▶ להאזנה",back:"■ עצירה",priv:"פרטי",commit:"✓ היום 08:02 · Morning: עודכנו 2 פרויקטים, שאלה אחת בשבילך"}
+ en:{h1:"Claude Code works for you even when you're not at the keyboard.",sub:"Brief is a set of open plugins for Claude Code. It learns your projects and people once, then does the daily jobs on its own and tells you only what needs you.",note:"A sample day. Filled dots work today; open dots are in Brief's own setup and coming to the public plugins.",w1h:"It's yours",w1:"Every rule is a plain file in your own private Git. Read it, change it, delete it.",w2h:"Leave anytime",w2:"Plain text any agent can run, plus a guide for moving off Claude Code if prices or plans change.",w3h:"Nothing changes without you",w3:"Changes arrive as pull requests you approve. Email is drafts only: it never sends or archives.",go:"Start in 10 minutes",cardsh:"What it can do for you",howh:"Under the hood: how you work in Claude Code",w4h:"It teaches you as you go",w4:"Short lessons in the onboarding show how to work with AI well: one main chat, a separate session for real work, and what runs in the cloud while your computer sleeps.",cardsn:"Pick only the tools you want. Each one sets itself up in a short chat: it reads your Brief and asks only what it doesn\u2019t know yet. Swipe for more.",dh:"Already using Claude Duet?",dp:"Duet needs no setup and has a polished phone app. Brief keeps what Claude knows about you in your own files: plain text in your private Git, every rule readable and yours to change, and no lock-in to one company. Claude\u2019s own memory lives in your Anthropic account; your Brief is a knowledge base about you that you keep, in files you can read, back up and take anywhere. If prices or plans change, your Brief moves with you to another AI tool. They also work together: Duet can be the front, Brief the brain.",s1:"In the Claude desktop app, open the Code tab, start a session in any folder and send:",s2:"Start a new Code session in ~/Dev/brief and type:",s3:"That\u2019s it. A friendly onboarding asks about your work in plain words and sets everything up, one short step at a time. Every tool you add later works the same way.",term:"Use the terminal instead?",cp:"Copy",copied:"Copied",more:"See a full day with Brief",small:"For people who already use Claude Code. Free and open source; you pay only for your own Claude plan.",soon:"coming",ex:"One example of the tools and your Brief working together",exs:"The same handoff runs everywhere: an email becomes a task, a job lead lands in your search, a meeting updates a project. Each tool reads your Brief and writes back what it learned.",sh:"One reel, a working feature by evening",read:"▶ Listen",back:"■ Stop",priv:"private",commit:"✓ today 08:02 · Morning: 2 projects updated, 1 question for you"},
+ he:{h1:"Claude Code עובד בשבילך גם כשאתה לא מול המחשב.",sub:"Brief הוא אוסף תוספים פתוחים ל-Claude Code. הוא לומד פעם אחת את הפרויקטים והאנשים שלך, ואז עושה לבד את העבודות היומיות ומספר לך רק מה שצריך אותך.",note:"יום לדוגמה. נקודה מלאה עובדת היום; נקודה ריקה כבר רצה אצל היוצר ובדרך לתוספים הציבוריים.",w1h:"זה שלך",w1:"כל כלל הוא קובץ טקסט ב-Git הפרטי שלך. אפשר לקרוא, לשנות ולמחוק.",w2h:"אפשר לעזוב מתי שרוצים",w2:"טקסט פשוט שכל סוכן יכול להריץ, ומדריך למעבר מ-Claude Code אם המחירים או התוכניות משתנים.",w3h:"שום דבר לא משתנה בלעדיך",w3:"כל שינוי מגיע כבקשת מיזוג שאתה מאשר. במייל רק טיוטות: הוא אף פעם לא שולח ולא מארכב.",go:"מתחילים ב-10 דקות",cardsh:"מה זה יכול לעשות בשבילך",howh:"מתחת למכסה: איך עובדים ב-Claude Code",w4h:"מלמד אותך תוך כדי",w4:"שיעורים קצרים בהיכרות מראים איך לעבוד עם AI נכון: שיחה ראשית אחת, שיחה נפרדת לכל עבודה אמיתית, ומה רץ בענן בזמן שהמחשב ישן.",cardsn:"בוחרים רק את הכלים שרוצים. כל כלי מגדיר את עצמו בשיחה קצרה: הוא קורא את ה-Brief שלך ושואל רק מה שעוד חסר לו. גוללים הצידה לעוד.",dh:"כבר משתמשים ב-Claude Duet?",dp:"Duet לא דורש שום הגדרה ויש לו אפליקציה מלוטשת לטלפון. Brief שומר את מה ש-Claude יודע עליך בקבצים שלך: טקסט פשוט ב-Git פרטי שלך, כל כלל אפשר לקרוא ולשנות, ואין תלות בחברה אחת. הזיכרון של Claude עצמו יושב בחשבון שלך ב-Anthropic; ה-Brief הוא מאגר ידע עליך שנשאר אצלך, בקבצים שאפשר לקרוא, לגבות ולקחת לכל מקום. אם המחירים או התוכניות משתנים, ה-Brief עובר איתך לכלי AI אחר. והם גם עובדים יחד: Duet יכול להיות הפנים, ו-Brief המוח.",s1:"באפליקציית Claude למחשב, פותחים את לשונית Code, מתחילים שיחה בכל תיקייה ושולחים:",s2:"פותחים שיחת Code חדשה בתיקייה \u2066~/Dev/brief\u2069 וכותבים:",s3:"זהו. היכרות נעימה שואלת אותך על העבודה שלך במילים פשוטות ומגדירה הכול, צעד קצר אחד בכל פעם. כל כלי שתוסיף אחר כך עובד באותה דרך.",term:"מעדיפים טרמינל?",cp:"העתקה",copied:"הועתק",more:"יום שלם עם Brief",small:"למי שכבר משתמש ב-Claude Code. חינמי וקוד פתוח; משלמים רק על מנוי Claude שלך.",soon:"בקרוב",ex:"דוגמה אחת לעבודה משותפת של הכלים וה-Brief שלך",exs:"אותה מסירה קורית בכל מקום: מייל הופך למשימה, משרה נכנסת לחיפוש, פגישה מעדכנת פרויקט. כל כלי קורא את ה-Brief שלך וכותב בחזרה מה שלמד.",sh:"ריל אחד, פיצ'ר עובד עד הערב",read:"▶ להאזנה",back:"■ עצירה",priv:"פרטי",commit:"✓ היום 08:02 · Morning: עודכנו 2 פרויקטים, שאלה אחת בשבילך"}
 };
 const story=[
  {en:['Dana sees a reel','"Your bank emails can sort your spending for you."','08:14 · Instagram'],he:['דנה רואה ריל','"המיילים מהבנק יכולים למיין לך את ההוצאות."','08:14 · אינסטגרם'],m:'m1',body:{en:'▶  Stop sorting receipts by hand. Comment SORT and I\u2019ll DM you',he:'▶  די למיין קבלות ידנית. כתבו SORT ואשלח בפרטי'}},
@@ -268,6 +294,8 @@ function render(l){
  const r=document.documentElement;r.lang=l;r.dir=l==='he'?'rtl':'ltr';
  document.querySelectorAll('[data-k]').forEach(e=>{e.textContent=tx[l][e.dataset.k]});
  const side=l==='he'?'right':'left';
+ items.scrollLeft=0;
+ const hw=document.getElementById('how');hw.scrollLeft=0;hw.innerHTML=how.map(d=>`<div class="item"><span class="ic" aria-hidden="true">${d.i}</span><span class="what">${esc(d[l][0])}</span><span class="so">${esc(d[l][1])}</span></div>`).join('');
  items.innerHTML=day.map(d=>`<div class="item"><span class="ic" aria-hidden="true">${d.i}</span><span class="what">${esc(d[l][0])}</span><span class="so">${esc(d[l][1])}</span>${d.soon?`<span class="tag">${esc(tx[l].soon)}</span>`:''}</div>`).join('');
  document.getElementById('tree').innerHTML=tree.map(r=>`<div class="row" style="padding-inline-start:${r[0]*20}px"><span class="${r[1]==='dir'?'d':'f'}">${esc(r[2])}</span>${(l==='he'?r[4]:r[3])?`<span class="c"># ${esc(l==='he'?r[4]:r[3])}</span>`:''}</div>`).join('');
  lang=l;
@@ -312,8 +340,11 @@ function say(i){
  aud.play().catch(()=>endRead());
 }
 function endRead(){reading=false;const b=document.getElementById('read');b.setAttribute('aria-pressed','false');b.textContent=tx[lang].read;play()}
-function play(){clearInterval(timer);timer=null;if(reduce()||!seen||document.hidden||reading)return;timer=setInterval(()=>show((cur+1)%story.length),8500)}
-function stop(){clearInterval(timer);timer=null}
+const STEP=8500;
+function bar(on){const b=document.getElementById('prog');b.classList.remove('run');b.style.width='0';if(!on||reduce())return;void b.offsetWidth;b.style.transitionDuration=STEP+'ms';b.classList.add('run');b.style.width='100%'}
+function go(d){const n=(cur+d+story.length)%story.length;if(reading){aud.pause();say(n)}else{show(n);play()}}
+function play(){clearInterval(timer);timer=null;bar(false);if(reduce()||!seen||document.hidden||reading)return;bar(true);timer=setInterval(()=>{show((cur+1)%story.length);bar(true)},STEP)}
+function stop(){clearInterval(timer);timer=null;bar(false)}
 let start='en';try{start=localStorage.getItem('brief-lang')||'en'}catch(e){}
 document.getElementById('l-en').addEventListener('click',()=>render('en'));
 document.getElementById('l-he').addEventListener('click',()=>render('he'));
@@ -321,6 +352,12 @@ render(start);
 const io=new IntersectionObserver(es=>{seen=es[0].intersectionRatio>=0.6;seen?play():stop()},{threshold:[0,0.6,1]});
 io.observe(document.getElementById('stage'));
 document.addEventListener('visibilitychange',()=>document.hidden?stop():play());
+{const it=document.getElementById('items');const by=d=>{const w=(it.querySelector('.item')?.offsetWidth||260)+12;const rtl=document.documentElement.dir==='rtl';it.scrollBy({left:(rtl?-d:d)*w,behavior:reduce()?'auto':'smooth'})};document.getElementById('cprev').addEventListener('click',()=>by(-1));document.getElementById('cnext').addEventListener('click',()=>by(1))}
+document.querySelectorAll('[data-row]').forEach(b=>b.addEventListener('click',()=>{const r=document.getElementById(b.dataset.row);const w=(r.querySelector('.item')?.offsetWidth||260)+12;const rtl=document.documentElement.dir==='rtl';r.scrollBy({left:(rtl?-1:1)*(+b.dataset.d)*w,behavior:reduce()?'auto':'smooth'})}));
+document.getElementById('prev').addEventListener('click',()=>go(-1));
+document.getElementById('next').addEventListener('click',()=>go(1));
+{const st=document.getElementById('stage');let x0=null;st.addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});st.addEventListener('touchend',e=>{if(x0===null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)<40)return;const fwd=document.documentElement.dir==='rtl'?dx>0:dx<0;go(fwd?1:-1)});
+st.tabIndex=0;st.addEventListener('keydown',e=>{if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;const rtl=document.documentElement.dir==='rtl';go((e.key==='ArrowRight')!==rtl?1:-1)})}
 document.getElementById('dots').addEventListener('click',e=>{const b=e.target;if(b.tagName!=='BUTTON')return;if(reading){aud.pause();say(+b.dataset.i)}else{show(+b.dataset.i);play()}});
 document.getElementById('go').addEventListener('click',e=>{const st=document.getElementById('start'),b=e.currentTarget;st.hidden=!st.hidden;b.setAttribute('aria-expanded',!st.hidden);if(!st.hidden)st.scrollIntoView({behavior:reduce()?'auto':'smooth',block:'nearest'})});
 document.querySelectorAll('.cp').forEach(b=>b.addEventListener('click',()=>{navigator.clipboard.writeText(document.getElementById(b.dataset.c).textContent).then(()=>{b.textContent=tx[lang].copied;setTimeout(()=>b.textContent=tx[lang].cp,1500)})}));

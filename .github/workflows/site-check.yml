@@ -1,0 +1,27 @@
+# The sales page lists every tool. This fails a PR that adds a plugin without its card,
+# or that leaves a card for a plugin that no longer exists.
+name: site-check
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ["site/**", ".claude-plugin/marketplace.json", ".github/site-check/**", ".github/workflows/site-check.yml"]
+  push:
+    branches: [main]
+    paths: ["site/**", ".claude-plugin/marketplace.json", ".github/site-check/**", ".github/workflows/site-check.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Tests for the check
+        run: cd .github/site-check && python3 -m unittest -v test_check
+      - name: Every tool has its card
+        run: python3 .github/site-check/check.py
