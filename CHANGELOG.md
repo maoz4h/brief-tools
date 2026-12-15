@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Sales page: clearer English in the intro, the trust points, the Duet note, the install step and the example ("worth-it knows her projects" is now "worth-it checks it against her projects"), with the Hebrew kept in step. No change to the plugins.
 - events-scout 0.2.0, binge-scout 0.2.0, newsletter 0.2.0: setup now asks where the tool should run, cloud or this computer, with a recommendation and the reason. Picking the computer sets up a scheduled task in the Claude desktop app. Already set up? Nothing changes until you run setup again.
 - worth-it 1.0.1, job-scout 0.4.2, inbox-zero 0.1.1: setup says in one line where the tool runs and why (these don't have a choice).
 - Brief plugin 0.8.1: `/brief:setup` recommends where your tools run by default, and onboarding's "How to work" lesson now shows how to talk to your main chat from your phone with Remote Control.
