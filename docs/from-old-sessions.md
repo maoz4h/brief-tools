@@ -57,5 +57,5 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 
 ## 2026-12-15 · Sales page on GitHub Pages (temporary)
 - `site/` holds the Brief sales page (no narration: leak-gate treats every .mp4 as personal data, so the Listen button hides itself here); `.github/workflows/pages.yml` deploys only `site/` to Pages (source: GitHub Actions).
-- Temporary: after the owner's own domain is free to change (a Meta business verification on it ends around 2026-12-23), the page moves there, and `site/` plus the workflow get removed from this repo.
+- Temporary: the page moves to the owner's own domain later, and then `site/` plus the workflow get removed from this repo.
 - The page's source of truth is in the owner's private Brief repo; copy it here, don't edit it here. Hebrew has no narration on purpose (the Hebrew voice made mistakes).
