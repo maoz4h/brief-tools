@@ -17,6 +17,7 @@ Create the folder with `config.md`, `STATE.md` (from `templates/`), `.github/wor
 The guard workflow runs on every push. If it fails, GitHub emails me. Tell me so, and that it also fails once, on purpose, whenever I update `plugin/` myself.
 
 ## 3. A locked cloud environment
+Where it runs isn't a choice here: tell me in one line that inbox-zero runs only in the cloud, because its locked environment has no internet, so even a trick email can't make it send my mail anywhere. Don't offer this computer, even if my Brief's default is mac.
 Walk me through it in claude.ai (Claude Code, environments), one step at a time: a new environment named `inbox-zero-locked`, network access **Limited** with **no allowed domains** added, package managers off, no environment variables or secrets. I do the clicks; you wait for each "done". This environment is only for inbox-zero.
 
 ## 4. The routine

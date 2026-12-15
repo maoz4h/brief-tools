@@ -65,3 +65,9 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - The tool cards come from `site/tools.js`. `.github/site-check/check.py` fails a PR (and the Pages deploy) when a plugin in `.claude-plugin/marketplace.json` has no card, a card names a plugin that isn't there, or a card lacks English or Hebrew. A tool that isn't out yet: `"plugin": ""` and `"coming": true`.
 - Adding a plugin means adding its card in the same PR (AGENTS.md says so).
 - The owner's own domain may later serve the same files; this repo stays the source. No narration here (leak-gate treats .mp4 as personal).
+
+## 2026-12-15 · Where tools run, Remote Control
+- The owner asked that each setup ask cloud or computer with a recommendation. Only tools that can really run in both places ask (events-scout, binge-scout, newsletter); worth-it, job-scout and inbox-zero only say where they run and why. inbox-zero must never be offered the computer (its locked cloud environment is its safety).
+- The computer option is a scheduled task in the Claude desktop app that runs the tool's `:run` command; there's no cron fallback on purpose.
+- Remote Control went into lesson 2 rather than a new lesson, so the lesson numbers other files cite stay the same.
+- pages.yml is now two jobs (build, deploy): with one job, deploy-pages twice failed to find the artifact it had just uploaded.
