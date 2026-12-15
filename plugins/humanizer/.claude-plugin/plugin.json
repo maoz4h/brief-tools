@@ -1,0 +1,8 @@
+{
+  "name": "humanizer",
+  "version": "1.0.0",
+  "description": "Write or rewrite text so it doesn't read as AI-written: emails, posts, captions, shop copy, customer messages, bot replies. Built from Wikipedia's \"Signs of AI writing\" field guide. English and Hebrew.",
+  "license": "CC-BY-SA-4.0",
+  "author": { "name": "brief-tools" },
+  "repository": "https://github.com/maoz4h/brief-tools"
+}

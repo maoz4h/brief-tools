@@ -41,3 +41,11 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: rules that are only the maintainer's stay in their private Brief (`config/brief.md`, a section under the settings), never in this plugin.
 - Known friction: Part A says never push to or open PRs on brief-tools or its maintainer's repos. That is right for users and wrong for the maintainer, so the maintainer's private global CLAUDE.md carries one line exempting their own sessions (user lines win over plugin rules). Keep Part A as it is.
 - Note: the skill's name is now `brief:brief` in a session's skill list; prompts that say "the brief skill" still find it.
+
+## 2026-12-15: humanizer moved here (step 3 of the single-source plan)
+- `plugins/humanizer` (1.0.0) is the one copy of the humanizer skill. Its SKILL.md is byte-for-byte the old copy; `tests/test_rules.py` pins every rule and the Wikipedia source line. Change it only here, by PR.
+- Decision: license CC BY-SA 4.0 for the whole plugin (the rules are adapted from Wikipedia), unlike the MIT plugins.
+- Decision: `needs: ["brief"]` only because the gate requires it for every plugin; humanizer reads and writes nothing and works without a Brief.
+- `plugins/inbox-zero/humanizer.md` stays as a pinned copy (inbox-zero's update downloads that exact path into the user's repo for its locked cloud runs). A test in humanizer fails if the two differ; copy SKILL.md there in the same PR.
+- The skill's name in a session is `humanizer:humanizer`; prompts and CLAUDE.md lines that say "the humanizer skill" still find it.
+- The maintainer's Mac switches after this merges (installed plugin in, old symlink moved aside, kept 7 days); their private Brief's log records it.

@@ -1,0 +1,18 @@
+{
+  "name": "humanizer",
+  "interface": 2,
+  "summary": "Write or rewrite text people will read so it doesn't read as AI-written.",
+  "runs": "both",
+  "schedule": "on demand",
+  "reads": [],
+  "writes": [],
+  "morning": "none",
+  "heartbeat": "none",
+  "needs": [
+    "brief"
+  ],
+  "secrets": [],
+  "local_data": [],
+  "config_format": 0,
+  "sample": "sample.md"
+}
