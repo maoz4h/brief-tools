@@ -59,6 +59,10 @@ RULES = {
     "one question, never repeated, asked.md": ["One question at a time", "`asked.md`", "3 months"],
     # corrections
     "fix the log line, mark corrected": ["ending with `(corrected)`"],
+    # recall for a new project
+    "every log line gets an about line, Skip included": ["`  about: <the idea in plain words", "for every verdict, Skip included"],
+    "recall shows at most 3 past links, Skip included, once per project": ["## Recall for a new project", "Pick at most 3 past links", "Skip included", "Once per project"],
+    "recall adds to the to-do only on picks": ["Add any to the project's to-do? Pick the numbers, or none"],
     "lessons line with a general rule": ["`- <date> · <what I said> → <what they said> · rule:"],
     "merge two lessons into a rule": ["When two lessons say the same thing", "## Rules"],
     "confirm the saved rule": ["Confirm in one line which rule you saved"],

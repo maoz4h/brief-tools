@@ -64,7 +64,7 @@ Nothing else: no intro, no recap, at most about 6 bullets per link. With several
 
 ## Keep a log
 
-Append one line per link to `log.md` in the data folder: `- <date> · <verdict> · <title or topic> · <author> · <link>`. The author is who posted it, as `@handle (platform)` (from `info.txt` or the page), or `-` when you can't tell. Write "bait" in the title when the post is bait. Other tools may read the log (the newsletter proposes new sources from its authors). It shows what kinds of posts keep fooling the feed.
+Append one line per link to `log.md` in the data folder: `- <date> · <verdict> · <title or topic> · <author> · <link>`. The author is who posted it, as `@handle (platform)` (from `info.txt` or the page), or `-` when you can't tell. Write "bait" in the title when the post is bait. Under it, add one indented line, for every verdict, Skip included: `  about: <the idea in plain words, the real source if there is one, and why this verdict>` (one line, under about 25 words, no creator names). Recall (below) matches new projects against it, so a Skip today can still help a project that starts later. Other tools may read the log (the newsletter proposes new sources from its authors). It shows what kinds of posts keep fooling the feed.
 
 ## Keep a to-do list
 
@@ -84,6 +84,17 @@ So recommendations don't get forgotten, review the open to-do items once a week:
 - **In an answer** (`answers`): when `last-review` is missing or 7 or more days old, and `todo.md` has open items, add a short review after the verdict: at most 5 open items, Focus first and oldest first, one line each with its next step and how old it is, then "and N more: say 'weekly review' for all". For an item open more than 2 weeks, suggest doing it this week, moving it down, or dropping it. End with "Which one this week?" Then write today's date to `last-review`.
 - **On demand:** "weekly review" or "review my to-do" gives the review with every open item, any time.
 - **The first time** a Focus or Later item lands in `todo.md`, tell the user in one line: "I'll remind you of open items once a week (in your Morning if you have it, else under a verdict). Say 'weekly review' any time."
+
+## Recall for a new project
+
+When the user starts a new project (they say so, a new `projects/<name>.md` appears in their Brief, or a Brief chat asks worth-it to "recall for <project>"), look back once:
+
+- Read that project's file in their Brief, then `log.md` (the `about:` lines and titles) and `todo.md`.
+- Pick at most 3 past links that would help this project, any verdict, Skip included. A Skip counts only when its idea is sound for this project even though the post was bait or didn't fit then. Prefer the newest and those with a real source.
+- Answer in one short list, one line each: when they sent it, the verdict then, the idea, and why it fits now. Example: "Nov 3, Skip (bait): receipt scanning from bank emails. Fits <project>: its import step." Then ask "Add any to the project's to-do? Pick the numbers, or none".
+- On picks, add each to `todo.md` under `## Later` (or `## Focus` if they say so), naming the project, and push one Brief update per pick as in "Tell Brief what you learned". Nothing fits: say "Nothing from your worth-it history fits <project> yet." and stop.
+- Only lines with an `about:` line or a clear title can match. Older log lines are titles only, so say once, the first time, that matches get better as new links are logged.
+- Once per project: note `- <date> · recall · <project> · <N> shown` in `asked.md`, and don't recall again for it unless they ask.
 
 ## Tell Brief what you learned
 
