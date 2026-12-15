@@ -1,0 +1,3 @@
+# humanizer, for coding agents
+
+The whole tool is `skills/humanizer/SKILL.md`. `tests/test_rules.py` keeps one test per rule the skill had before it moved here; never delete one to make a change pass (`python3 -m unittest discover tests` from this folder). Every change adds one plain sentence at the top of `skills/humanizer/CHANGELOG.md` and bumps `version` in `.claude-plugin/plugin.json`. Keep the Wikipedia source line (CC BY-SA). `plugins/inbox-zero/humanizer.md` is a pinned copy for inbox-zero's cloud runs: when you change SKILL.md, copy it there in the same pull request (a test checks they match). Nothing personal goes in here: examples use only the made-up persona Dana.
