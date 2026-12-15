@@ -71,3 +71,7 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - The computer option is a scheduled task in the Claude desktop app that runs the tool's `:run` command; there's no cron fallback on purpose.
 - Remote Control went into lesson 2 rather than a new lesson, so the lesson numbers other files cite stay the same.
 - pages.yml is now two jobs (build, deploy): with one job, deploy-pages twice failed to find the artifact it had just uploaded.
+
+## 2026-12-15 · worth-it recall
+- The owner asked that ideas sent to worth-it, even Skips, come back when a new project starts. The log now gets an indented `  about:` line under each entry, so the newsletter, which parses the `- ` lines, isn't affected.
+- Recall runs once per project (noted in `asked.md`), shows at most 3, and adds to the to-do list only on the user's picks. The Brief rule triggers it from the main chat. Old log lines are titles only; there's no backfill (re-fetching every old link would be slow and many are gone).

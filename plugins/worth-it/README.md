@@ -21,6 +21,8 @@ The first link takes a few minutes: it installs yt-dlp, ffmpeg and whisper.cpp (
 - **Your data:** `log.md` (every link and verdict), `lessons.md` (your corrections, which it reads before every verdict), `todo.md` (the steps from every Focus and Later verdict), `asked.md` (questions it asked you). In your own data folder or private repo, never in this plugin. Updates never touch them.
 - **Nothing is uploaded**, except a one-line note to your own Brief inbox when a post touches one of your projects (you approve it there; turn it off in setup).
 
+**Starting a new project?** It looks back through the links you sent, Skips included, and shows up to 3 that fit the new project, once. Say "recall for <project>" any time.
+
 ## Use
 
 - Paste a link, with or without "worth it?". Several at once work too.

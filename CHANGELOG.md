@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- worth-it 1.1.0: every log line now gets a short "about" line (the idea, the real source, why that verdict), Skips included. When you start a new project, it looks back through what you sent and shows up to 3 links that fit, once; you pick which go on the to-do list. Say "recall for <project>" any time. Older log lines are titles only, so matches get better as you send new links.
+- Brief plugin 0.8.2: when a new project starts and worth-it is in your tools, your main chat runs that recall before the project's own session starts.
 - events-scout 0.2.0, binge-scout 0.2.0, newsletter 0.2.0: setup now asks where the tool should run, cloud or this computer, with a recommendation and the reason. Picking the computer sets up a scheduled task in the Claude desktop app. Already set up? Nothing changes until you run setup again.
 - worth-it 1.0.1, job-scout 0.4.2, inbox-zero 0.1.1: setup says in one line where the tool runs and why (these don't have a choice).
 - Brief plugin 0.8.1: `/brief:setup` recommends where your tools run by default, and onboarding's "How to work" lesson now shows how to talk to your main chat from your phone with Remote Control.
