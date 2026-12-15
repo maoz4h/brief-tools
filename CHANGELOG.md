@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- events-scout 0.2.0, binge-scout 0.2.0, newsletter 0.2.0: setup now asks where the tool should run, cloud or this computer, with a recommendation and the reason. Picking the computer sets up a scheduled task in the Claude desktop app. Already set up? Nothing changes until you run setup again.
+- worth-it 1.0.1, job-scout 0.4.2, inbox-zero 0.1.1: setup says in one line where the tool runs and why (these don't have a choice).
+- Brief plugin 0.8.1: `/brief:setup` recommends where your tools run by default, and onboarding's "How to work" lesson now shows how to talk to your main chat from your phone with Remote Control.
+- The sales page deploy now uploads and publishes in two separate jobs, so the publish step no longer fails to find the page.
 - The Brief sales page now lives only in this repo (`site/`). Its tool cards come from `site/tools.js`, and a check fails any pull request that adds a plugin without its card. No change to the plugins.
 - humanizer plugin 1.0.0, new here: Claude writes and rewrites text people will read (emails, posts, captions, bot replies) so it doesn't read as AI-written, in English and Hebrew. Install with `/plugin install humanizer@brief-tools`; nothing to set up.
 - worth-it plugin 1.0.0 now lives here, in brief-tools: it reads your Brief so its ideas name your real projects and tools, has `/worth-it:setup` (asks only what your Brief doesn't say, and can keep your log in a private repo your phone sees too) and `/worth-it:remove` (keeps your data). Its weekly reminder of open to-do items goes into your Morning when you have the morning plugin, and under a verdict (at most 5 items) when you don't; it switches by itself. Already using it? Nothing to do: your profile, lessons, log and to-do are found and kept, and installs from maoz4h/worth-it-skill now get this same plugin.
