@@ -295,8 +295,8 @@ function render(l){
  document.querySelectorAll('[data-k]').forEach(e=>{e.textContent=tx[l][e.dataset.k]});
  const side=l==='he'?'right':'left';
  items.scrollLeft=0;
- const hw=document.getElementById('how');hw.scrollLeft=0;hw.innerHTML=how.map(d=>`<div class="item"><span class="ic" aria-hidden="true">${d.i}</span><span class="what">${esc(d[l][0])}</span><span class="so">${esc(d[l][1])}</span></div>`).join('');
- items.innerHTML=day.map(d=>`<div class="item"><span class="ic" aria-hidden="true">${d.i}</span><span class="what">${esc(d[l][0])}</span><span class="so">${esc(d[l][1])}</span>${d.soon?`<span class="tag">${esc(tx[l].soon)}</span>`:''}</div>`).join('');
+ const hw=document.getElementById('how');hw.scrollLeft=0;hw.innerHTML=how.map(d=>`<div class="item"><span class="ic" aria-hidden="true">${esc(d.i)}</span><span class="what">${esc(d[l][0])}</span><span class="so">${esc(d[l][1])}</span></div>`).join('');
+ items.innerHTML=day.map(d=>`<div class="item"><span class="ic" aria-hidden="true">${esc(d.i)}</span><span class="what">${esc(d[l][0])}</span><span class="so">${esc(d[l][1])}</span>${d.soon?`<span class="tag">${esc(tx[l].soon)}</span>`:''}</div>`).join('');
  document.getElementById('tree').innerHTML=tree.map(r=>`<div class="row" style="padding-inline-start:${r[0]*20}px"><span class="${r[1]==='dir'?'d':'f'}">${esc(r[2])}</span>${(l==='he'?r[4]:r[3])?`<span class="c"># ${esc(l==='he'?r[4]:r[3])}</span>`:''}</div>`).join('');
  lang=l;
  document.getElementById('dots').innerHTML=story.map((x,i)=>`<button type="button" aria-label="${i+1}" data-i="${i}"></button>`).join('');
