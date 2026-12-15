@@ -54,3 +54,8 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - "## Start here" now sits right after the opening: only the two desktop-app steps and the one-line terminal command (a fenced block). The first-run screens, "What we checked" and "Install by hand" moved to "## Install notes" further down, linked from Start here. Reason: the sales page's "Start in 10 minutes" button lands on this repo, and the install steps were about 55 lines down.
 - Keep the commands in Start here identical to the sales page's inline steps; change both together.
 - No roadmap file exists in this repo, so none was updated.
+
+## 2026-12-15 · Sales page on GitHub Pages (temporary)
+- `site/` holds the Brief sales page (no narration: leak-gate treats every .mp4 as personal data, so the Listen button hides itself here); `.github/workflows/pages.yml` deploys only `site/` to Pages (source: GitHub Actions).
+- Temporary: the page moves to the owner's own domain later, and then `site/` plus the workflow get removed from this repo.
+- The page's source of truth is in the owner's private Brief repo; copy it here, don't edit it here. Hebrew has no narration on purpose (the Hebrew voice made mistakes).
