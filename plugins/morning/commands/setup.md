@@ -51,4 +51,4 @@ Work with me one short question per message, and end each with the choices in wo
 - Add a "## morning" section to my Brief's `tools.md` the way the brief skill builds it.
 
 ## 4. First run
-Run Morning now, as the skill says, and show the result. If any section said "not set up", tell me which tool to set up next.
+Run Morning now, as the skill says, with `--force` so it runs even if Morning already ran today, and show the result. If any section said "not set up", tell me which tool to set up next.

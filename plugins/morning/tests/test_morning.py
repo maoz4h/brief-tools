@@ -42,6 +42,15 @@ class Since(unittest.TestCase):
     def test_broken_state_file_falls_back_to_yesterday(self):
         self.assertEqual(m.since("not a date", D(2026, 12, 16)), (False, D(2026, 12, 15), 1))
 
+    def test_a_future_date_from_a_wrong_clock_does_not_block_morning(self):
+        self.assertEqual(m.since("2026-12-20", D(2026, 12, 16)), (False, D(2026, 12, 15), 1))
+
+    def test_asked_again_the_same_day_runs_with_force(self):
+        self.assertEqual(m.since("2026-12-16", D(2026, 12, 16), force=True), (False, D(2026, 12, 16), 0))
+
+    def test_a_bad_today_is_a_clear_error(self):
+        self.assertEqual(m.main(["x", "since", "--state", "/nonexistent", "--today", "16/12"]), 2)
+
     def test_done_then_since_skips(self):
         with tempfile.TemporaryDirectory() as t:
             state = os.path.join(t, "sub", "morning-date")
@@ -64,6 +73,15 @@ class Config(unittest.TestCase):
         problems = m.check(text)
         self.assertTrue(any("Runs" in p for p in problems))
         self.assertTrue(any("Weekly day" in p for p in problems))
+
+    def test_an_unreadable_when_is_named_not_silently_skipped(self):
+        text = read("format-1.md").replace("- When: saturday", "- When: weekends")
+        self.assertTrue(any("Garden" in p and "When" in p for p in m.check(text)))
+
+    def test_when_takes_several_days(self):
+        self.assertEqual(m._when("Sunday and Wednesday"), ("sunday", "wednesday"))
+        self.assertEqual(m._when("mon, thu"), ("monday", "thursday"))
+        self.assertEqual(m._when("daily"), ("daily",))
 
     def test_a_secret_in_the_config_is_refused(self):
         text = read("format-1.md") + "\n- token: abcdefghijklmnop\n"
@@ -121,6 +139,38 @@ class Sections(unittest.TestCase):
         root = plugin(os.path.join(t, "sneaky"), "sneaky", "../secret.md", write_section=False)
         self.installed["plugins"]["sneaky@x"] = [{"installPath": root}]
         self.assertNotIn(("plugin", "sneaky"), self.names(D(2026, 12, 16)))
+
+    def test_a_section_symlinked_outside_its_plugin_is_ignored(self):
+        t = self.tmp.name
+        outside = os.path.join(t, "private-key")
+        open(outside, "w").write("x")
+        root = plugin(os.path.join(t, "linky"), "linky", "morning.md", write_section=False)
+        os.symlink(outside, os.path.join(root, "morning.md"))
+        self.installed["plugins"]["linky@x"] = [{"installPath": root}]
+        self.assertNotIn(("plugin", "linky"), self.names(D(2026, 12, 16)))
+
+    def test_an_absolute_section_path_is_ignored(self):
+        t = self.tmp.name
+        outside = os.path.join(t, "abs.md")
+        open(outside, "w").write("x")
+        root = plugin(os.path.join(t, "abs"), "abs", outside, write_section=False)
+        self.installed["plugins"]["abs@x"] = [{"installPath": root}]
+        self.assertNotIn(("plugin", "abs"), self.names(D(2026, 12, 16)))
+
+    def test_a_malformed_manifest_skips_only_that_plugin(self):
+        t = self.tmp.name
+        for name, body in [("list", "[1]"), ("num", '{"morning": 5}')]:
+            root = os.path.join(t, name)
+            os.makedirs(os.path.join(root, ".claude-plugin"))
+            open(os.path.join(root, ".claude-plugin", "brief.json"), "w").write(body)
+            self.installed["plugins"][name + "@x"] = [{"installPath": root}]
+        names = self.names(D(2026, 12, 16))
+        self.assertIn(("plugin", "worth-it"), names)
+        self.assertNotIn(("plugin", "list"), names)
+
+    def test_order_names_match_any_case(self):
+        cfg = read("format-1.md").replace("- Order: worth-it,", "- Order: Worth-It,")
+        self.assertEqual(self.names(D(2026, 12, 16), cfg)[0], ("plugin", "worth-it"))
 
     def test_a_missing_section_file_is_ignored(self):
         t = self.tmp.name

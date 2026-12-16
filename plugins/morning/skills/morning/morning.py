@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Helpers for the morning plugin. Standard library only; reads files, never the network.
 
-  morning.py since --state <file> [--today YYYY-MM-DD]
-        prints "skip" when Morning already ran today, otherwise "since <date> days <n>"
+  morning.py since --state <file> [--today YYYY-MM-DD] [--force]
+        prints "skip" when Morning already ran today, otherwise "since <date> days <n>";
+        --force (the person asked for Morning again) never skips
   morning.py done --state <file> [--today YYYY-MM-DD]
         records today as the last Morning
   morning.py check-config <config/morning.md>
@@ -25,17 +26,18 @@ def _date(s):
     return dt.date.fromisoformat(s.strip())
 
 
-def since(state_text, today):
-    """(skip, since_date, days). Missing or broken state: since yesterday, one day.
-    Ran today: skip. Slept for a few days: everything since the last run, so nothing is lost."""
+def since(state_text, today, force=False):
+    """(skip, since_date, days). Missing, broken or future state (a wrong clock): since yesterday, one day.
+    Ran today: skip, unless forced (then it covers today again). Slept for a few days: everything since the
+    last run, so nothing is lost."""
     try:
         last = _date(state_text) if state_text and state_text.strip() else None
     except ValueError:
         last = None
-    if last is None:
+    if last is None or last > today:
         return False, today - dt.timedelta(days=1), 1
-    if last >= today:
-        return True, last, 0
+    if last == today:
+        return (False, today, 0) if force else (True, last, 0)
     return False, last, (today - last).days
 
 
@@ -65,6 +67,9 @@ def check(text):
     day = (field(text, "Weekly day") or "").lower()
     if day and day not in DAYS:
         problems.append("Weekly day must be a day of the week")
+    for title, when in local_sections(text):
+        if when is None:
+            problems.append("local section '%s': When must be daily or days of the week" % title)
     if not re.search(r"^## Local sections\s*$", text, re.M):
         problems.append("no '## Local sections' heading (it may be empty)")
     if re.search(r"(api[_-]?key|token|password|secret)\s*[:=]\s*\S{8,}", text, re.I):
@@ -77,17 +82,32 @@ def order(text):
     return [p.strip() for p in raw.split(",") if p.strip()]
 
 
+def _when(raw):
+    """('daily',) or a tuple of weekday names from 'Sunday', 'sunday and wednesday', 'mon, thu'.
+    None when any part isn't a day, so check() can name it instead of the section silently never running."""
+    parts = [p for p in re.split(r"[,\s]+(?:and\s+)?|\s+and\s+", raw.strip().lower()) if p and p != "and"]
+    if parts == ["daily"] or parts == ["every", "day"]:
+        return ("daily",)
+    days = []
+    for p in parts:
+        match = [d for d in DAYS if d.startswith(p) and len(p) >= 3]
+        if len(match) != 1:
+            return None
+        days.append(match[0])
+    return tuple(days) or None
+
+
 def local_sections(text):
-    """[(title, when)] from '### <title>' headings under '## Local sections'. A '- When: <day>' line under
-    the heading limits it to that day; otherwise it runs every day."""
+    """[(title, when)] from '### <title>' headings under '## Local sections'. A '- When: <days>' line under
+    the heading limits it to those days; otherwise it runs every day. when is None for an unreadable When."""
     m = re.search(r"^## Local sections\s*$(.*?)(?=^## |\Z)", text or "", re.M | re.S)
     if not m:
         return []
     out = []
     for block in re.split(r"^### ", m.group(1), flags=re.M)[1:]:
         title = block.splitlines()[0].strip()
-        w = re.search(r"^- When:\s*(\S+)", block, re.M | re.I)
-        out.append((title, w.group(1).lower() if w else "daily"))
+        w = re.search(r"^- When:\s*(.+?)\s*$", block, re.M | re.I)
+        out.append((title, _when(w.group(1)) if w else ("daily",)))
     return out
 
 
@@ -99,22 +119,28 @@ def installed_sections(plugins_text):
     except ValueError:
         return found
     plugins = data.get("plugins", data) if isinstance(data, dict) else {}
-    for key, installs in plugins.items():
-        name = str(key).split("@")[0]
+    if not isinstance(plugins, dict):
+        return found
+    for key in sorted(plugins, key=str):
+        installs = plugins[key]
+        name = str(key).split("@")[0].lower()
+        if name in found:
+            continue  # the same name from two marketplaces: the first, by key, wins
         for inst in installs if isinstance(installs, list) else [installs]:
-            root = (inst or {}).get("installPath") if isinstance(inst, dict) else None
-            if not root:
+            root = inst.get("installPath") if isinstance(inst, dict) else None
+            if not isinstance(root, str) or not root:
                 continue
-            manifest = os.path.join(root, ".claude-plugin", "brief.json")
             try:
-                section = json.load(open(manifest, encoding="utf-8")).get("morning")
+                manifest = json.load(open(os.path.join(root, ".claude-plugin", "brief.json"), encoding="utf-8"))
             except (OSError, ValueError):
                 continue
-            if not section or section == "none":
+            section = manifest.get("morning") if isinstance(manifest, dict) else None
+            if not isinstance(section, str) or not section or section == "none":
                 continue
-            path = os.path.normpath(os.path.join(root, section))
-            # A manifest may only point inside its own plugin.
-            if os.path.commonpath([path, os.path.normpath(root)]) == os.path.normpath(root) and os.path.isfile(path):
+            # A manifest may only point inside its own plugin, symlinks resolved.
+            real_root = os.path.realpath(root)
+            path = os.path.realpath(os.path.join(root, section))
+            if os.path.commonpath([path, real_root]) == real_root and os.path.isfile(path):
                 found[name] = path
                 break
     return found
@@ -125,23 +151,23 @@ def sections(config_text, plugins_text, today):
     last, by name), then local sections due today. A name in Order that is neither installed nor local is skipped."""
     weekday = DAYS[today.weekday()]
     plugin_paths = installed_sections(plugins_text)
-    locals_ = [(t, w) for t, w in local_sections(config_text) if w in ("daily", weekday)]
+    locals_ = [(t, w) for t, w in local_sections(config_text) if w and ("daily" in w or weekday in w)]
     local_titles = {t.lower(): t for t, _ in locals_}
     out, seen = [], set()
     for name in order(config_text):
         key = name.lower()
-        if name in plugin_paths and name not in seen:
-            out.append(("plugin", name, plugin_paths[name]))
-            seen.add(name)
-        elif key in local_titles and key not in seen:
+        if ("plugin", key) not in seen and key in plugin_paths:
+            out.append(("plugin", key, plugin_paths[key]))
+            seen.add(("plugin", key))
+        elif ("local", key) not in seen and key in local_titles:
             out.append(("local", local_titles[key], ""))
-            seen.add(key)
+            seen.add(("local", key))
     for name in sorted(plugin_paths):
-        if name not in seen and name != "morning":
+        if ("plugin", name) not in seen and name != "morning":
             out.append(("plugin", name, plugin_paths[name]))
-            seen.add(name)
+            seen.add(("plugin", name))
     for title, _ in locals_:
-        if title.lower() not in seen:
+        if ("local", title.lower()) not in seen:
             out.append(("local", title, ""))
     return out
 
@@ -162,9 +188,13 @@ def main(argv):
         print(__doc__)
         return 2
     cmd = argv[1]
-    today = _date(_opt(argv, "--today")) if _opt(argv, "--today") else dt.date.today()
+    try:
+        today = _date(_opt(argv, "--today")) if _opt(argv, "--today") else dt.date.today()
+    except ValueError:
+        print("PROBLEM: --today must be YYYY-MM-DD")
+        return 2
     if cmd == "since" and _opt(argv, "--state"):
-        skip, start, days = since(_read(_opt(argv, "--state")), today)
+        skip, start, days = since(_read(_opt(argv, "--state")), today, "--force" in argv)
         print("skip" if skip else "since %s days %d" % (start.isoformat(), days))
         return 0
     if cmd == "done" and _opt(argv, "--state"):
