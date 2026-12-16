@@ -183,5 +183,26 @@ class Sections(unittest.TestCase):
         self.assertEqual(out, [("local", "Kestrel launches")])
 
 
+class ThisRepo(unittest.TestCase):
+    """Every plugin in this repo whose brief.json names a Morning section must be found when installed,
+    so a broken section path fails here, not in someone's Morning."""
+
+    def test_every_plugin_section_in_this_repo_is_found(self):
+        plugins_dir = os.path.abspath(os.path.join(HERE, "..", ".."))
+        expected, installed = {}, {}
+        for name in sorted(os.listdir(plugins_dir)):
+            manifest = os.path.join(plugins_dir, name, ".claude-plugin", "brief.json")
+            if not os.path.isfile(manifest):
+                continue
+            with open(manifest, encoding="utf-8") as f:
+                section = json.load(f).get("morning")
+            installed["%s@brief-tools" % name] = [{"installPath": os.path.join(plugins_dir, name)}]
+            if isinstance(section, str) and section and section != "none":
+                expected[name] = os.path.realpath(os.path.join(plugins_dir, name, section))
+        self.assertIn("job-scout", expected)  # the walk really sees this repo's plugins
+        found = m.installed_sections(json.dumps({"version": 2, "plugins": installed}))
+        self.assertEqual(found, expected)
+
+
 if __name__ == "__main__":
     unittest.main()

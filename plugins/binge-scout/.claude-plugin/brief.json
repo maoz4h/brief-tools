@@ -13,7 +13,7 @@
     "data repo: picks/<date>.md, watched.md, wishlist.md, taste.md, seen.md",
     "tools.md (setup only)"
   ],
-  "morning": "none",
+  "morning": "morning.md",
   "heartbeat": "none",
   "needs": [
     "brief"

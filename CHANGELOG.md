@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- job-scout 0.5.0, inbox-zero 0.2.0, newsletter 0.3.0, events-scout 0.3.0, binge-scout 0.3.0: each now shows up in your Morning when you have the morning plugin (new leads daily, what needs you in your inbox daily, the newsletter and the week's events on your weekly day, binge picks the morning after they're ready). Nothing to do: Morning finds them by itself.
 - worth-it 1.1.0: every log line now gets a short "about" line (the idea, the real source, why that verdict), Skips included. When you start a new project, it looks back through what you sent and shows up to 3 links that fit, once; you pick which go on the to-do list. Say "recall for <project>" any time. Older log lines are titles only, so matches get better as you send new links.
 - Brief plugin 0.8.2: when a new project starts and worth-it is in your tools, your main chat runs that recall before the project's own session starts.
 - Sales page: clearer English in the intro, the trust points, the Duet note, the install step and the example ("worth-it knows her projects" is now "worth-it checks it against her projects"), with the Hebrew kept in step. No change to the plugins.

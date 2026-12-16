@@ -1,0 +1,31 @@
+{
+  "name": "job-scout",
+  "interface": 2,
+  "summary": "A daily job scout for senior tech roles: reads public job boards, your target companies and LinkedIn alerts, scores new roles against your profile, and sends only the strong ones. Read only.",
+  "runs": "both",
+  "schedule": "daily cloud run at the time in config.md (default 07:00); optional quick checks a few times a day; optional hourly GotFriends fetch on your computer",
+  "reads": [
+    "tools.md (setup only)",
+    "data repo: config.md, profile.md, seen.md, leads.md, targets.md, manual.md, channels.md, cv.md, collect.json, ideas.md, headhunters.md, local/gotfriends.json, local/jobify.json",
+    "public job boards and company careers pages, through collect.py and web search (read only)",
+    "Gmail, read only, when attached: LinkedIn job-alert emails and application confirmations"
+  ],
+  "writes": [
+    "data repo: seen.md, leads.md, plus posts.md and ideas.md when posts are on, headhunters.md when the recruiter radar is on",
+    "data repo, from the optional job on your computer: local/gotfriends.json, local/jobify.json",
+    "tools.md (setup only)"
+  ],
+  "morning": "morning.md",
+  "heartbeat": "none",
+  "needs": [
+    "brief"
+  ],
+  "secrets": [
+    "TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID, optional GitHub secrets in your data repo for lead alerts; you set them yourself"
+  ],
+  "local_data": [
+    "a clone of your data repo, only when the optional hourly GotFriends job runs on your computer"
+  ],
+  "config_format": 0,
+  "sample": "sample.md"
+}

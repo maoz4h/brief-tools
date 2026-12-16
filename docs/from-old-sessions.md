@@ -84,3 +84,10 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Morning is split: the plugin holds the daily engine (catch-up since the last run, shipped PRs, each installed plugin's own section from its brief.json `morning` file, checks, on you, numbering). Parts that belong to plugins not moved yet (hq: repo coverage, public-repo scan, Brief proposals, sessions to archive; quality: blind sample, coverage, alignment) can run as "local sections" in a person's private config/morning.md until each plugin moves, so an existing Morning loses nothing in between.
 - Section order: config `Order` first, then installed plugins it doesn't name (by name), then local sections due today. A manifest's `morning` path must stay inside its plugin folder.
 - Next: Morning section files for the plugins that don't have one yet (job-scout, inbox-zero, newsletter, events-scout), then a side-by-side day with an existing Morning before switching.
+
+## 2026-12-16 · Morning sections for the older plugins
+- job-scout, inbox-zero, newsletter and events-scout got their interface v2 manifest, a Dana sample and a `morning.md`; binge-scout's manifest now names its `morning.md`. Each plugin now keeps a `CHANGELOG.md` at its root (they have no skill folder), and versions were bumped so installs pick up the new files.
+- Two rules in the sections aren't in those plugins' own docs yet, so they are written as "if present": job-scout's `## Worth a look` part of `leads.md`, and inbox-zero's "not before <date>" notes on `STATE.md` items. If either becomes real, add it to that plugin's RUN.md and template.
+- Each section finds the data repo through the tool's section in the person's `tools.md`, falling back to setup's default folder.
+- `plugins/morning/tests/test_morning.py` (`ThisRepo`) installs every plugin in this repo into a fake installed_plugins file and checks every `morning` path is found, so a broken section path fails the tests.
+- Not done: the side-by-side day with an existing Morning before switching.
