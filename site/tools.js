@@ -3,6 +3,18 @@
 // A tool that is not out yet: "plugin": "" and "coming": true.
 window.TOOLS = [
  {
+  "plugin": "morning",
+  "icon": "☀️",
+  "en": [
+   "Your morning, in one message",
+   "What shipped, what each tool found, and what's waiting on you. Covers every day the computer slept."
+  ],
+  "he": [
+   "הבוקר שלך בהודעה אחת",
+   "מה עלה, מה כל כלי מצא ומה מחכה לך. כולל כל יום שהמחשב ישן."
+  ]
+ },
+ {
   "plugin": "worth-it",
   "icon": "🎯",
   "en": [
