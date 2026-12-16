@@ -1,0 +1,25 @@
+{
+  "name": "events-scout",
+  "interface": 2,
+  "summary": "Once a week, events near home for the coming week (things to do with the kids, concerts, stand-up, talks), learning your taste from your ratings.",
+  "runs": "both",
+  "schedule": "weekly, on the day and time in config.md (default Sunday 07:00)",
+  "reads": [
+    "data repo: config.md, profile.md, feedback.md, sources.md, seen.md, picks/",
+    "feedback folder named in config.md (read only)",
+    "public event boards and ticket sites, through the web (read only)"
+  ],
+  "writes": [
+    "data repo: picks/<date>.md, seen.md, feedback.md, sources.md",
+    "tools.md (setup only)"
+  ],
+  "morning": "morning.md",
+  "heartbeat": "none",
+  "needs": [
+    "brief"
+  ],
+  "secrets": [],
+  "local_data": [],
+  "config_format": 0,
+  "sample": "sample.md"
+}

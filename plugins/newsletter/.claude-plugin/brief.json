@@ -1,0 +1,30 @@
+{
+  "name": "newsletter",
+  "interface": 2,
+  "summary": "A weekly personal newsletter picked from your Brief: 3 to 6 new things from the past week that would change something for you, each with ideas and how to use it.",
+  "runs": "both",
+  "schedule": "weekly, on the day and time in config.md (default Sunday 07:00)",
+  "reads": [
+    "CONTEXT.md",
+    "me.md",
+    "tools.md",
+    "projects/*.md (Status sections)",
+    "data repo: config.md, feedback.md, influencers.md, seen.md, issues/",
+    "feedback folder named in config.md (read only)",
+    "worth-it log and lessons when config.md names them (read only)",
+    "public web pages and posts, through web search (read only)"
+  ],
+  "writes": [
+    "data repo: issues/<date>.md, seen.md, feedback.md, influencers.md",
+    "tools.md (setup only)"
+  ],
+  "morning": "morning.md",
+  "heartbeat": "none",
+  "needs": [
+    "brief"
+  ],
+  "secrets": [],
+  "local_data": [],
+  "config_format": 0,
+  "sample": "sample.md"
+}

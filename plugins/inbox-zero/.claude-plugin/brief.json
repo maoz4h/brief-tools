@@ -1,0 +1,26 @@
+{
+  "name": "inbox-zero",
+  "interface": 2,
+  "summary": "Twice a day, reads your Gmail and calendars and tells you what needs you, what to archive, filter or unsubscribe, which follow-ups to nudge and what to prep for. It recommends; you act.",
+  "runs": "cloud",
+  "schedule": "twice daily at the run times in config.md (default 07:10 and 20:10), in a locked cloud environment",
+  "reads": [
+    "data repo: config.md, STATE.md, plugin/ (the pinned instructions)",
+    "Gmail and Google Calendar, read only",
+    "Brief repo when config.md names it (read only): CONTEXT.md, me.md, tools.md, actions.md"
+  ],
+  "writes": [
+    "data repo: STATE.md only",
+    "Brief inbox when config.md names one: inbox/inbox-zero/<date>.md",
+    "tools.md (setup only)"
+  ],
+  "morning": "morning.md",
+  "heartbeat": "none",
+  "needs": [
+    "brief"
+  ],
+  "secrets": [],
+  "local_data": [],
+  "config_format": 0,
+  "sample": "sample.md"
+}
