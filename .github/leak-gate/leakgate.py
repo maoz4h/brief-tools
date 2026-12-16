@@ -774,7 +774,8 @@ def missing_manifests(repo, rev):
 
 
 # GitHub's merge commit starts "Merge pull request #N from <owner>/<branch>". The <owner>/ part names
-# whose branch it is, not a repo, so drop it; the branch name and the rest of the message are still scanned.
+# whose branch it is, not a repo, so drop it, only in a commit with two parents; the branch name and the rest
+# of the message are still scanned.
 _GH_MERGE = re.compile(r"\A(Merge pull request #\d+ from )[A-Za-z0-9-]+/(\S+)$", re.M)
 
 
@@ -783,14 +784,16 @@ def _merge_line_as_branch(body):
 
 
 def scan_messages(sc, repo, rng):
-    log = git(repo, "log", "--format=%H%x1f%ae%x1f%ce%x1f%B%x1e", rng)
+    log = git(repo, "log", "--format=%H%x1f%P%x1f%ae%x1f%ce%x1f%B%x1e", rng)
     for rec in log.split("\x1e"):
         rec = rec.strip("\n")
         if not rec:
             continue
-        sha, ae, ce, body = rec.split("\x1f", 3)
+        sha, parents, ae, ce, body = rec.split("\x1f", 4)
         where = f"commit message {sha[:7]}"
-        sc.scan_text(_merge_line_as_branch(body), where, None, 1)
+        if len(parents.split()) > 1:   # only a real merge commit carries GitHub's merge line
+            body = _merge_line_as_branch(body)
+        sc.scan_text(body, where, None, 1)
         for e in {ae, ce}:
             if e and not email_allowed(e):
                 sc.add("commit-email", f"commit {sha[:7]}", None, 0,

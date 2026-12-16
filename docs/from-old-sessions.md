@@ -78,4 +78,4 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 
 ## 2026-12-16 · Leak gate: GitHub's merge message
 - Main went red after #15 was merged with a merge commit (earlier PRs were squashed). GitHub's message "Merge pull request #N from <owner>/<branch>" looked like a link to a private repo `<owner>/<first part of the branch>`.
-- Fix: the gate drops only the `<owner>/` in that first line; the branch name and the rest of the message are still scanned (tests cover both). A repo name hidden behind that line is still caught by the personal word list, which holds the owner's repo names.
+- Fix: in a real merge commit (two parents) only, the gate drops the `<owner>/` in that first line; the branch name and the rest of the message are still scanned (tests cover both). A repo name hidden behind that line is still caught by the personal word list, which holds the owner's repo names.
