@@ -75,3 +75,7 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 ## 2026-12-15 · worth-it recall
 - The owner asked that ideas sent to worth-it, even Skips, come back when a new project starts. The log now gets an indented `  about:` line under each entry, so the newsletter, which parses the `- ` lines, isn't affected.
 - Recall runs once per project (noted in `asked.md`), shows at most 3, and adds to the to-do list only on the user's picks. The Brief rule triggers it from the main chat. Old log lines are titles only; there's no backfill (re-fetching every old link would be slow and many are gone).
+
+## 2026-12-16 · Leak gate: GitHub's merge message
+- Main went red after #15 was merged with a merge commit (earlier PRs were squashed). GitHub's message "Merge pull request #N from <owner>/<branch>" looked like a link to a private repo `<owner>/<first part of the branch>`.
+- Fix: in a real merge commit (two parents) only, the gate drops the `<owner>/` in that first line; the branch name and the rest of the message are still scanned (tests cover both). A repo name hidden behind that line is still caught by the personal word list, which holds the owner's repo names.
