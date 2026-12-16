@@ -367,6 +367,33 @@ class State(unittest.TestCase):
             # A wrong clock that put the last run in the future reads as a first run, not a negative gap.
             self.assertEqual(run("last-run", "--state", s, "--now", "2026-12-16T09:00"), (0, "first\n"))
 
+    def test_a_bare_state_name_lives_in_the_state_folder(self):
+        with tempfile.TemporaryDirectory() as t:
+            old = os.environ.get("BRIEF_HQ_STATE")
+            os.environ["BRIEF_HQ_STATE"] = os.path.join(t, "state")
+            try:
+                run("done", "--state", "last-run", "--now", "2026-12-16T10:17")
+                self.assertTrue(os.path.isfile(os.path.join(t, "state", "last-run")))
+                self.assertEqual(run("last-run", "--state", "last-run", "--now", "2026-12-16T11:17"),
+                                 (0, "hours 1.0\n"))
+            finally:
+                if old is None:
+                    del os.environ["BRIEF_HQ_STATE"]
+                else:
+                    os.environ["BRIEF_HQ_STATE"] = old
+
+    def test_state_paths(self):
+        default = os.path.join("~", ".local", "state", "brief-hq", "seen")
+        old = os.environ.pop("BRIEF_HQ_STATE", None)
+        try:
+            self.assertEqual(hq.state_path("seen"), default)
+        finally:
+            if old is not None:
+                os.environ["BRIEF_HQ_STATE"] = old
+        self.assertEqual(hq.state_path("/tmp/x"), "/tmp/x")
+        self.assertEqual(hq.state_path("~/x"), "~/x")
+        self.assertEqual(hq.state_path(".."), "..")
+
     def test_bad_now_is_a_clear_error(self):
         self.assertEqual(run("last-run", "--state", "/nonexistent", "--now", "noon")[0], 2)
 

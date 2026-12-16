@@ -21,6 +21,8 @@
         records this run's time
   hq.py queue <queue.md>
         prints "<section> <items>" per queue section, and a PROBLEM line for anything out of shape
+
+A --state that is a bare name (no "/" or "~") is a file in ~/.local/state/brief-hq/ (or $BRIEF_HQ_STATE).
 """
 import datetime as dt
 import json
@@ -273,6 +275,14 @@ def queue(text):
     return counts, problems
 
 
+def state_path(name):
+    """A bare state name lives in the state folder, so a run never writes state anywhere else by mistake."""
+    if not name or "/" in name or name.startswith("~") or name in (".", ".."):
+        return name
+    base = os.environ.get("BRIEF_HQ_STATE") or os.path.join("~", ".local", "state", "brief-hq")
+    return os.path.join(base, name)
+
+
 def _opt(argv, name, default=None):
     return argv[argv.index(name) + 1] if name in argv and argv.index(name) + 1 < len(argv) else default
 
@@ -312,7 +322,7 @@ def main(argv):
         if minutes is None:
             print("PROBLEM: --hour must be HH or HH:MM")
             return 2
-    state = _opt(argv, "--state")
+    state = state_path(_opt(argv, "--state"))
 
     if cmd == "check-config" and len(argv) == 3:
         problems = check(_read(argv[2]))
