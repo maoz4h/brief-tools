@@ -773,6 +773,15 @@ def missing_manifests(repo, rev):
     return out
 
 
+# GitHub's merge commit starts "Merge pull request #N from <owner>/<branch>". The <owner>/ part names
+# whose branch it is, not a repo, so drop it; the branch name and the rest of the message are still scanned.
+_GH_MERGE = re.compile(r"\A(Merge pull request #\d+ from )[A-Za-z0-9-]+/(\S+)$", re.M)
+
+
+def _merge_line_as_branch(body):
+    return _GH_MERGE.sub(r"\1branch \2", body, count=1)
+
+
 def scan_messages(sc, repo, rng):
     log = git(repo, "log", "--format=%H%x1f%ae%x1f%ce%x1f%B%x1e", rng)
     for rec in log.split("\x1e"):
@@ -781,7 +790,7 @@ def scan_messages(sc, repo, rng):
             continue
         sha, ae, ce, body = rec.split("\x1f", 3)
         where = f"commit message {sha[:7]}"
-        sc.scan_text(body, where, None, 1)
+        sc.scan_text(_merge_line_as_branch(body), where, None, 1)
         for e in {ae, ce}:
             if e and not email_allowed(e):
                 sc.add("commit-email", f"commit {sha[:7]}", None, 0,

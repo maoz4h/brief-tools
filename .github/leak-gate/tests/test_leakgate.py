@@ -23,6 +23,7 @@ sys.path.insert(0, GATE)
 import leakgate as L  # noqa: E402
 
 FIX = os.path.join(HERE, "fixtures", "test-brief")
+OWNER = L.CFG["public_repos"]["owners"][0]
 
 
 def test_payload():
@@ -161,6 +162,22 @@ class GateTest(unittest.TestCase):
         self.repo.write("plugins/tool/RUN.md", "Run it.\n")
         self.repo.commit("Tune the run for Plimra's schedule")
         self.assertLeak("personal-term", where=f"commit message {self.repo.rev()[:7]}")
+
+    def test_github_merge_message_is_not_a_repo_link(self):
+        # GitHub's merge commit names the branch as <owner>/<branch>; the owner's branch is not a private repo.
+        self.repo.write("plugins/tool/RUN.md", "Run it.\n")
+        self.repo.commit("Merge pull request #15 from " + OWNER + "/claude/worth-it-recall\n\nworth-it: recall past links")
+        self.assertClean()
+
+    def test_github_merge_message_branch_still_scanned(self):
+        self.repo.write("plugins/tool/RUN.md", "Run it.\n")
+        self.repo.commit("Merge pull request #15 from " + OWNER + "/claude/plimra-schedule")
+        self.assertLeak("personal-term", where=f"commit message {self.repo.rev()[:7]}")
+
+    def test_repo_link_after_merge_line_still_caught(self):
+        self.repo.write("plugins/tool/RUN.md", "Run it.\n")
+        self.repo.commit("Merge pull request #15 from " + OWNER + "/claude/x\n\nsee " + OWNER + "/secret-notes")
+        self.assertLeak("private-repo", where=f"commit message {self.repo.rev()[:7]}")
 
     def test_commit_author_email(self):
         self.repo.write("plugins/tool/RUN.md", "Run it.\n")
