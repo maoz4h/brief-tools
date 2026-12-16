@@ -1,0 +1,42 @@
+{
+  "name": "hq",
+  "interface": 2,
+  "summary": "An hourly heartbeat: tool health, sessions and runs waiting on you, the work queue, meeting notes and prep, your own steps. Silent when nothing changed.",
+  "runs": "mac",
+  "schedule": "hourly, inside the Hours in config/hq.md",
+  "reads": [
+    "CONTEXT.md",
+    "me.md",
+    "config/brief.md",
+    "config/hq.md",
+    "queue.md",
+    "projects/*.md",
+    "coaching.md (only when coaching or meeting prep is on)",
+    "installed plugins and their heartbeat files",
+    "the Claude desktop app's sessions and scheduled task runs",
+    "open pull requests in the repos config/hq.md names",
+    "meeting notes and transcripts (optional, through a connector such as Granola)",
+    "calendar events in the next 2 hours (optional)"
+  ],
+  "writes": [
+    "queue.md (items move only on the person's typed yes, or when a session reports done or stuck)",
+    "projects/*.md and CONTEXT.md (a dated Status line, owners, open questions and '<name> to:' lines from meetings)",
+    "coaching.md (private tips, only when coaching is on)",
+    "the Brief's log (a dated line per meeting saved)",
+    "config/hq.md (setup and remove only)",
+    "local: ~/.local/state/brief-hq/ (last run, steps run today, ids already seen, alert times)"
+  ],
+  "morning": "sections/morning.md",
+  "heartbeat": "none",
+  "needs": [
+    "brief"
+  ],
+  "secrets": [
+    "optional: a Telegram bot token and chat id, kept only in the person's own keychain or environment"
+  ],
+  "local_data": [
+    "the time of the last run, and the ids of meetings, events, runs and questions already handled"
+  ],
+  "config_format": 1,
+  "sample": "sample.md"
+}

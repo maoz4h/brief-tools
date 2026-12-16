@@ -91,3 +91,13 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Each section finds the data repo through the tool's section in the person's `tools.md`, falling back to setup's default folder.
 - `plugins/morning/tests/test_morning.py` (`ThisRepo`) installs every plugin in this repo into a fake installed_plugins file and checks every `morning` path is found, so a broken section path fails the tests.
 - Not done: the side-by-side day with an existing Morning before switching.
+
+## 2026-12-16 · hq plugin (step 4 of the move, second part)
+- `plugins/hq` (1.0.0) is the generic hourly heartbeat: tool health from each installed plugin's `heartbeat` file, sessions and scheduled runs waiting on the person, the `queue.md` loop, optional meeting notes (full transcript, never the meeting app's summary as fact), optional coaching (default off) and meeting prep, local steps from the person's `config/hq.md`, optional Telegram, silence when nothing changed.
+- Decision: hq never merges on its own. It asks "Merge? yes or no" once per pull request head and merges only on the person's typed yes (Brief rules Part A).
+- Decision: anything specific to one person's setup (their own scripts, logs, other tools not in a plugin yet) goes in their `## Local steps`, with a `When` of hourly, daily, or weekdays, each optionally `after HH:MM`. A once-a-day step runs in the first run on or after its time, so a sleeping computer catches up the same day.
+- Decision: plugin discovery is duplicated in `hq.py` (`installed_files`) rather than shared with `morning.py`, because each plugin installs on its own and can't import the other. `tests/test_hq.py` (`ThisRepo`) checks both give the same answer on this repo, so a change to one rule fails until both match.
+- Decision: hq has no heartbeat of its own (`"heartbeat": "none"`, and discovery skips `hq`); its Morning section says when it hasn't run for 3 hours.
+- Decision: the Telegram token and chat id live only in the person's keychain (`brief-hq-telegram-token`, `brief-hq-telegram-chat`) or environment; `scripts/notify.sh` passes them to Python through the environment so they never appear in a command line, and prints only `sent`, `failed: <reason>` or `no-token`.
+- `plugins/brief/END-PRODUCT.md` steps 7 and 8 now say available (hq). The settings backup from the old heartbeat belongs to the safety net plugin, not here.
+- Not done: a side-by-side day with an existing heartbeat before switching.

@@ -131,7 +131,8 @@ def installed_sections(plugins_text):
             if not isinstance(root, str) or not root:
                 continue
             try:
-                manifest = json.load(open(os.path.join(root, ".claude-plugin", "brief.json"), encoding="utf-8"))
+                with open(os.path.join(root, ".claude-plugin", "brief.json"), encoding="utf-8") as f:
+                    manifest = json.load(f)
             except (OSError, ValueError):
                 continue
             section = manifest.get("morning") if isinstance(manifest, dict) else None

@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- hq plugin 1.0.0, new here: an hourly heartbeat for your Brief. It checks each installed tool's health, tells you when a session or a scheduled run is waiting on you, moves your work queue (`queue.md`) on your yes, can save each meeting into the right project from its full transcript and send a short note before work meetings, runs steps of your own, and stays silent when nothing changed. Optional Telegram alerts use a bot you make, with its token in your own keychain. Morning lists what HQ left waiting on you. Install with `/plugin install hq@brief-tools`, then `/hq:setup`.
+- morning: a file it opens for each tool is now closed right after reading. No change you'd see.
 - job-scout 0.5.0, inbox-zero 0.2.0, newsletter 0.3.0, events-scout 0.3.0, binge-scout 0.3.0: each now shows up in your Morning when you have the morning plugin (new leads daily, what needs you in your inbox daily, the newsletter and the week's events on your weekly day, binge picks the morning after they're ready). Nothing to do: Morning finds them by itself.
 - worth-it 1.1.0: every log line now gets a short "about" line (the idea, the real source, why that verdict), Skips included. When you start a new project, it looks back through what you sent and shows up to 3 links that fit, once; you pick which go on the to-do list. Say "recall for <project>" any time. Older log lines are titles only, so matches get better as you send new links.
 - Brief plugin 0.8.2: when a new project starts and worth-it is in your tools, your main chat runs that recall before the project's own session starts.

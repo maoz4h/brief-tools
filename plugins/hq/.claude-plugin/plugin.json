@@ -1,0 +1,8 @@
+{
+  "name": "hq",
+  "version": "1.0.0",
+  "description": "The hourly heartbeat of your Brief: checks your Brief tools are healthy, tells you when a session or a scheduled run is waiting on you, moves your work queue forward, saves your meeting notes into the right project and preps you before meetings. Silent when nothing changed. Nothing merges, sends or gets deleted without your typed yes.",
+  "license": "MIT",
+  "author": { "name": "brief-tools" },
+  "repository": "https://github.com/maoz4h/brief-tools"
+}
