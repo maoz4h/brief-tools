@@ -37,7 +37,7 @@ inbox-zero reads her Gmail and calendars in a locked cloud run with no internet 
 A cloud run reads every one of her repos and what her tools reported since last night. Each tool writes what it learned to an inbox, never straight into her Brief. The run turns all of it into one pull request of proposed Brief changes: a project's new status, a decision, a date. It runs again at 20:30.
 
 ### 08:00 · Morning
-`Step 2 · Morning · coming`
+`Step 2 · Morning · available; the repo checks, Brief proposals and sessions to archive come with hq`
 
 Before writing, Morning checks two things. First, that every repo she owns is either read by Brief or on its skip list. Second, that nothing private reached a public repo. Then she gets one message in her main chat, every line numbered, one question at the end:
 
@@ -197,7 +197,7 @@ The order is the one Brief's own setup grew in. Each step works without the ones
 | Step | What you see once it's done | Setup | Plugin | Status |
 |---|---|---|---|---|
 | 1. Brief | Every chat already knows you. Real work runs in its own session that reports back, with tests, reviews and your yes before a merge. A weekly tidy-up. | about 30 minutes: a short interview, then 8 lessons you can stop and resume | `brief` | available, with house rules on every pull request (Ask line, security review, roadmap, a test per bug, "What to check yourself") |
-| 2. Morning | One message at 08:00 with everything since the last one: what shipped, leads, Brief proposals, inbox items and the mail the report missed, checks, what's on you, sessions to archive. On Sundays, the newsletter, events and the weekly reviews too. | not known yet | not public yet | coming |
+| 2. Morning | One message at 08:00 with everything since the last one: what shipped, leads, Brief proposals, inbox items and the mail the report missed, checks, what's on you, sessions to archive. On Sundays, the newsletter, events and the weekly reviews too. | about 10 minutes: time, order, repos to report | `morning` | available: shipped, each tool's own section, checks, what's on you; the repo checks, Brief proposals, inbox gap check and sessions to archive come with `hq` |
 | 3. Scouts | Tools that look for you. job-scout (daily leads, quick alerts, CV lines, comment drafts, recruiter radar), worth-it (Focus, Later or Skip for a link, learning from your corrections), newsletter, events-scout, binge-scout. Pick any. | 2 minutes (worth-it) to about an hour (job-scout) | `job-scout`, `worth-it`, `newsletter`, `events-scout`, `binge-scout` | available; insider check, headhunters waiting to connect and worth-it picks come with Morning |
 | 4. Inbox | Twice a day: what needs you, what to archive, filter or unsubscribe, and meeting prep. Read only. | about 45 minutes, including a locked cloud environment and a trick-email test you can't skip | `inbox-zero` | available |
 | 5. Brief learns | Your Brief keeps up with your work: at the end of a chat today; on its own twice a day once it's public. | none: it's on | `brief` (`/brief:remember`, the `brief` skill) | available; tools can already write to an inbox in the `brief` skill's format; the run on its own that reads it is coming |

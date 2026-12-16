@@ -79,3 +79,8 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 ## 2026-12-16 · Leak gate: GitHub's merge message
 - Main went red after #15 was merged with a merge commit (earlier PRs were squashed). GitHub's message "Merge pull request #N from <owner>/<branch>" looked like a link to a private repo `<owner>/<first part of the branch>`.
 - Fix: in a real merge commit (two parents) only, the gate drops the `<owner>/` in that first line; the branch name and the rest of the message are still scanned (tests cover both). A repo name hidden behind that line is still caught by the personal word list, which holds the owner's repo names.
+
+## 2026-12-16 · morning plugin (step 4 of the move, first part)
+- Morning is split: the plugin holds the daily engine (catch-up since the last run, shipped PRs, each installed plugin's own section from its brief.json `morning` file, checks, on you, numbering). Parts that belong to plugins not moved yet (hq: repo coverage, public-repo scan, Brief proposals, sessions to archive; quality: blind sample, coverage, alignment; the night reader of school groups) run as "local sections" in the person's private config/morning.md until each plugin moves. Chosen so the maintainer's Morning loses nothing in between.
+- Section order: config `Order` first, then installed plugins it doesn't name (by name), then local sections due today. A manifest's `morning` path must stay inside its plugin folder.
+- Next: section files for job-scout, inbox-zero, newsletter and events-scout (their parts of the maintainer's routine), then side-by-side with the old Morning before the switch.
