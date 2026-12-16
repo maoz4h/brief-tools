@@ -21,7 +21,7 @@
     "local: ~/.local/state/brief-morning-date"
   ],
   "morning": "none",
-  "heartbeat": "Morning ran today: the date in ~/.local/state/brief-morning-date is today after the configured time",
+  "heartbeat": "heartbeat.md",
   "needs": [
     "brief"
   ],
