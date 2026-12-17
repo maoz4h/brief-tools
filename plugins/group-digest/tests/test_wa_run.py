@@ -299,5 +299,40 @@ class TestInbox(unittest.TestCase):
         self.assertTrue(outside.exists())
 
 
+
+
+class TestCheckTitles(unittest.TestCase):
+    class ListWA:
+        def __init__(self, titles):
+            self.titles = titles
+
+        def goto(self):
+            pass
+
+        def wait_ready(self):
+            return "ready"
+
+        def list_titles(self):
+            return self.titles
+
+    def run_check(self, chat_list, configured):
+        import contextlib
+        import io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = wa_run.check_titles(self.ListWA(chat_list), {"wa_groups": {configured: "G"}})
+        return code, out.getvalue()
+
+    def test_trailing_space_in_whatsapp_title_is_ok(self):
+        code, out = self.run_check(["Pine class only ", "Oak"], "Pine class only")
+        self.assertEqual(code, 0)
+        self.assertIn("OK: Pine class only", out)
+
+    def test_different_title_is_still_missing(self):
+        code, out = self.run_check(["Pine class only extra"], "Pine class only")
+        self.assertEqual(code, 1)
+        self.assertIn("MISSING", out)
+
+
 if __name__ == "__main__":
     unittest.main()

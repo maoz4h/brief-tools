@@ -199,3 +199,11 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: no Morning section for brief-learn's proposals yet: Morning's `Waiting PR` setting already shows that pull request, and a second section would show it twice for anyone who set that up.
 - `guard.py --learn` also allows `actions.md` (brief-learn writes marks and new actions); `/brief:remember` still can't write it.
 - Not done: a side-by-side run against an existing private brief-learn before anyone switches; the cloud routine's environment needs the brief plugin or a brief-tools checkout so the skill's files are there (setup says so).
+
+## 2026-12-17 · group-digest 1.0.1, titles ending with a space
+- Found on a dry run: a group whose WhatsApp title ends with a space was always skipped, because config titles come from markdown lines (trimmed) and the reader compared exact strings.
+- Decision: one comparison everywhere a group title is matched, `wa_browser.title_key` (Unicode NFC, then strip the ends): the allowed set, the chat-list match in `open_group` (titles now read out of the page and compared in Python, so JS and Python can't trim differently), its re-check before the click, and `wa_run.check_titles`. Still a whole-title equality, never a substring; an empty title never matches. The header re-check already used `_norm` (now NFC too).
+- Accepted: a second chat whose title differs only by spaces at its ends now counts as the same name. The pins check (`NotTheSameGroup`: the chat must hold the messages read last time) still refuses such a copy after the first night.
+- Not changed: `save_pdf`'s document-title match (both sides come from the same page).
+- Where it stopped: PR open, not merged.
+
