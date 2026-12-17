@@ -612,6 +612,210 @@ class Install(Home):
         self.assertEqual(self.cli("check-config", self.config), (0, "OK\n"))
 
 
+class RemoteOptions(unittest.TestCase):
+    """Gap 6: optional pack size and rclone request limits for remotes like Google Drive."""
+    TEXT = CFG.replace("- Drill: monthly 1", "- Drill: monthly 1\n- Remote options: pack size 64, requests per second 4, "
+                                              "drive pacer 250")
+
+    def test_none_by_default(self):
+        self.assertEqual(s.remote_options(CFG), {})
+        env = s.restic_env(CFG, {})
+        self.assertNotIn("RESTIC_PACK_SIZE", env)
+        self.assertNotIn("-o", s.backup_command(CFG, [], "restic"))
+
+    def test_read_and_valid(self):
+        self.assertEqual(s.check(self.TEXT), [])
+        self.assertEqual(s.remote_options(self.TEXT), {"pack size": 64, "requests per second": 4, "drive pacer": 250})
+
+    def test_pack_size_goes_to_the_environment(self):
+        self.assertEqual(s.restic_env(self.TEXT, {})["RESTIC_PACK_SIZE"], "64")
+
+    def test_rclone_limits_go_to_every_restic_command(self):
+        args = ("rclone.args=serve restic --stdio --b2-hard-delete --tpslimit 4 --tpslimit-burst 4 "
+                "--drive-pacer-min-sleep 250ms")
+        for cmd in (s.backup_command(self.TEXT, ["/x"], "restic"), s.forget_command(self.TEXT, "restic"),
+                    s.restic_args(self.TEXT, "restic", ["init"])):
+            self.assertEqual(cmd[1:3], ["-o", args], cmd)
+
+    def test_only_a_pack_size(self):
+        text = CFG + "\n- Remote options: pack size 32\n"
+        self.assertEqual(s.check(text), [])
+        self.assertNotIn("-o", s.backup_command(text, [], "restic"))
+        self.assertEqual(s.restic_env(text, {})["RESTIC_PACK_SIZE"], "32")
+
+    def test_bad_options_are_named(self):
+        for bad in ("pack size 500", "pack size 0", "requests per second 0", "turbo", "pack size 64; rm -rf ~",
+                    "drive pacer 99999", "pack size 64, pack size 32"):
+            problems = s.check(CFG + "\n- Remote options: %s\n" % bad)
+            self.assertTrue(any(p.startswith("Remote options") for p in problems), bad)
+
+    def test_cli_restic_args_for_the_drill_and_a_restore(self):
+        with tempfile.TemporaryDirectory() as t:
+            config = write(os.path.join(t, "safety-net.md"), self.TEXT)
+            plain = write(os.path.join(t, "plain.md"), CFG)
+            for path, want in ((config, ["-o", "rclone.args=serve restic --stdio --b2-hard-delete --tpslimit 4 "
+                                         "--tpslimit-burst 4 --drive-pacer-min-sleep 250ms", "RESTIC_PACK_SIZE=64"]),
+                               (plain, [])):
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    code = s.main(["safety_net.py", "restic-args", "--config", path], home=t)
+                self.assertEqual((code, out.getvalue().splitlines()), (0, want))
+
+    def test_dry_run_shows_them(self):
+        with tempfile.TemporaryDirectory() as t:
+            home = os.path.realpath(t)
+            os.makedirs(os.path.join(home, "Documents"))
+            config = write(os.path.join(home, "safety-net.md"), self.TEXT)
+            out = io.StringIO()
+            with redirect_stdout(out):
+                s.main(["safety_net.py", "backup", "--config", config, "--dry-run"], home=home)
+            self.assertIn("Remote options: pack size 64, requests per second 4, drive pacer 250", out.getvalue())
+            self.assertIn("--tpslimit 4", out.getvalue())
+
+
+class Alert(Home):
+    """Gap 7: after N failed nights in a row, one line through hq's notify script when hq is installed."""
+
+    def setUp(self):
+        super().setUp()
+        self.config = write(os.path.join(self.home, "Brief", "config", "safety-net.md"),
+                            CFG.replace("- Drill: monthly 1", "- Drill: monthly 1\n- Alert after: 2"))
+        self.sent = os.path.join(self.root, "sent.txt")
+        self.hq = os.path.join(self.root, "plugins", "hq")
+        write(os.path.join(self.hq, "scripts", "notify.sh"),
+              '#!/bin/sh\nprintf "%%s\\n" "$*" >> %s\necho sent\n' % self.sent)
+        write(os.path.join(self.dirs["claude"], "plugins", "installed_plugins.json"),
+              json.dumps({"plugins": {"hq@brief-tools": [{"installPath": self.hq}]}}))
+        self.fake_restic(1, "Fatal: unable to open repository\n")
+
+    def alerts(self):
+        try:
+            with open(self.sent, encoding="utf-8") as f:
+                return f.read().splitlines()
+        except OSError:
+            return []
+
+    def night(self):
+        self.cli("backup", "--config", self.config)
+        return s.parse_status(self.status())
+
+    def test_counts_failed_nights_and_alerts_once_at_the_limit(self):
+        self.assertEqual(self.night()["fails"], "1")
+        self.assertEqual(self.alerts(), [])
+        st = self.night()
+        self.assertEqual((st["fails"], st.get("alert")), ("2", "sent"))
+        self.assertEqual(len(self.alerts()), 1)
+        self.assertIn("2 nights in a row", self.alerts()[0])
+        self.assertNotIn(self.home, self.alerts()[0])
+        self.night()
+        self.assertEqual(len(self.alerts()), 1)  # not every night after
+
+    def test_a_good_night_resets_the_count(self):
+        self.night()
+        self.fake_restic(0)
+        self.assertNotIn("fails", self.night())
+        self.fake_restic(1)
+        self.assertEqual(self.night()["fails"], "1")
+        self.assertEqual(self.alerts(), [])
+
+    def test_a_week_later_it_reminds_once(self):
+        for _ in range(9):
+            self.night()
+        self.assertEqual(len(self.alerts()), 2)  # nights 2 and 9
+
+    def test_no_alert_line_means_no_alert(self):
+        write(self.config, CFG)
+        for _ in range(3):
+            self.night()
+        self.assertEqual(self.alerts(), [])
+
+    def test_without_hq_it_says_so_in_the_status_only(self):
+        os.remove(os.path.join(self.dirs["claude"], "plugins", "installed_plugins.json"))
+        self.night()
+        self.assertEqual(self.night().get("alert"), "no-hq")
+        self.assertEqual(self.alerts(), [])
+
+    def test_a_notify_script_outside_hq_is_not_run(self):
+        outside = os.path.join(self.root, "outside.sh")
+        write(outside, '#!/bin/sh\necho ran >> %s\n' % self.sent)
+        os.remove(os.path.join(self.hq, "scripts", "notify.sh"))
+        os.symlink(outside, os.path.join(self.hq, "scripts", "notify.sh"))
+        self.night()
+        self.assertEqual(self.night().get("alert"), "no-hq")
+        self.assertEqual(self.alerts(), [])
+
+    def test_bad_values_are_named(self):
+        for bad in ("0", "two", "31"):
+            self.assertTrue(any(p.startswith("Alert after") for p in s.check(CFG + "\n- Alert after: %s\n" % bad)), bad)
+        self.assertEqual(s.check(CFG + "\n- Alert after: off\n"), [])
+
+    def test_health_names_the_failed_nights(self):
+        line = s.status_line(T(2026, 12, 17, 2, 30), "FAILED", 1, T(2026, 12, 15, 2, 30), reason="restic", fails=3)
+        self.assertTrue(any("3 nights in a row" in p for p in s.health(CFG, line, T(2026, 12, 17, 9, 0))))
+
+
+class DrillMonths(unittest.TestCase):
+    """Gap 8: the drill can come due in chosen months only."""
+    D = dt.date
+
+    def test_schedule(self):
+        self.assertEqual(s.drill_schedule("monthly 1 in june, december"), ("monthly-day", 1, (6, 12)))
+        self.assertEqual(s.drill_schedule("monthly first sunday in Jun, Dec"), ("monthly-first", 6, (6, 12)))
+        self.assertEqual(s.drill_schedule("monthly 1"), ("monthly-day", 1))
+        for bad in ("monthly 1 in", "monthly 1 in smarch", "monthly 1 in june december", "off in june"):
+            self.assertIsNone(s.drill_schedule(bad), bad)
+
+    def test_slot_is_the_latest_chosen_month(self):
+        sched = s.drill_schedule("monthly 1 in june, december")
+        self.assertEqual(s.drill_slot(sched, self.D(2026, 12, 17)), self.D(2026, 12, 1))
+        self.assertEqual(s.drill_slot(sched, self.D(2027, 3, 5)), self.D(2026, 12, 1))
+        self.assertEqual(s.drill_slot(sched, self.D(2027, 6, 1)), self.D(2027, 6, 1))
+        first = s.drill_schedule("monthly first sunday in june, december")
+        self.assertEqual(s.drill_slot(first, self.D(2027, 6, 5)), self.D(2026, 12, 6))
+        self.assertEqual(s.drill_slot(first, self.D(2027, 6, 6)), self.D(2027, 6, 6))
+
+    def test_due(self):
+        text = CFG.replace("- Drill: monthly 1", "- Drill: monthly 1 in june, december")
+        self.assertEqual(s.check(text), [])
+        self.assertEqual(s.drill_due(text, "- 2026-12-02: ok\n", self.D(2027, 5, 30)), None)
+        self.assertEqual(s.drill_due(text, "- 2026-12-02: ok\n", self.D(2027, 6, 3)), (self.D(2027, 6, 1), 2))
+
+    def test_a_bad_month_list_is_named(self):
+        problems = s.check(CFG.replace("- Drill: monthly 1", "- Drill: monthly 1 in someday"))
+        self.assertTrue(any(p.startswith("Drill must") for p in problems))
+
+
+class ForgetTags(unittest.TestCase):
+    """Gap 9: an existing repository's old snapshots can follow the same keep policy."""
+    TEXT = CFG.replace("- Drill: monthly 1", "- Drill: monthly 1\n- Also forget tags: nightly")
+
+    def test_by_default_only_our_tag(self):
+        self.assertEqual(s.forget_tags(CFG), [])
+        self.assertNotIn("--group-by", s.forget_command(CFG, "restic"))
+
+    def test_also_their_tags_in_one_group(self):
+        self.assertEqual(s.check(self.TEXT), [])
+        cmd = s.forget_command(self.TEXT, "restic")
+        self.assertEqual(cmd, ["restic", "forget", "--tag", "safety-net", "--tag", "nightly", "--group-by", "host",
+                               "--keep-daily", "7", "--keep-weekly", "4", "--keep-monthly", "12", "--prune"])
+
+    def test_bad_tags_are_named(self):
+        for bad in ("--prune", "night ly", "a;b"):
+            problems = s.check(CFG + "\n- Also forget tags: %s\n" % bad)
+            self.assertTrue(any(p.startswith("Also forget tags") for p in problems), bad)
+
+
+class AllOptions(unittest.TestCase):
+    def test_the_saved_config_with_every_option_is_valid(self):
+        self.assertEqual(s.check(read("format-1-all-options.md")), [])
+
+    def test_setup_names_every_optional_line(self):
+        with open(os.path.join(PLUGIN, "commands", "setup.md"), encoding="utf-8") as f:
+            setup = f.read()
+        for key in s.OPTIONAL:
+            self.assertIn("- %s:" % key, setup)
+
+
 class Templates(unittest.TestCase):
     def test_templates_hold_only_placeholders(self):
         for name in ("lost-laptop.md", "portability.md"):

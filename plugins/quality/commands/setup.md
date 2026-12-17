@@ -8,7 +8,7 @@ Work with me one short question per message, and end each with the choices in wo
 
 ## 1. Read what you already know
 - Find my Brief the way the brief skill says. No Brief: quality needs one; offer `/brief:onboard` and stop.
-- Read `CONTEXT.md`, `config/brief.md`, `tools.md` and, if it exists, `config/quality.md`. If it exists, this is a re-run: show my current settings in a short list, ask which to change, and change only those.
+- Read `CONTEXT.md`, `config/brief.md`, `tools.md` and, if it exists, `config/quality.md`. If it exists, this is a re-run: show my current settings in a short list, ask which to change, and change only those. On a re-run, also offer once, in one message, the options in step 2.7 my config doesn't have yet.
 - On a Mac, run `quality.py tools` and show which installed tools the weekly check will look at.
 - Check that `gh` is signed in (`gh auth status`); the blind sample and the repo list need it. If not, say how (`gh auth login`, in my own terminal).
 
@@ -19,7 +19,14 @@ Work with me one short question per message, and end each with the choices in wo
 4. **Blind sample size:** how many merged pull requests to sample a week (default 5, at most 20).
 5. **Schedules:** show the defaults and ask whether to change any. Weekly check, blind sample, coverage scan: `weekly sunday`. Alignment audit: `monthly first sunday`. What's new: `weekly monday`. Each can be `off`, `daily`, `weekly <day>`, `monthly first <day>` or `monthly <1-28>`.
 6. **Results:** where in my Brief the result files go (default `docs/quality`; it must be under `docs/`).
-7. **Local checks:** "Anything you want checked weekly or monthly that no tool covers yet?" For each one, write a `### <title>` block saying what to read, what counts as wrong, and when.
+7. **Options, only where they apply** (skip each one that doesn't; a config without these lines works as before):
+   - **A check's own repos:** only if I want the blind sample, the coverage scan or the alignment audit to read fewer or other repos than `Repos` (for example a sample from my main repos only). Each gets a `<Check> repos` line; the rest read `Repos`.
+   - **Repo check:** only if I want "every repo read or skipped" more often than the weekly coverage scan: its own schedule, like `daily`. It's quiet on clean days.
+   - **Language:** only if the result files should be in another language than `config/brief.md` says.
+   - **Weekly check push:** only if the session can send push notifications and I want the weekly check's result line on my phone: `push`.
+   - **Ask fallback:** only if some of my pull requests have no `Ask:` line and I keep a work queue or a push log that names them: the Brief files to search, like `queue.md`.
+   - **What's new to inbox:** only if my `config/brief.md` names a Brief inbox and I want what's new's suggestions there too, for my own review of the inbox: `yes`.
+8. **Local checks:** "Anything you want checked weekly or monthly that no tool covers yet?" For each one, write a `### <title>` block saying what to read, what counts as wrong, and when.
 
 ## 3. Write it
 - Write `config/quality.md` in my Brief in this shape:
@@ -38,6 +45,14 @@ Work with me one short question per message, and end each with the choices in wo
       - Coverage: weekly sunday
       - Alignment: monthly first sunday
       - What's new: weekly monday
+      - Blind sample repos: <owner/repo, owner/repo>
+      - Coverage repos: <owner/repo, owner/repo>
+      - Alignment repos: <owner/repo, owner/repo>
+      - Repo check: daily
+      - Language: <language>
+      - Weekly check notify: push
+      - Ask fallback: <queue.md, log-pushes.md>
+      - What's new to inbox: yes
 
       ## Skip repos
       - <owner/repo>: <why> (<today>)
@@ -49,6 +64,7 @@ Work with me one short question per message, and end each with the choices in wo
       - Read: ...
       - Wrong: ...
 
+  The lines from `Blind sample repos` to `What's new to inbox` are optional: write only the ones I chose in step 2.7.
 - Run `quality.py check-config` on it and fix it until it prints OK. Show it to me, and fix it until I say it's right. Commit it in my Brief ("quality: setup") and push.
 - **Schedule:** one daily run, before Morning (default 06:30, my time zone from `config/brief.md`), that says "run quality". Where it runs comes from `config/brief.md`: on a Mac, a scheduled task in the Claude desktop app in my Brief folder; in the cloud, a routine on my Brief repo with `gh` access to the repos above (say that the weekly check then reads `tools.md` instead of the installed list). Never two of them; update one from an earlier setup.
 - Add a "## quality" section to my Brief's `tools.md` the way the brief skill builds it.

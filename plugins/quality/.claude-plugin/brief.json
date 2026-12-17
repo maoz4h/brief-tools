@@ -16,12 +16,14 @@
     "installed plugins, their brief.json and heartbeat files (on a Mac)",
     "merged pull requests' Ask line and diff in the repos config/quality.md names (read only)",
     "CLAUDE.md, AGENTS.md and notes files in those repos (read only)",
-    "Anthropic's own release notes and news pages (what's new)"
+    "Anthropic's own release notes and news pages (what's new)",
+    "optional: Brief files the config names on its Ask fallback line, for a pull request with no Ask line (blind sample)"
   ],
   "writes": [
     "result files under the Results folder in config/quality.md (default docs/quality/<check>/<date>.md)",
     "the last-runs file in that folder (last-runs.json)",
-    "config/quality.md (setup and remove only)"
+    "config/quality.md (setup and remove only)",
+    "optional: one file in the person's Brief inbox with what's new's suggestions (only with What's new to inbox: yes)"
   ],
   "morning": "sections/morning.md",
   "heartbeat": "heartbeat.md",

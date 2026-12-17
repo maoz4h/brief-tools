@@ -6,7 +6,8 @@ If your laptop is lost, you lose a day, not your work.
 - **A daily check.** One status line after every backup. Morning and the hq heartbeat stay silent when it's fine and tell you in one line when it's old, failed, or lost permission to read a folder.
 - **Your Claude settings in the backup.** CLAUDE.md, settings, memory, scheduled-task prompts, your own skills and the list of installed plugins, copied into the backup before each run. Anything named like a secret (tokens, credentials, keys, .env files) is left out, and so are secret-looking keys inside JSON settings.
 - **A lost-laptop page.** A template you fill in your own private Brief: what to lock first, which keys to rotate, and the order to restore in. Names only, never values.
-- **A monthly portability drill.** Walks your portability page (what depends on one vendor and what would replace it), restores one file as a test, and asks you about anything out of date.
+- **A monthly portability drill.** Walks your portability page (what depends on one vendor and what would replace it), restores one file as a test, and asks you about anything out of date. Or only in the months you pick (`monthly 1 in june, december`).
+- **Optional, when you need them:** fewer, slower uploads for a remote with request limits like Google Drive (`Remote options`); one line on your phone through hq's Telegram after a number of failed nights in a row (`Alert after`, needs `hq`); and old snapshots from an earlier backup in the same repository cleaned up by the same keep policy (`Also forget tags`).
 
 Everything about you lives in `config/safety-net.md` in your Brief: the folders, the excludes, the remote's name and the keychain item's name. The backup password stays in your keychain and your password manager; restic reads it from the keychain itself. The helper refuses folders outside your home folder and never prints a secret.
 
