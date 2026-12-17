@@ -45,6 +45,18 @@ class TestStatic(unittest.TestCase):
         with self.assertRaises(wa_browser.NotAllowed):
             wa.goto("https://example.com/")
 
+    def test_title_with_trailing_space_is_allowed_others_refused(self):
+        # the config loses a trailing space (markdown line) that the WhatsApp title keeps
+        wa = wa_browser.WA(["Pine class"])
+        self.assertIn(wa_browser.title_key("Pine class "), wa.allowed)
+        self.assertEqual(wa_browser.title_key(" Pine class \u00a0"), "Pine class")
+        self.assertEqual(wa_browser.title_key("Cafe\u0301"), wa_browser.title_key("Caf\u00e9"))  # NFC
+        for other in ("Pine classroom", "Pine", "Pine  class", "Oak class", "", " "):
+            with self.assertRaises(wa_browser.NotAllowed, msg=other):
+                wa.open_group(other)
+        with self.assertRaises(wa_browser.NotAllowed):  # a blank config title never matches a chat
+            wa_browser.WA(["  "]).open_group(" ")
+
 
 @unittest.skipUnless(CHROME, "needs Google Chrome and playwright")
 class TestInBrowser(unittest.TestCase):
@@ -113,6 +125,37 @@ class TestInBrowser(unittest.TestCase):
         try:
             self.assertTrue(wa.open_group("גן"))
             self.assertEqual(wa.header_title(), "גן")  # the name field, not the members line
+        finally:
+            wa_browser.pause = old
+
+    def _chat_list(self, names):
+        rows = "".join(f'<span title="{n}" onclick="show(\'{n}\')">{n}</span>' for n in names)
+        self.load('<style>span{display:block;height:20px}</style><div id="pane-side">' + rows +
+                  '</div><div id="main"><header></header><div id="rows"></div></div>'
+                  '<script>function show(t){document.querySelector("#main header").innerHTML='
+                  '"<span data-testid=\\"conversation-info-header-chat-title\\">"+t+"</span>"}</script>')
+
+    def test_open_group_whose_title_ends_with_a_space(self):
+        self._chat_list(["Pine class only "])
+        wa = wa_browser.WA(["Pine class only"])  # as read from the config: trimmed
+        wa.page = self.page
+        old = wa_browser.pause
+        wa_browser.pause = lambda *a: None
+        try:
+            self.assertTrue(wa.open_group("Pine class only"))
+        finally:
+            wa_browser.pause = old
+
+    def test_open_group_still_refuses_a_different_title(self):
+        self._chat_list(["Pine class only extra", "Pine class", "x Pine class only"])
+        wa = wa_browser.WA(["Pine class only"])
+        wa.page = self.page
+        old = wa_browser.pause
+        wa_browser.pause = lambda *a: None
+        try:
+            self.assertFalse(wa.open_group("Pine class only"))
+            self.assertEqual(self.page.evaluate(
+                "document.querySelector('#main header').textContent"), "")  # nothing was clicked
         finally:
             wa_browser.pause = old
 

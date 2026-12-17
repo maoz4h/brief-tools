@@ -210,3 +210,10 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Known limit: an item whose words are all short, numbers or the project's name can't be evidenced in a file; the run has to skip it or write it in more words.
 - Security review (subagent): base must be an ancestor of HEAD; tools.md's Last pushed line never counts as evidence; the id-stripping regex made linear. Known limit: a ledger edited to an older ancestor base still widens the window.
 - Where it stopped: PR open, not merged.
+## 2026-12-17 · group-digest 1.0.1, titles ending with a space
+- Found on a dry run: a group whose WhatsApp title ends with a space was always skipped, because config titles come from markdown lines (trimmed) and the reader compared exact strings.
+- Decision: one comparison everywhere a group title is matched, `wa_browser.title_key` (Unicode NFC, then strip the ends): the allowed set, the chat-list match in `open_group` (titles now read out of the page and compared in Python, so JS and Python can't trim differently), its re-check before the click, and `wa_run.check_titles`. Still a whole-title equality, never a substring; an empty title never matches. The header re-check already used `_norm` (now NFC too).
+- Accepted: a second chat whose title differs only by spaces at its ends now counts as the same name. The pins check (`NotTheSameGroup`: the chat must hold the messages read last time) still refuses such a copy after the first night.
+- Not changed: `save_pdf`'s document-title match (both sides come from the same page).
+- Where it stopped: PR open, not merged.
+

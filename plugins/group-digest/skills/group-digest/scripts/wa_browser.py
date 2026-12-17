@@ -11,6 +11,7 @@ import base64
 import hashlib
 import random
 import time
+import unicodedata
 from datetime import datetime
 from pathlib import Path
 
@@ -138,9 +139,18 @@ async (src) => {
 
 def _norm(t: str) -> str:
     """Strip direction marks and extra spaces WhatsApp may add around a name."""
+    t = unicodedata.normalize("NFC", t or "")
     for ch in "\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069":
-        t = (t or "").replace(ch, "")
+        t = t.replace(ch, "")
     return " ".join(t.split())
+
+
+def title_key(t: str | None) -> str:
+    """How two chat titles are compared: the same characters after Unicode NFC,
+    with only the whitespace around the ends removed. A config title loses a
+    trailing space (it is read from a markdown line) while WhatsApp keeps it, so
+    both sides are trimmed. Still a whole-title match: never a part of a title."""
+    return unicodedata.normalize("NFC", t or "").strip()
 
 
 def _deny_notifications_pref(profile: Path) -> None:
@@ -213,7 +223,7 @@ def pause(lo: float = 2.0, hi: float = 6.0) -> None:
 
 class WA:
     def __init__(self, allowed_titles: list[str], headless: bool = False, profile: Path = PROFILE):
-        self.allowed = set(allowed_titles)
+        self.allowed = {title_key(t) for t in allowed_titles}
         self.headless, self.profile = headless, profile
         self._pw = self.ctx = self.page = None
 
@@ -318,7 +328,8 @@ class WA:
         again after every scroll, by exact title (never built into a selector).
         A same-named copy is caught by the caller, which checks the chat holds
         the messages it read last time."""
-        if title not in self.allowed:
+        key = title_key(title)
+        if not key or key not in self.allowed:
             raise NotAllowed("not one of the listed groups")
         side = self.page.locator("#pane-side")
         side.evaluate("e => { e.scrollTop = 0; }")
@@ -327,15 +338,16 @@ class WA:
         spans = side.locator("span[title]")
         for _ in range(60):
             side.hover()
-            # positions of spans whose title is exactly this one (compared as text in the page,
-            # so emoji and quotes match exactly; nothing is built into a selector)
-            idx = side.evaluate("(e, t) => { " + _UP + """ return [...e.querySelectorAll('span[title]')]
-                .map((s, i) => (s.getAttribute('title') === t && !UP(s, 'a[href]')) ? i : -1)
-                .filter(i => i >= 0); }""", title)
+            # positions of spans whose whole title is this one (the titles are read out of the
+            # page and compared here with title_key, so emoji and quotes match exactly;
+            # nothing is built into a selector)
+            found = side.evaluate("e => { " + _UP + """ return [...e.querySelectorAll('span[title]')]
+                .map(s => UP(s, 'a[href]') ? null : s.getAttribute('title')); }""")
+            idx = [i for i, t in enumerate(found) if t is not None and title_key(t) == key]
             for i in idx[:10]:
                 el = spans.nth(i)
                 try:
-                    if el.get_attribute("title", timeout=2_000) != title:
+                    if title_key(el.get_attribute("title", timeout=2_000)) != key:
                         continue  # the list moved: look again
                     pause()
                     el.click(timeout=10_000)

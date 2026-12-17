@@ -2,6 +2,10 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-17 (1.0.1)
+A group whose WhatsApp name ends with a space is now read instead of skipped.
+- Titles are compared after trimming spaces at both ends and Unicode NFC, in the reader, its list of allowed groups and `check-titles`. Still a whole-name match: a longer, shorter or different name is refused as before.
+
 ## 2026-12-17
 group-digest is new: your kids' WhatsApp groups summed up in a few lines, calendar reminders on your yes, and your own children's photos found on your Mac.
 - Run `/group-digest:setup`: it walks you through the WhatsApp link, Google Photos, your children's reference photos and the night jobs, one step at a time.

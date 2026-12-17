@@ -357,19 +357,21 @@ def nightly(wa, cfg: dict, dry: bool = False) -> int:
 
 
 def check_titles(wa, cfg: dict) -> int:
-    """Compare each configured title with the chat list, character for character.
+    """Compare each configured title with the chat list, character for character
+    (after Unicode NFC and trimming the ends, as the reader does: title_key).
     Prints only the configured groups and, for a mismatch, the nearest title
     (nothing else from the chat list)."""
     import difflib
-    from wa_browser import _norm
+    from wa_browser import _norm, title_key
     wa.goto()
     if wa.wait_ready() != "ready":
         print("NOT_READY")
         return 1
     titles = wa.list_titles()
+    keys = {title_key(t) for t in titles}
     bad = 0
     for title, group, mode in group_list(cfg):
-        if title in titles:
+        if title_key(title) and title_key(title) in keys:
             print(f"OK: {title} ({mode})")
             continue
         bad += 1
