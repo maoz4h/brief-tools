@@ -15,6 +15,18 @@ window.TOOLS = [
   ]
  },
  {
+  "plugin": "hq",
+  "icon": "🫀",
+  "en": [
+   "A heartbeat that keeps things moving",
+   "Every hour: what's waiting on you, your meetings saved to the right project, a note before the next one. Silent when nothing changed."
+  ],
+  "he": [
+   "דופק שמזיז את העבודה",
+   "כל שעה: מה מחכה לך, הפגישות נשמרות בפרויקט הנכון, ותזכורת קצרה לפני הפגישה הבאה. שקט כשאין חדש."
+  ]
+ },
+ {
   "plugin": "worth-it",
   "icon": "🎯",
   "en": [

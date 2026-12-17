@@ -73,26 +73,26 @@ Before writing, Morning checks two things. First, that every repo she owns is ei
 The "You know" line comes from her LinkedIn connections export. A follow-up shows up only on a date she set herself, never because a reply is late. Before Morning says what state something is in (a verification, an application), it checks the live page and names the source and date: an old email only tells you where things stood on the day it was sent. If her laptop slept through 08:00, Morning runs the moment she opens it, and if it slept for days, Morning covers all of them.
 
 ### Every hour, 08:17 to 23:17 · The heartbeat
-`Step 7 · main chat loop · coming`
+`Step 7 · main chat loop · available (hq)`
 
 A short run every hour that keeps things moving and stays quiet when nothing changed:
-- merges her own pull requests that passed their checks and show a security review (never one that changes workflow files);
+- checks that each of her Brief tools is healthy, from the tool's own heartbeat file;
 - tells her when a session has been waiting on her for 30 minutes, or a scheduled run is stuck on a permission prompt;
-- moves her work queue forward: proposed, approved, in progress, done;
-- copies her Claude settings and memory to a private repo once a day, checked for secrets first;
-- reads her replies from Telegram and asks her to confirm anything that looks like a decision.
+- asks her once about each pull request that passed its checks and shows a security review ("Merge? yes or no"), and it merges only on her typed yes;
+- moves her work queue forward: proposed, approved, in progress, stuck, done;
+- runs the checks of her own she added in its settings, hourly, daily or on given days.
 
 Telegram rings only for a gate: money, anything public or sent to other people, a production deploy, a new design. Once per item, never more often than every 6 hours.
 
 ### 10:30 · A call, read from the full transcript
-`Step 8 · meetings · coming`
+`Step 8 · meetings · available (hq, optional)`
 
 Dana has a 40-minute call with Omri and Lia about pricing. At the next heartbeat, Brief reads the call's full transcript, every page to the last one. It does not use the meeting app's own summary. Summaries put people on calls they weren't on and change who owns what, so Brief only trusts the raw words.
 
 Into her Kestrel project file go one dated status line, the decisions, the next steps with their owners, and the open question. Her own task gets a "Dana to:" line: send Omri the pricing numbers. That line shows up in tomorrow's Morning under "On you". If a call has no clear project, unclear owners or money in it, Brief asks her instead of guessing. It never sends or schedules anything from a meeting. Full transcripts need the meeting app's paid plan; on a free plan Brief falls back to the summary and marks every fact from it as unchecked.
 
 ### 10:50 · Two tips on how she came across
-`Step 8 · meetings · coming`
+`Step 8 · meetings · available (hq, optional)`
 
 After it saves the call, Brief looks at Dana's own part of it: how clear she was, how long her answers ran, the questions she asked or missed, what she agreed to, and signals from Omri and Lia she didn't pick up. Her phone shows:
 
@@ -202,12 +202,12 @@ The order is the one Brief's own setup grew in. Each step works without the ones
 | 4. Inbox | Twice a day: what needs you, what to archive, filter or unsubscribe, and meeting prep. Read only. | about 45 minutes, including a locked cloud environment and a trick-email test you can't skip | `inbox-zero` | available |
 | 5. Brief learns | Your Brief keeps up with your work: at the end of a chat today; on its own twice a day once it's public. | none: it's on | `brief` (`/brief:remember`, the `brief` skill) | available; tools can already write to an inbox in the `brief` skill's format; the run on its own that reads it is coming |
 | 6. Checks | Every change to something that runs for you gets a date. On that date you hear "worse" or "same or better", and worse gets undone first. | none: it's on | `brief` | available |
-| 7. Main chat loop | An hourly heartbeat: merges, stuck runs, the work queue, a settings backup, Telegram only for gates. One voice across every tool. | not known yet | not public yet | coming |
-| 8. Meetings | Every recorded call read from its full transcript, never the summary, into the right project file, with your tasks in Morning. After a call, up to three private tips on how you came across, only when they'd help. | not known yet | not public yet | coming |
+| 7. Main chat loop | An hourly heartbeat: tool health, sessions and runs waiting on you, pull requests ready for your yes, the work queue, steps of your own, Telegram only for gates. Silent when nothing changed. | about 10 minutes: hours, repos, meetings, alerts | `hq` | available; the settings backup moves to the safety net |
+| 8. Meetings | Every recorded call read from its full transcript, never the summary, into the right project file, with your tasks in Morning. After a call, up to three private tips on how you came across, only when they'd help. | part of `hq` setup | `hq` (optional: meetings, coaching, prep) | available with a meeting-notes connector |
 | 9. Quality loop | Weekly blind sample of merged pull requests, Brief freshness, coverage scan and health check; monthly alignment audit and "what's new". | not known yet | not public yet | coming |
 | 10. Safety net | Nightly encrypted backup with a daily check, a lost-laptop page, a portability page and a twice-a-year drill. | not known yet | lesson 7 of onboarding teaches it | mostly coming |
 
-Today a friend can install steps 1, 3, 4 and 6 in full, and part of step 5. Morning is the next one to build, because it's where everything else comes together.
+Today a friend can install steps 1, 3, 4, 6, 7 and 8 in full, and parts of steps 2 and 5. The quality loop and the safety net are still to come.
 
 ## It's your roadmap
 `coming`

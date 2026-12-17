@@ -16,6 +16,11 @@
       "description": "Your daily brief in one chat message: what shipped, what each of your Brief tools found, checks that came due, and what is waiting on you. Start with /morning:setup."
     },
     {
+      "name": "hq",
+      "source": "./plugins/hq",
+      "description": "The hourly heartbeat of your Brief: checks your tools are healthy, tells you when a session or a scheduled run waits on you, moves your work queue, saves your meetings from their full transcript and preps you before meetings. Silent when nothing changed; nothing merges or sends without your yes. Start with /hq:setup."
+    },
+    {
       "name": "worth-it",
       "source": "./plugins/worth-it",
       "description": "Paste an Instagram, TikTok, YouTube, X or LinkedIn link and get Focus, Later or Skip, the real source behind the hype, and what to do with it. Reads your Brief for ideas that fit your work; your log, lessons and to-do stay in your own data folder. Start with /worth-it:setup."

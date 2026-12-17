@@ -1,0 +1,59 @@
+---
+description: Set up HQ - an hourly heartbeat for your Brief. Reads your Brief, asks only what it doesn't know, schedules the hourly run on this computer and runs it once. Run it again any time to change your answers.
+---
+
+# Set up HQ
+
+Work with me one short question per message, and end each with the choices in words. Confirm what my Brief already answers in one line instead of asking it. Never write my answers into the plugin or any public repo. The skill's instructions are `${CLAUDE_PLUGIN_ROOT}/skills/hq/SKILL.md`; the helper is `${CLAUDE_PLUGIN_ROOT}/skills/hq/hq.py`.
+
+## 1. Read what you already know
+- Find my Brief the way the brief skill says. No Brief: HQ needs one; offer `/brief:onboard` and stop.
+- HQ runs on this computer (it reads the desktop app's sessions and scheduled runs). If this session has no desktop app scheduled tasks, say so and stop.
+- Read `CONTEXT.md`, `me.md`, `config/brief.md`, `tools.md` and, if it exists, `config/hq.md`. If it exists, this is a re-run: show my current settings in a short list, ask which to change, and change only those.
+- Run `hq.py heartbeats` and show which installed tools HQ will check each hour.
+- Check which connectors this session has: a meeting-notes one (such as Granola) and a calendar.
+
+## 2. Ask only what's missing, one at a time
+1. **Hours:** when the hourly run is on (default 08:00-23:00, my time zone from `config/brief.md`).
+2. **Repos:** which of my GitHub repos to watch for pull requests ready for my yes. Offer the repos my Brief's project files name, or none.
+3. **Meetings:** only if a meeting-notes connector is connected: save each new meeting into the right project file, read from its full transcript? on or off (default on). Say that a free plan may give only the summary, and then every fact is marked unchecked.
+4. **Coaching:** only if Meetings is on: after a call, up to 3 private tips on how I came across, only when they'd help? on or off (default off).
+5. **Meeting prep:** only if a calendar is connected: a short note before a work meeting in the next 2 hours? on or off (default on).
+6. **Notify:** chat (everything stays in the chat) or telegram (a ringing alert on my phone only for something stuck or a gate, at most once per item per 6 hours). Default chat.
+   If telegram: walk me through it, one step per message. I make a bot with Telegram's BotFather and send it one message. Then I run, in my own terminal (never paste the token in the chat):
+   `security add-generic-password -a "$USER" -s brief-hq-telegram-token -w`
+   and the same with `-s brief-hq-telegram-chat` for my chat id. Each command asks for the value, so it never lands in my shell history. Then run `${CLAUDE_PLUGIN_ROOT}/scripts/notify.sh --silent "HQ is connected"` and ask whether it arrived.
+7. **Local steps:** "Anything you want checked every hour, or once a day, that no tool covers yet?" For each one, write a `### <title>` block saying what to read, what counts as wrong, when (hourly, daily, daily after HH:MM, or days of the week, optionally after HH:MM), and what to say when all is fine (usually nothing).
+
+## 3. Write it
+- Write `config/hq.md` in my Brief in this shape:
+
+      # hq config
+
+      Format: 1
+      Updated: <today>
+
+      - Hours: <HH:MM-HH:MM>
+      - Repos: <owner/repo, owner/repo> or none
+      - Meetings: on or off
+      - Coaching: on or off
+      - Meeting prep: on or off
+      - Notify: chat or telegram
+
+      ## Local steps
+
+      ### <title>
+      - When: hourly, daily, daily after HH:MM, or <days> [after HH:MM]
+      - Read: ...
+      - Wrong: ...
+      - Fine: say nothing
+
+- Run `hq.py check-config` on it and fix it until it prints OK. Show it to me, and fix it until I say it's right.
+- If my Brief has no `queue.md`, create it with the five sections `## Proposed`, `## Approved`, `## In progress`, `## Stuck`, `## Done`, each empty, and `Updated: <today>` at the top. Run `hq.py queue` on it.
+- Commit both in my Brief as one commit ("hq: setup") and push.
+- **Schedule:** one durable scheduled task in the Claude desktop app, every hour at a quiet minute (say :17), that runs "run hq" in a new short session in my Brief folder. Never two of them. If one already exists from an earlier setup, update it.
+- Add a "## hq" section to my Brief's `tools.md` the way the brief skill builds it.
+- Add one line to my Brief's `checks.md` for tomorrow: "HQ heartbeat set up · did it stay silent on quiet hours and report what was waiting · Worse = noise every hour, or something waiting that it missed".
+
+## 4. First run
+Run HQ now, as the skill says, as if I had asked ("run hq"), and show the result. If it found nothing, say that a quiet run sends nothing, so silence is the normal case.
