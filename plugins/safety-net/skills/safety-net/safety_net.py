@@ -26,6 +26,9 @@ No secret ever passes through this file: restic reads its password from the keyc
         removes the plist and the script copy; keeps the status, the log, the settings copy and the backup
   safety_net.py init --config <config>
         creates the encrypted restic repository on the remote (once, at setup)
+  safety_net.py restic-args --config <config>
+        prints the options every restic command needs for this config (the rclone limits), one per line,
+        and the RESTIC_PACK_SIZE to set, so a drill or a restore runs restic the way the backup does
 """
 import datetime as dt
 import fnmatch
@@ -43,6 +46,15 @@ LABEL = "com.brief-tools.safety-net"
 TAG = "safety-net"
 REQUIRED = ["Remote", "Remote folder", "Password item", "Time", "Max age", "Keep", "Settings copy",
             "Lost-laptop page", "Portability page", "Drill", "Drill log"]
+OPTIONAL = ["Remote options", "Alert after", "Also forget tags"]  # a config without them works as before
+MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+          "november", "december"]
+# Remote options: name -> (low, high). Pack size in MiB (restic), requests per second and the Drive pacer's
+# minimum sleep in milliseconds (rclone, through restic's rclone.args).
+REMOTE_OPTIONS = {"pack size": (4, 128), "requests per second": (1, 100), "drive pacer": (1, 10000)}
+RCLONE_DEFAULT = "serve restic --stdio --b2-hard-delete"  # restic's own default rclone.args
+TAG_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
+ALERT_EVERY = 7  # after the first alert, one more each week while it keeps failing
 DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 SYSTEM_PATH = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]  # what launchd gives; restic needs `security`
 STATES = ("OK", "PARTIAL", "FAILED")
@@ -116,9 +128,30 @@ def _day(word):
     return DAYS.index(match[0]) if len(match) == 1 else None
 
 
+def _month(word):
+    match = [m for m in MONTHS if len(word) >= 3 and m.startswith(word)]
+    return MONTHS.index(match[0]) + 1 if len(match) == 1 else None
+
+
 def drill_schedule(raw):
-    """'off' -> ('off',); 'monthly 1' -> ('monthly-day', 1) (1-28); 'monthly first sunday' -> ('monthly-first', 6)."""
-    words = (raw or "").strip().lower().split()
+    """'off' -> ('off',); 'monthly 1' -> ('monthly-day', 1) (1-28); 'monthly first sunday' -> ('monthly-first', 6).
+    A monthly schedule may end with 'in <month>, <month>': then the months come third, as a sorted tuple
+    ('monthly 1 in june, december' -> ('monthly-day', 1, (6, 12)))."""
+    text = (raw or "").strip().lower()
+    m = re.fullmatch(r"(monthly .*?)\s+in\s+(.*)", text)
+    if m:
+        base = drill_schedule(m.group(1))
+        months = set()
+        for part in m.group(2).split(","):
+            words = part.split()
+            n = _month(words[0]) if len(words) == 1 else None
+            if n is None:
+                return None
+            months.add(n)
+        if not base or base[0] == "off" or not months:
+            return None
+        return base + (tuple(sorted(months)),)
+    words = text.split()
     if words == ["off"]:
         return ("off",)
     if len(words) == 2 and words[0] == "monthly" and re.fullmatch(r"\d{1,2}", words[1]):
@@ -139,13 +172,73 @@ def _first_weekday(month_start, wd):
 
 
 def drill_slot(sched, today):
-    """The latest drill day on or before today; None when off or unreadable."""
+    """The latest drill day on or before today, in one of the schedule's months when it names any; None when
+    off or unreadable."""
     if not sched or sched[0] == "off":
         return None
-    if sched[0] == "monthly-day":
-        return today.replace(day=sched[1]) if today.day >= sched[1] else _prev_month(today).replace(day=sched[1])
-    s = _first_weekday(today.replace(day=1), sched[1])
-    return s if s <= today else _first_weekday(_prev_month(today), sched[1])
+    months = sched[2] if len(sched) > 2 else None
+    month = today.replace(day=1)
+    for _ in range(25):
+        if sched[0] == "monthly-day":
+            s = month.replace(day=sched[1])
+        else:
+            s = _first_weekday(month, sched[1])
+        if s <= today and (months is None or s.month in months):
+            return s
+        month = _prev_month(month)
+    return None
+
+
+def remote_options(text):
+    """{option: number} from '- Remote options:', {} when there's no line or it can't be read."""
+    return _remote_options(field(text, "Remote options")) or {}
+
+
+def _remote_options(raw):
+    """{option: number}, {} for no line, None when unreadable (unknown option, out of range, or twice)."""
+    if raw is None or not raw.strip():
+        return {}
+    out = {}
+    for part in raw.split(","):
+        m = re.fullmatch(r"\s*([a-z ]+?)\s+(\d{1,5})\s*", part.lower())
+        if not m or m.group(1) not in REMOTE_OPTIONS or m.group(1) in out:
+            return None
+        low, high = REMOTE_OPTIONS[m.group(1)]
+        if not low <= int(m.group(2)) <= high:
+            return None
+        out[m.group(1)] = int(m.group(2))
+    return out
+
+
+def rclone_args(text):
+    """restic's '-o rclone.args=...' value when the config limits rclone, else None (restic's default holds)."""
+    opts = remote_options(text)
+    extra = ""
+    if "requests per second" in opts:
+        extra += " --tpslimit %d --tpslimit-burst %d" % (opts["requests per second"], opts["requests per second"])
+    if "drive pacer" in opts:
+        extra += " --drive-pacer-min-sleep %dms" % opts["drive pacer"]
+    return "rclone.args=" + RCLONE_DEFAULT + extra if extra else None
+
+
+def restic_args(text, restic, rest):
+    """[restic, (-o rclone.args=... when set), *rest]: every restic command goes through here."""
+    extra = rclone_args(text)
+    return [restic] + (["-o", extra] if extra else []) + list(rest)
+
+
+def forget_tags(text):
+    """Other tags whose snapshots follow the same keep policy (an older backup in the same repository)."""
+    raw = field(text, "Also forget tags")
+    if not raw or raw.strip().lower() == "none":
+        return []
+    return [t.strip() for t in raw.split(",") if t.strip()]
+
+
+def alert_after(text):
+    """Failed nights in a row before one alert through hq's notify script; None when off or missing."""
+    raw = (field(text, "Alert after") or "").strip().lower()
+    return int(raw) if re.fullmatch(r"\d{1,2}", raw) and 1 <= int(raw) <= 30 else None
 
 
 def _brief_rel(raw):
@@ -214,7 +307,17 @@ def check(text):
             problems.append("%s must be a path inside the Brief, like docs/portability.md" % key)
     v = field(text, "Drill")
     if v and drill_schedule(v) is None:
-        problems.append("Drill must be off, monthly <1-28> or monthly first <day>")
+        problems.append("Drill must be off, monthly <1-28> or monthly first <day>, and may end with "
+                        "'in <month>, <month>'")
+    if _remote_options(field(text, "Remote options")) is None:
+        problems.append("Remote options must look like: pack size 64, requests per second 4, drive pacer 250 "
+                        "(each at most once; pack size 4-128, requests 1-100, pacer 1-10000 ms)")
+    v = field(text, "Alert after")
+    if v is not None and v.strip().lower() != "off" and alert_after(text) is None:
+        problems.append("Alert after must be off or a number of failed nights, 1 to 30")
+    for t in forget_tags(text):
+        if not TAG_NAME.fullmatch(t):
+            problems.append("Also forget tags: '%s' must be a restic tag: letters, numbers, ., - and _" % t)
     if _section(text, "Folders") is None:
         problems.append("no '## Folders' heading")
     elif not folders(text):
@@ -284,6 +387,9 @@ def restic_env(text, base=None):
     env["RESTIC_REPOSITORY"] = repository(text)
     env["RESTIC_PASSWORD_COMMAND"] = password_command(text)
     env.pop("RESTIC_PASSWORD", None)  # only the keychain, never a password in the environment
+    pack = remote_options(text).get("pack size")
+    if pack:
+        env["RESTIC_PACK_SIZE"] = str(pack)
     return env
 
 
@@ -309,16 +415,91 @@ def tool_dirs(restic="restic"):
 
 
 def backup_command(text, paths, restic="restic"):
-    cmd = [restic, "backup"] + list(paths)
+    cmd = restic_args(text, restic, ["backup"] + list(paths))
     cmd += ["--exclude=" + e for e in excludes(text)]
     return cmd + ["--exclude-caches", "--one-file-system", "--tag", TAG]
 
 
-def forget_command(text, restic="restic"):
-    cmd = [restic, "forget", "--tag", TAG]
+def forget_command(text, restic="restic", merge=False):
+    """Cleans up old snapshots by the Keep policy, our tag only. With merge (only once the old backup has
+    stopped, see old_job_stopped), the 'Also forget tags' snapshots join ours in one group per host, so they age
+    out as new ones arrive. Merging while the old job still runs would make keep-daily keep one snapshot a day
+    across both jobs and delete the other job's every day."""
+    cmd = restic_args(text, restic, ["forget", "--tag", TAG])
+    others = also_tags(text) if merge else []
+    for t in others:
+        cmd += ["--tag", t]
+    if others:
+        cmd += ["--group-by", "host"]
     for kind, n in keep(field(text, "Keep")) or []:
         cmd += ["--keep-%s" % kind, str(n)]
     return cmd + ["--prune"]
+
+
+def also_tags(text):
+    """The valid 'Also forget tags', without our own."""
+    return [t for t in forget_tags(text) if TAG_NAME.fullmatch(t) and t != TAG]
+
+
+def snapshots_command(text, restic="restic"):
+    """Lists our snapshots and the older tags' ones as JSON, to see whether the old backup has stopped."""
+    cmd = restic_args(text, restic, ["snapshots", "--json", "--tag", TAG])
+    for t in also_tags(text):
+        cmd += ["--tag", t]
+    return cmd
+
+
+RESTIC_TIME = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d+))?(Z|[+-]\d\d:\d\d)")
+
+
+def _snapshot_time(raw):
+    m = RESTIC_TIME.fullmatch(raw) if isinstance(raw, str) else None
+    if not m:
+        return None
+    frac = (m.group(2) or "")[:6].ljust(6, "0")
+    zone = "+00:00" if m.group(3) == "Z" else m.group(3)
+    try:
+        return dt.datetime.fromisoformat("%s.%s%s" % (m.group(1), frac, zone))
+    except ValueError:
+        return None
+
+
+def oldest_ours(snapshots_json):
+    """The date (YYYY-MM-DD, in the snapshot's own time zone) of our oldest snapshot, or None."""
+    try:
+        snaps = json.loads(snapshots_json)
+    except (TypeError, ValueError):
+        return None
+    times = [_snapshot_time(x.get("time")) for x in snaps if isinstance(x, dict)
+             and isinstance(x.get("tags"), list) and TAG in x["tags"]] if isinstance(snaps, list) else []
+    times = [t for t in times if t is not None]
+    return min(times).date().isoformat() if times else None
+
+
+def old_job_stopped(snapshots_json, others):
+    """True only when there is a snapshot of ours and no snapshot with one of the other tags is newer than our
+    oldest one: the old backup has stopped. Anything unreadable counts as still running (nothing is merged)."""
+    try:
+        snaps = json.loads(snapshots_json)
+    except (TypeError, ValueError):
+        return False
+    if not isinstance(snaps, list):
+        return False
+    ours, theirs = [], []
+    for snap in snaps:
+        tags = snap.get("tags") if isinstance(snap, dict) else None
+        if not isinstance(tags, list):
+            return False
+        mine, old = TAG in tags, any(t in tags for t in others)
+        if not (mine or old):
+            continue
+        when = _snapshot_time(snap.get("time"))
+        if when is None:
+            return False
+        (ours if mine else theirs).append(when)
+    if not ours:
+        return False
+    return all(t <= min(ours) for t in theirs)
 
 
 # ---------- settings copy ----------
@@ -476,6 +657,30 @@ def _file_hash(path):
         return None
 
 
+OVERLAP_DAYS = 14  # the old backup may keep running this long after our first snapshot, as a planned overlap
+
+
+def overlap_day(st, now):
+    """Which day of the planned overlap this is (1 = the day of our oldest snapshot), or None when it is over or
+    the start date is missing or unreadable."""
+    try:
+        since = dt.date.fromisoformat(st.get("old-since", ""))
+    except ValueError:
+        return None
+    day = (now.date() - since).days + 1
+    return day if 1 <= day <= OVERLAP_DAYS else None
+
+
+def notes(status_text, now):
+    """[plain notes] from the last status line: things to know that aren't problems."""
+    st = parse_status(((status_text or "").strip().splitlines() or [""])[-1])
+    day = overlap_day(st, now) if st and st.get("old-backup") == "running" else None
+    if day:
+        return ["old backup still running (day %d of a %d-day overlap); its snapshots are kept until it stops"
+                % (day, OVERLAP_DAYS)]
+    return []
+
+
 def health(text, status_text, now, plist_exists=True, copy_hash=None, own_hash=None):
     """[problem lines] for the backup; [] means OK."""
     out = []
@@ -500,6 +705,8 @@ def health(text, status_text, now, plist_exists=True, copy_hash=None, own_hash=N
             out.append("last good backup %d hours ago (limit %d)" % (hours, max_age))
     if st["state"] == "FAILED":
         out.append("last backup failed (exit %d, %s); details in the log" % (st["exit"], st.get("reason", "restic")))
+        if re.fullmatch(r"\d+", st.get("fails", "")) and int(st["fails"]) >= 2:
+            out.append("the backup failed %s nights in a row" % st["fails"])
     if st.get("denied", "0") != "0":
         out.append("%s files or folders could not be read (permission denied): restic may have lost Full Disk "
                    "Access" % st["denied"])
@@ -509,6 +716,10 @@ def health(text, status_text, now, plist_exists=True, copy_hash=None, own_hash=N
         out.append("%s folders were refused: they lead outside your home folder" % st["refused"])
     if st.get("missing", "0") != "0":
         out.append("%s folders in your config don't exist" % st["missing"])
+    if st.get("old-backup") == "running" and overlap_day(st, now) is None:
+        out.append("old backup still running after %d days; unload it so old snapshots get managed" % OVERLAP_DAYS)
+    elif st.get("old-backup") == "unchecked":
+        out.append("couldn't list the snapshots to see whether the old backup stopped; its snapshots are kept")
     if st.get("prune") == "failed":
         out.append("old snapshots weren't cleaned up; the backup itself is fine")
     if st.get("settings") == "failed":
@@ -531,6 +742,17 @@ def _run(cmd, env, log):
     return code, out
 
 
+def _capture(cmd, env, log):
+    """Runs cmd and returns (exit code, its standard output); only the exit code goes to the log."""
+    try:
+        p = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=3600)
+        out, code = p.stdout.decode("utf-8", "replace"), p.returncode
+    except (OSError, subprocess.TimeoutExpired):
+        out, code = "", 127
+    log.write("snapshots: exit %d\n" % code)
+    return code, out
+
+
 def _write(path, text):
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     tmp = path + ".tmp"
@@ -547,6 +769,65 @@ def _read(path):
         return ""
 
 
+def hq_notify(claude):
+    """The installed hq plugin's notify script, or None: no hq, or a script that resolves outside hq's own
+    folder (symlinks followed). Found the way Morning and hq find plugin files."""
+    try:
+        with open(os.path.join(claude, "plugins", "installed_plugins.json"), encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    plugins = data.get("plugins", data) if isinstance(data, dict) else None
+    if not isinstance(plugins, dict):
+        return None
+    for key in sorted(plugins, key=str):
+        if str(key).split("@")[0].lower() != "hq":
+            continue
+        installs = plugins[key]
+        for inst in installs if isinstance(installs, list) else [installs]:
+            root = inst.get("installPath") if isinstance(inst, dict) else None
+            if not isinstance(root, str) or not root:
+                continue
+            script = os.path.realpath(os.path.join(root, "scripts", "notify.sh"))
+            if _inside(script, root) and os.path.isfile(script):
+                return script
+    return None
+
+
+def send_alert(claude, text, log):
+    """Runs hq's notify script with one line. Returns sent, no-token, failed or no-hq. The token stays in the
+    person's keychain: the script reads it itself, and it never passes through here."""
+    script = hq_notify(claude)
+    if script is None:
+        return "no-hq"
+    try:
+        p = subprocess.run(["/bin/sh", script, text], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
+        out = p.stdout.decode("utf-8", "replace").strip()
+    except (OSError, subprocess.TimeoutExpired):
+        out = ""
+    result = "sent" if out.startswith("sent") else "no-token" if out.startswith("no-token") else "failed"
+    log.write("alert: %s\n" % result)
+    return result
+
+
+def _finish(text, dirs, now, state, code, last_ok, old, log, **extra):
+    """The status line for this night, with the count of failed nights in a row; sends the alert when the
+    count reaches 'Alert after', and once a week after that while it keeps failing."""
+    if state == "FAILED":
+        prev = 0
+        if old and old["state"] == "FAILED":  # a failed night from before this count started counts as one
+            raw = old.get("fails", "")
+            prev = int(raw) if re.fullmatch(r"\d{1,5}", raw) else 1
+        fails = prev + 1
+        extra["fails"] = fails
+        limit = alert_after(text)
+        if limit and fails >= limit and (fails - limit) % ALERT_EVERY == 0:
+            msg = ("safety-net: the nightly backup failed %d nights in a row (exit %d). The log is "
+                   "~/Library/Logs/brief-safety-net.log. Reply in the Claude app." % (fails, code))
+            extra["alert"] = send_alert(dirs["claude"], msg, log)
+    return status_line(now, state, code, last_ok, **extra)
+
+
 def run_backup(text, home, dirs, restic="restic", now=None, base_env=None):
     """The nightly run. Returns the status line it wrote."""
     now = now or dt.datetime.now()
@@ -559,7 +840,7 @@ def run_backup(text, home, dirs, restic="restic", now=None, base_env=None):
         problems = check(text)
         if problems:
             log.write("config problems: %d (run check-config)\n" % len(problems))
-            line = status_line(now, "FAILED", 2, last_ok, reason="config")
+            line = _finish(text, dirs, now, "FAILED", 2, last_ok, old, log, reason="config")
             _write(status_path, line + "\n")
             return line
         paths, missing, refused = resolve_folders(text, home)
@@ -577,7 +858,7 @@ def run_backup(text, home, dirs, restic="restic", now=None, base_env=None):
                 log.write("settings copy failed: %s\n" % e)
                 extra["settings"] = "failed"
         if not paths:
-            line = status_line(now, "FAILED", 2, last_ok, reason="no-folders", **extra)
+            line = _finish(text, dirs, now, "FAILED", 2, last_ok, old, log, reason="no-folders", **extra)
             _write(status_path, line + "\n")
             return line
         env = restic_env(text, base_env)
@@ -585,13 +866,25 @@ def run_backup(text, home, dirs, restic="restic", now=None, base_env=None):
         denied = len(re.findall(r"operation not permitted|permission denied", out, re.I))
         if code in (0, 3):
             last_ok = now
-            pcode, _ = _run(forget_command(text, restic), env, log)
+            merge = False
+            others = also_tags(text)
+            if others:
+                scode, listing = _capture(snapshots_command(text, restic), env, log)
+                if scode != 0:
+                    extra["old-backup"] = "unchecked"
+                elif old_job_stopped(listing, others):
+                    merge = True
+                else:
+                    extra["old-backup"] = "running"
+                    extra["old-since"] = oldest_ours(listing)
+                    log.write("old backup still running; its snapshots are kept until it stops\n")
+            pcode, _ = _run(forget_command(text, restic, merge), env, log)
             if pcode != 0:
                 extra["prune"] = "failed"
             state = "OK" if code == 0 and not refused and not denied else "PARTIAL"
             line = status_line(now, state, code, last_ok, denied=denied, **extra)
         else:
-            line = status_line(now, "FAILED", code, last_ok, reason="restic", denied=denied, **extra)
+            line = _finish(text, dirs, now, "FAILED", code, last_ok, old, log, reason="restic", denied=denied, **extra)
         log.write("=== %s backup done: %s\n" % (dt.datetime.now().strftime("%Y-%m-%d %H:%M"), line))
     _write(status_path, line + "\n")
     return line
@@ -710,6 +1003,8 @@ def main(argv, home=None, dirs=None, restic="restic"):
                 return 1
             paths, missing, refused = resolve_folders(text, home)
             print("Repository: %s" % repository(text))
+            if field(text, "Remote options"):
+                print("Remote options: %s" % field(text, "Remote options"))
             print("Folders: %d (missing %d, refused %d)" % (len(paths), missing, refused))
             for p in paths:
                 print("- " + _home_rel(p, home))
@@ -751,7 +1046,11 @@ def main(argv, home=None, dirs=None, restic="restic"):
             problems.append("the nightly script is missing, so the backup can't start: run /safety-net:setup")
         problems += health(text, _read(os.path.join(dirs["state"], "status")), now, scheduled,
                            _file_hash(copy), _file_hash(os.path.abspath(__file__)))
-        print("OK" if not problems else "\n".join("PROBLEM: " + p for p in problems))
+        if problems:
+            print("\n".join("PROBLEM: " + p for p in problems))
+        else:
+            print("\n".join(["OK"] + ["NOTE: " + n for n in
+                                       notes(_read(os.path.join(dirs["state"], "status")), now)]))
         return 1 if problems else 0
     if cmd in ("drill-due", "drill-record") and config and _opt(argv, "--brief"):
         try:
@@ -816,12 +1115,19 @@ def main(argv, home=None, dirs=None, restic="restic"):
             os.remove(p)
         print("removed: " + (", ".join(_home_rel(p, home) for p in found) or "nothing"))
         return 0
+    if cmd == "restic-args" and config:
+        for arg in restic_args(text, "", [])[1:]:
+            print(arg)
+        pack = remote_options(text).get("pack size")
+        if pack:
+            print("RESTIC_PACK_SIZE=%d" % pack)
+        return 0
     if cmd == "init" and config:
         problems = check(text)
         if problems:
             print("\n".join("PROBLEM: " + p for p in problems))
             return 1
-        r = subprocess.run([restic, "init"], env=restic_env(text))
+        r = subprocess.run(restic_args(text, restic, ["init"]), env=restic_env(text))
         return r.returncode
     print(__doc__)
     return 2

@@ -2,6 +2,14 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-17 (1.1.0)
+safety-net 1.1.0: options for setups that need more, each off until you set it.
+- `Remote options`: bigger packs and fewer requests for remotes with limits, like Google Drive.
+- `Alert after`: one line on your phone through hq's Telegram after that many failed nights in a row, then once a week while it keeps failing.
+- `Drill` can name months: `monthly 1 in june, december`.
+- `Also forget tags`: an older backup's snapshots in the same repository follow the same Keep policy, once that backup has stopped. While it still runs, its snapshots are kept; the daily check says so as a note for 14 days, then as a problem.
+- Your config keeps working as it is (still format 1). Run `/safety-net:setup` again to add any of these and refresh the nightly script.
+
 ## 2026-12-17
 safety-net is new: a nightly encrypted backup of the folders you choose to your own cloud drive, a daily check, your Claude settings in the backup, a lost-laptop page and a monthly portability drill.
 - Run `/safety-net:setup` to choose the folders and the remote, and to schedule the backup.

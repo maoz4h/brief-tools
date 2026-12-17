@@ -19,6 +19,11 @@
         and GONE (in the config, not in the list) lines, or "clean"
   quality.py tools [--plugins <installed_plugins.json>]
         prints "<plugin> <brief.json> <heartbeat file or none>" for each installed plugin with a manifest
+  quality.py settings --config <config/quality.md> --id <check>
+        prints what one check runs with: its repos, the report language, and its own options
+  quality.py ask --config <config/quality.md> --brief <Brief folder> --pr owner/repo#12
+        reads the pull request body on stdin; prints "body: <ask>", "file <path> line <n>: <line>" (a line
+        naming the pull request in a file on the config's Ask fallback line) or "none"
 """
 import datetime as dt
 import json
@@ -34,8 +39,17 @@ CHECKS = [  # (id, config key)
     ("coverage", "Coverage"),
     ("alignment", "Alignment"),
     ("whats-new", "What's new"),
+    ("repo-check", "Repo check"),  # optional: off when the line is missing
 ]
-REQUIRED = ["Results", "Repos", "Repo owners", "Blind sample size"] + [key for _, key in CHECKS]
+OPTIONAL_CHECKS = {"Repo check"}
+REQUIRED = ["Results", "Repos", "Repo owners", "Blind sample size"] + \
+    [key for _, key in CHECKS if key not in OPTIONAL_CHECKS]
+# Checks that read repos, and the optional line that gives one of them its own list (else it reads Repos).
+REPO_LISTS = {"blind-sample": "Blind sample repos", "coverage": "Coverage repos", "alignment": "Alignment repos",
+              "repo-check": "Coverage repos"}
+OPTIONAL = ["Blind sample repos", "Coverage repos", "Alignment repos", "Repo check", "Language",
+            "Weekly check notify", "Ask fallback", "What's new to inbox"]
+NOTIFY = ("off", "push")
 DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 MAX_SAMPLE = 20
 MAX_PICK = 50
@@ -169,6 +183,79 @@ def skip_repos(text):
     return out
 
 
+def check_repos(text, cid):
+    """The repos a check reads: its own '- <Check> repos:' line when there is one, else Repos."""
+    own = field(text, REPO_LISTS.get(cid, "")) if cid in REPO_LISTS else None
+    return repo_list(own if own is not None else field(text, "Repos"))
+
+
+def all_repos(text):
+    """Every repo any check reads, once, in the order first named."""
+    out = []
+    for r in repo_list(field(text, "Repos")) + [r for key in sorted(set(REPO_LISTS.values()))
+                                                for r in repo_list(field(text, key))]:
+        if r.lower() not in [o.lower() for o in out]:
+            out.append(r)
+    return out
+
+
+def language(text, cid=None):
+    """The report language: the check's own '- <Check> language:' line, else '- Language:', else None (then
+    config/brief.md's language holds)."""
+    key = dict(CHECKS).get(cid)
+    own = (field(text, key + " language") or "").strip() if key else ""
+    return own or (field(text, "Language") or "").strip() or None
+
+
+def weekly_notify(text):
+    return (field(text, "Weekly check notify") or "off").strip().lower()
+
+
+def whats_new_inbox(text):
+    return (field(text, "What's new to inbox") or "").strip().lower() == "yes"
+
+
+def _brief_rel(raw):
+    """A relative path inside the Brief (no leading /, no ~, no '..'), or None."""
+    raw = (raw or "").strip()
+    if not raw or raw.startswith(("/", "~")) or "\\" in raw:
+        return None
+    if any(p in ("", ".", "..") for p in raw.split("/")):
+        return None
+    return raw if re.fullmatch(r"[A-Za-z0-9._/-]+", raw) else None
+
+
+def ask_fallback(text):
+    """The Brief files to search for a pull request with no Ask line, from '- Ask fallback:'."""
+    return repo_list(field(text, "Ask fallback"))
+
+
+ASK = re.compile(r"^\W*ask\W*:\**\s*(.+?)\s*$", re.I | re.M)
+
+
+def ask_line(body):
+    """The text of the body's 'Ask:' line (also '**Ask:**'), or None."""
+    m = ASK.search(body or "")
+    return m.group(1).strip() if m and m.group(1).strip() else None
+
+
+def ask_from_files(files, repo, number):
+    """(path, line number, line) for the first line, in the files' order, that names the pull request: its
+    URL, 'owner/repo#N' or 'repo#N', or '#N' on a line that names the repo. None when no line does."""
+    owner, name = repo.split("/", 1)
+    n = r"%d(?!\d)" % number
+    url = re.compile(r"github\.com/%s/%s/pull/%s" % (re.escape(owner), re.escape(name), n), re.I)
+    full = re.compile(r"(?<![\w./-])(%s/)?%s#%s" % (re.escape(owner), re.escape(name), n), re.I)
+    named = re.compile(r"(?<![\w.-])%s(?![\w-])" % re.escape(name), re.I)
+    bare = re.compile(r"(?<![\w/])#%s" % n)
+    for path, text in files:
+        for i, line in enumerate((text or "").splitlines(), 1):
+            if url.search(line) or full.search(line) or (named.search(line) and bare.search(line)):
+                item = re.sub(r"^\s*[-*]\s+", "", line).strip()
+                return path, i, item if len(item) <= 300 else item[:297] + "..."
+    return None
+
+
 def check(text):
     problems = []
     fmt = config_format(text)
@@ -181,9 +268,22 @@ def check(text):
             problems.append("no '- %s:' line" % key)
     if field(text, "Results") and results_dir(text) is None:
         problems.append("Results must be a folder under docs/ in the Brief, like docs/quality")
-    for r in repo_list(field(text, "Repos")):
-        if not REPO.fullmatch(r):
-            problems.append("Repos: '%s' is not owner/repo" % r)
+    for key in ["Repos"] + sorted(set(REPO_LISTS.values())):
+        for r in repo_list(field(text, key)):
+            if not REPO.fullmatch(r):
+                problems.append("%s: '%s' is not owner/repo" % (key, r))
+    for key in ["Language"] + [k + " language" for _, k in CHECKS]:
+        lang = field(text, key)
+        if lang is not None and not re.fullmatch(r"[A-Za-z][A-Za-z -]{1,30}", lang):
+            problems.append("%s must be a language name, like English or Hebrew" % key)
+    if field(text, "Weekly check notify") is not None and weekly_notify(text) not in NOTIFY:
+        problems.append("Weekly check notify must be off or push")
+    v = field(text, "What's new to inbox")
+    if v is not None and v.strip().lower() not in ("yes", "no"):
+        problems.append("What's new to inbox must be yes or no")
+    for f in ask_fallback(text):
+        if _brief_rel(f) is None:
+            problems.append("Ask fallback: '%s' must be a file inside the Brief, like queue.md" % f)
     for o in repo_list(field(text, "Repo owners")):
         if not re.fullmatch(r"[A-Za-z0-9-]+", o):
             problems.append("Repo owners: '%s' is not a GitHub account name" % o)
@@ -312,11 +412,11 @@ def stale(text, today, days=30, skip=("closed decisions",)):
 def repos_report(text, listed):
     """(new, gone): repos the person has that are neither in Repos nor under Skip repos, and repos in the
     config that aren't in the list any more. Names compare in any case."""
-    known = {r.lower() for r in repo_list(field(text, "Repos"))} | {r.lower() for r in skip_repos(text)}
+    known = {r.lower() for r in all_repos(text)} | {r.lower() for r in skip_repos(text)}
     have = {l.strip().lower(): l.strip() for l in listed if REPO.fullmatch(l.strip() or "-")}
     new = sorted(have[k] for k in have if k not in known)
     owners = {o.lower() for o in repo_list(field(text, "Repo owners"))}
-    gone = sorted(r for r in repo_list(field(text, "Repos")) + list(skip_repos(text))
+    gone = sorted(r for r in all_repos(text) + list(skip_repos(text))
                   if r.lower() not in have and r.split("/")[0].lower() in owners)
     return new, gone
 
@@ -469,6 +569,40 @@ def main(argv, stdin=None):
         if not new and not gone:
             print("clean")
         return 1 if new or gone else 0
+    if cmd == "settings" and _opt(argv, "--config") and _opt(argv, "--id"):
+        text, cid = _read(_opt(argv, "--config")), _opt(argv, "--id")
+        if cid not in {c for c, _, _ in all_checks(text) if c}:
+            print("PROBLEM: unknown check; quality.py due lists each check by name")
+            return 2
+        if cid in REPO_LISTS:
+            print("repos: %s" % (", ".join(check_repos(text, cid)) or "none"))
+        print("language: %s" % (language(text, cid) or "as config/brief.md says"))
+        if cid == "weekly-check":
+            print("notify: %s" % weekly_notify(text))
+        if cid == "whats-new":
+            print("inbox: %s" % ("yes" if whats_new_inbox(text) else "no"))
+        if cid == "blind-sample":
+            print("ask fallback: %s" % (", ".join(ask_fallback(text)) or "none"))
+        return 0
+    if cmd == "ask" and _opt(argv, "--config") and _opt(argv, "--brief") and _opt(argv, "--pr"):
+        m = re.fullmatch(r"(%s)#(\d{1,7})" % REPO.pattern, _opt(argv, "--pr"))
+        if not m:
+            print("PROBLEM: --pr must look like owner/repo#12")
+            return 2
+        found = ask_line(stdin.read())
+        if found:
+            print("body: %s" % found)
+            return 0
+        brief = os.path.realpath(os.path.expanduser(_opt(argv, "--brief")))
+        files = []
+        for rel in ask_fallback(_read(_opt(argv, "--config"))):
+            rel = _brief_rel(rel)
+            want = os.path.join(brief, rel) if rel else None
+            if want and os.path.realpath(want) == want and os.path.isfile(want):
+                files.append((rel, _read(want)))
+        hit = ask_from_files(files, m.group(1), int(m.group(2)))
+        print("file %s line %d: %s" % hit if hit else "none")
+        return 0
     if cmd == "tools":
         plugins = _opt(argv, "--plugins", "~/.claude/plugins/installed_plugins.json")
         for name, (manifest, hb) in sorted(installed_tools(_read(plugins)).items()):

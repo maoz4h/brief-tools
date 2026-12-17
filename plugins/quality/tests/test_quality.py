@@ -549,6 +549,216 @@ class Tools(unittest.TestCase):
             self.assertTrue(lines[1].startswith("newsletter ") and lines[1].endswith(" none"))
 
 
+class PerCheckRepos(unittest.TestCase):
+    """Gap 1: a check can read its own repo list; without one it reads Repos, as before."""
+    TEXT = CFG.replace("- Blind sample size: 5",
+                       "- Blind sample size: 5\n- Blind sample repos: dana-example/kestrel-app")
+
+    def test_a_config_without_lists_uses_repos_for_every_check(self):
+        for cid in ("blind-sample", "coverage", "alignment"):
+            self.assertEqual(q.check_repos(CFG, cid), ["dana-example/kestrel-site", "dana-example/kestrel-app"])
+
+    def test_a_check_with_its_own_list_reads_only_it(self):
+        self.assertEqual(q.check(self.TEXT), [])
+        self.assertEqual(q.check_repos(self.TEXT, "blind-sample"), ["dana-example/kestrel-app"])
+        self.assertEqual(q.check_repos(self.TEXT, "coverage"), ["dana-example/kestrel-site", "dana-example/kestrel-app"])
+
+    def test_none_means_no_repos_for_that_check(self):
+        self.assertEqual(q.check_repos(CFG + "\n- Alignment repos: none\n", "alignment"), [])
+
+    def test_a_bad_repo_in_a_check_list_is_named(self):
+        problems = q.check(CFG + "\n- Coverage repos: kestrel app\n")
+        self.assertTrue(any(p.startswith("Coverage repos:") for p in problems))
+
+    def test_a_repo_only_in_a_check_list_is_not_new(self):
+        text = CFG + "\n- Alignment repos: dana-example/kestrel-ops\n"
+        listed = ["dana-example/kestrel-site", "dana-example/kestrel-app", "dana-example/kestrel-ops",
+                  "dana-example/old-prototype", "dana-example/dana-example"]
+        self.assertEqual(q.repos_report(text, listed), ([], []))
+        self.assertEqual(q.repos_report(text, listed[:2] + listed[3:]), ([], ["dana-example/kestrel-ops"]))
+
+    def test_cli_settings_prints_the_repos(self):
+        with tempfile.TemporaryDirectory() as t:
+            path = write(os.path.join(t, "quality.md"), self.TEXT)
+            code, out = run("settings", "--config", path, "--id", "blind-sample")
+            self.assertEqual(code, 0)
+            self.assertIn("repos: dana-example/kestrel-app\n", out)
+            code, out = run("settings", "--config", path, "--id", "local-nope")
+            self.assertEqual(code, 2)
+
+
+class RepoCheck(unittest.TestCase):
+    """Gap 2: an optional repo check on its own schedule (daily), off when the line is missing."""
+
+    def test_off_when_missing(self):
+        ids = [c for c, _, _, _ in q.due(CFG, "", D(2026, 12, 17))]
+        self.assertNotIn("repo-check", ids)
+        self.assertNotIn("Repo check", q.REQUIRED)
+
+    def test_daily_when_set(self):
+        text = CFG + "\n- Repo check: daily\n"
+        self.assertEqual(q.check(text), [])
+        due = {c: s for c, s, _, _ in q.due(text, json.dumps({"repo-check": "2026-12-16"}), D(2026, 12, 17))}
+        self.assertEqual(due["repo-check"], D(2026, 12, 17))
+        self.assertNotIn("repo-check", [c for c, _, _, _ in q.due(text, json.dumps({"repo-check": "2026-12-17"}),
+                                                                   D(2026, 12, 17))])
+
+    def test_a_bad_schedule_is_named(self):
+        self.assertTrue(any(p.startswith("Repo check must be") for p in q.check(CFG + "\n- Repo check: hourly\n")))
+
+    def test_it_has_a_result_path(self):
+        with tempfile.TemporaryDirectory() as t:
+            brief = os.path.realpath(t)
+            text = CFG + "\n- Repo check: daily\n"
+            self.assertEqual(q.result_path(brief, text, "repo-check", D(2026, 12, 17)),
+                             os.path.join(brief, "docs", "quality", "repo-check", "2026-12-17.md"))
+
+
+class Language(unittest.TestCase):
+    """Gap 3: an optional report language and a push for the weekly check."""
+
+    def test_defaults(self):
+        self.assertIsNone(q.language(CFG))
+        self.assertEqual(q.weekly_notify(CFG), "off")
+
+    def test_set(self):
+        text = CFG + "\n- Language: Hebrew\n- Weekly check notify: push\n"
+        self.assertEqual(q.check(text), [])
+        self.assertEqual(q.language(text), "Hebrew")
+        self.assertEqual(q.weekly_notify(text), "push")
+
+    def test_one_check_in_its_own_language(self):
+        text = CFG + "\n- Weekly check language: Hebrew\n"
+        self.assertEqual(q.check(text), [])
+        self.assertEqual(q.language(text, "weekly-check"), "Hebrew")
+        self.assertIsNone(q.language(text, "blind-sample"))
+        self.assertEqual(q.language(text + "- Language: English\n", "coverage"), "English")
+        self.assertEqual(q.language(text + "- Language: English\n", "weekly-check"), "Hebrew")
+        self.assertTrue(any(p.startswith("Coverage language") for p in q.check(CFG + "\n- Coverage language: 42\n")))
+        with tempfile.TemporaryDirectory() as t:
+            path = write(os.path.join(t, "quality.md"), text)
+            self.assertIn("language: Hebrew\n", run("settings", "--config", path, "--id", "weekly-check")[1])
+            self.assertIn("language: as config/brief.md says\n", run("settings", "--config", path, "--id", "coverage")[1])
+
+    def test_bad_values_are_named(self):
+        problems = q.check(CFG + "\n- Language: <b>he</b>\n- Weekly check notify: sms\n")
+        self.assertTrue(any(p.startswith("Language") for p in problems))
+        self.assertTrue(any(p.startswith("Weekly check notify") for p in problems))
+
+    def test_cli_settings(self):
+        with tempfile.TemporaryDirectory() as t:
+            path = write(os.path.join(t, "quality.md"), CFG + "\n- Language: Hebrew\n- Weekly check notify: push\n")
+            code, out = run("settings", "--config", path, "--id", "weekly-check")
+            self.assertEqual(code, 0)
+            self.assertIn("language: Hebrew\n", out)
+            self.assertIn("notify: push\n", out)
+            code, out = run("settings", "--config", write(os.path.join(t, "plain.md"), CFG), "--id", "weekly-check")
+            self.assertIn("language: as config/brief.md says\n", out)
+            self.assertIn("notify: off\n", out)
+
+
+class AskFallback(unittest.TestCase):
+    """Gap 4: no Ask line in the body: a line naming the pull request in the files the config names."""
+    TEXT = CFG + "\n- Ask fallback: queue.md, log-pushes.md\n"
+    QUEUE = "# Queue\n\n- Kestrel: new pricing table (dana-example/kestrel-site#123) (2026-12-10)\n"
+    PUSHES = ("## 2026-12-12\n- kestrel-app: login page (#7), launch board (#12).\n"
+              "- kestrel-site: footer links (https://github.com/dana-example/kestrel-site/pull/12)\n")
+
+    def files(self):
+        return [("queue.md", self.QUEUE), ("log-pushes.md", self.PUSHES)]
+
+    def test_the_ask_line_in_the_body_wins(self):
+        self.assertEqual(q.ask_line("Ask: \"make the footer smaller\" (Dana)\n\nMore text"),
+                         "\"make the footer smaller\" (Dana)")
+        self.assertEqual(q.ask_line("**Ask:** make it so"), "make it so")
+        self.assertIsNone(q.ask_line("No ask here.\nTask: not this"))
+
+    def test_settings(self):
+        self.assertEqual(q.ask_fallback(CFG), [])
+        self.assertEqual(q.ask_fallback(self.TEXT), ["queue.md", "log-pushes.md"])
+        self.assertEqual(q.check(self.TEXT), [])
+
+    def test_fallback_files_must_stay_in_the_brief(self):
+        for bad in ("/etc/passwd", "../x.md", "~/q.md", "docs/../../x.md"):
+            problems = q.check(CFG + "\n- Ask fallback: %s\n" % bad)
+            self.assertTrue(any(p.startswith("Ask fallback") for p in problems), bad)
+
+    def test_a_url_a_full_name_and_a_number_on_a_line_naming_the_repo(self):
+        self.assertEqual(q.ask_from_files(self.files(), "dana-example/kestrel-site", 12),
+                         ("log-pushes.md", 3, "kestrel-site: footer links (https://github.com/dana-example/kestrel-site/pull/12)"))
+        self.assertEqual(q.ask_from_files(self.files(), "dana-example/kestrel-app", 12),
+                         ("log-pushes.md", 2, "kestrel-app: login page (#7), launch board (#12)."))
+        self.assertEqual(q.ask_from_files(self.files(), "dana-example/kestrel-site", 123)[:2], ("queue.md", 3))
+
+    def test_a_longer_number_or_another_repo_does_not_match(self):
+        self.assertIsNone(q.ask_from_files(self.files(), "dana-example/kestrel-site", 1))
+        self.assertIsNone(q.ask_from_files(self.files(), "dana-example/kestrel-ops", 7))
+
+    def test_a_bare_repo_number_under_another_owner_does_not_match(self):
+        other = [("queue.md", "- forked: other-owner/kestrel-site#12 (2026-12-10)\n")]
+        self.assertIsNone(q.ask_from_files(other, "dana-example/kestrel-site", 12))
+        own = [("queue.md", "- footer: kestrel-site#12 (2026-12-10)\n"),
+               ("log.md", "- (dana-example/kestrel-site#12)\n")]
+        self.assertEqual(q.ask_from_files(own, "dana-example/kestrel-site", 12)[:2], ("queue.md", 1))
+        self.assertEqual(q.ask_from_files(own[1:], "dana-example/kestrel-site", 12)[:2], ("log.md", 1))
+
+    def test_cli(self):
+        with tempfile.TemporaryDirectory() as t:
+            brief = os.path.realpath(t)
+            cfg = write(os.path.join(brief, "config", "quality.md"), self.TEXT)
+            write(os.path.join(brief, "queue.md"), self.QUEUE)
+            write(os.path.join(brief, "log-pushes.md"), self.PUSHES)
+            args = ("ask", "--config", cfg, "--brief", brief, "--pr")
+            self.assertEqual(run(*args, "dana-example/kestrel-site#12", stdin="Ask: footer\n"), (0, "body: footer\n"))
+            code, out = run(*args, "dana-example/kestrel-site#123", stdin="no ask")
+            self.assertEqual((code, out), (0, "file queue.md line 3: Kestrel: new pricing table "
+                                              "(dana-example/kestrel-site#123) (2026-12-10)\n"))
+            self.assertEqual(run(*args, "dana-example/kestrel-site#99", stdin=""), (0, "none\n"))
+            self.assertEqual(run(*args, "not a pr", stdin="")[0], 2)
+
+    def test_cli_does_not_follow_a_symlink_out_of_the_brief(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = os.path.realpath(t)
+            brief = os.path.join(root, "brief")
+            cfg = write(os.path.join(brief, "config", "quality.md"), self.TEXT)
+            write(os.path.join(root, "outside.md"), self.QUEUE)
+            os.symlink(os.path.join(root, "outside.md"), os.path.join(brief, "queue.md"))
+            code, out = run("ask", "--config", cfg, "--brief", brief, "--pr", "dana-example/kestrel-site#123",
+                            stdin="")
+            self.assertEqual((code, out), (0, "none\n"))
+
+
+class WhatsNewInbox(unittest.TestCase):
+    """Gap 5: what's new can also write its findings to the Brief inbox."""
+
+    def test_off_unless_yes(self):
+        self.assertFalse(q.whats_new_inbox(CFG))
+        self.assertTrue(q.whats_new_inbox(CFG + "\n- What's new to inbox: yes\n"))
+        self.assertFalse(q.whats_new_inbox(CFG + "\n- What's new to inbox: no\n"))
+        self.assertEqual(q.check(CFG + "\n- What's new to inbox: yes\n"), [])
+
+    def test_bad_value_is_named(self):
+        self.assertTrue(any(p.startswith("What's new to inbox") for p in q.check(CFG + "\n- What's new to inbox: maybe\n")))
+
+    def test_cli_settings(self):
+        with tempfile.TemporaryDirectory() as t:
+            path = write(os.path.join(t, "quality.md"), CFG + "\n- What's new to inbox: yes\n")
+            self.assertIn("inbox: yes\n", run("settings", "--config", path, "--id", "whats-new")[1])
+
+
+class AllOptions(unittest.TestCase):
+    def test_the_saved_config_with_every_option_is_valid(self):
+        text = read("format-1-all-options.md")
+        self.assertEqual(q.check(text), [])
+        self.assertEqual(q.config_format(text), q.CURRENT_FORMAT)
+
+    def test_setup_names_every_optional_line(self):
+        with open(os.path.join(PLUGINS, "quality", "commands", "setup.md"), encoding="utf-8") as f:
+            setup = f.read()
+        for key in q.OPTIONAL:
+            self.assertIn("- %s:" % key, setup)
+
+
 class ThisRepo(unittest.TestCase):
     def installed(self):
         return json.dumps({"plugins": {"%s@brief-tools" % n: [{"installPath": os.path.join(PLUGINS, n)}]

@@ -165,3 +165,19 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: the album run is planned only with a Board group and Auto upload yes; auto.py logs SKIPPED and exits 0 otherwise.
 - Decision: calendar_rule only matches the skill's own reminders (title `<child> ...: <items>`, D-1 at or after the reminder time, or the weekday tag of D); the notice may pass `reminder_time`.
 - Where it stopped: committed on the local branch, not pushed, no PR.
+
+## 2026-12-17: quality 1.1.0 and safety-net 1.1.0, parity options (branch quality-safety-net-parity, local only)
+- Ask (owner): "what if i dont want to lose anything from the switch?" Each option a fuller existing setup needs is now a generic, optional config line; a config without them behaves as 1.0.0 did, so both stay format 1.
+- Decision: per-check repo lists use `<Check> repos` lines (blind sample, coverage, alignment); the repo report treats a repo on any list as read. The repo check (`Repo check`, id `repo-check`) is an optional built-in check, off when the line is missing, and writes no result file on a clean day (only marks it ran), so a daily schedule doesn't fill the Brief.
+- Decision: language is per check (`Weekly check language`), falling back to `Language`, then config/brief.md. A global line would have moved every result file to one language.
+- Decision: the Ask fallback order is body Ask line, then the roadmap card (the agent reads it from the PR's roadmap diff; the helper can't do it offline), then a line in the `Ask fallback` files naming the PR (URL, owner/repo#N, repo#N, or #N on a line naming the repo). The helper reads those files only inside the Brief, symlinks refused.
+- Decision: `Also forget tags` adds `--group-by host` to restic forget, so old and new snapshots share one keep policy and the old ones age out; without it each tag group would keep its last N copies for ever.
+- Decision: `Alert after` counts failed nights in the status line (`fails=`), alerts when the count reaches N and once a week after (not every night), through the installed hq plugin's `scripts/notify.sh`, which must resolve inside hq's own folder. The token never passes through safety-net.
+- Decision: `Drill` takes `in <month>, <month>` after either monthly kind; with months, the slot is the latest drill day in one of them.
+- Where it stopped: committed on the branch, not pushed, no PR (HQ reviews, pushes and opens it). A Brief config can use the new lines once 1.1.0 is installed.
+
+## 2026-12-17: review fixes on quality-safety-net-parity (not pushed)
+- Decision: safety-net merges `Also forget tags` into one `--group-by host` forget only when `restic snapshots --json` shows no old-tag snapshot newer than safety-net's oldest one. Reason: while the old job still runs nightly, keep-daily across both tags deleted one job's snapshot every day. Anything unreadable or a failed listing takes the safe path (forget our tag only) and the status line says `old-backup=running` or `unchecked`, which the daily check reports.
+- Setup now says to unload the old job before writing `Also forget tags`.
+- quality: a bare `repo#N` no longer matches when another owner precedes it (`other/repo#N`).
+- Decision (coordinator, 2026-12-17): while the old backup still runs, `check` prints it as a `NOTE:` after `OK` (exit 0) for the first 14 days after safety-net's oldest snapshot (status key `old-since`), then as a PROBLEM. A failed listing (`old-backup=unchecked`) stays a PROBLEM.

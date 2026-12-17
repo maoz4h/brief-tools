@@ -9,7 +9,7 @@ Work with me one short question per message, and end each with the choices in wo
 ## 1. Read what you already know
 - Find my Brief the way the brief skill says. No Brief: safety-net needs one; offer `/brief:onboard` and stop.
 - Not on a Mac: say safety-net runs only on a Mac (a cloud-only setup has nothing local to back up) and stop.
-- Read `CONTEXT.md`, `config/brief.md`, `tools.md` and, if it exists, `config/safety-net.md`. If it exists, this is a re-run: show my current settings in a short list, ask which to change, change only those, then go to step 4 (the nightly script copy is refreshed there, which is how an update reaches the night run).
+- Read `CONTEXT.md`, `config/brief.md`, `tools.md` and, if it exists, `config/safety-net.md`. If it exists, this is a re-run: show my current settings in a short list, ask which to change, change only those (and offer once, in one message, the options in step 3.9 my config doesn't have yet), then go to step 4 (the nightly script copy is refreshed there, which is how an update reaches the night run).
 
 ## 2. The tools and the remote (one step per message)
 1. `restic` and `rclone`: check with `command -v`. Missing: I run `brew install restic rclone` in my own terminal.
@@ -24,7 +24,11 @@ Work with me one short question per message, and end each with the choices in wo
 5. **Keep:** how many copies to keep (default `daily 7, weekly 4, monthly 12`).
 6. **Check:** how old the last good backup may be before Morning and the heartbeat say something (default 30 hours).
 7. **Pages:** where my lost-laptop page and portability page live in my Brief (default `docs/lost-laptop.md` and `docs/portability.md`). A page that doesn't exist yet: copy it from `${CLAUDE_PLUGIN_ROOT}/templates/`, put today's date on its Updated line, and say I fill it in myself (names only, never a password or key). Offer to help fill it now or later.
-8. **Drill:** when the portability drill comes due (default `monthly 1`; or `monthly first <day>`, or `off`).
+8. **Drill:** when the portability drill comes due (default `monthly 1`; or `monthly first <day>`, or `off`). Either monthly kind can end with `in <month>, <month>` for a drill only in those months (for example `monthly 1 in june, december`).
+9. **Options, only where they apply** (skip each one that doesn't; a config without these lines works as before):
+   - **Remote options:** only for a remote with request limits, like Google Drive (rate-limit errors in the log are the sign): `pack size 64, requests per second 4, drive pacer 250` makes fewer, bigger uploads and slows rclone down. `drive pacer` is for Google Drive only.
+   - **Alert after:** only if `hq` is installed with Telegram set up: after how many failed nights in a row my phone gets one line through hq's notify script (for example `2`); again once a week while it keeps failing. Without it, Morning and the heartbeat still say it.
+   - **Also forget tags:** only if the Remote folder already holds a restic repository from an older backup: its tag (for example `nightly`), so its old snapshots follow the same Keep policy and age out instead of staying for ever. Check with `restic snapshots` (same repository and password command) which tags are there. Before writing this line, have me unload the old backup's nightly job (`launchctl bootout` of its launchd job, or however it is scheduled) so it stops making snapshots: until its newest snapshot is older than safety-net's first one, safety-net keeps the old snapshots and only says the old backup is still running.
 
 ## 4. Write it
 - Write `config/safety-net.md` in my Brief in this shape:
@@ -45,6 +49,9 @@ Work with me one short question per message, and end each with the choices in wo
       - Portability page: docs/portability.md
       - Drill: monthly 1
       - Drill log: docs/safety-net/drills.md
+      - Remote options: pack size 64, requests per second 4, drive pacer 250
+      - Alert after: 2
+      - Also forget tags: <tag>
 
       ## Folders
       - ~/Documents
@@ -54,6 +61,7 @@ Work with me one short question per message, and end each with the choices in wo
       - node_modules
       - .cache
 
+  The `Remote options`, `Alert after` and `Also forget tags` lines are optional: write only the ones I chose in step 3.9.
 - Run `safety_net.py check-config` on it and fix it until it prints OK. Show it to me, and fix it until I say it's right.
 - First setup only: create the encrypted repository with `safety_net.py init --config <config/safety-net.md>` (restic reads the password from the keychain). "already initialized" on a re-run is fine.
 - **Schedule (only after my yes):** run `safety_net.py plan --config <config/safety-net.md>` and show me its whole output: the script copy and the launchd file it will write, word for word, and the two launchctl commands. Ask "Install this nightly backup? yes or no". Only on my typed yes: `safety_net.py install --config <config/safety-net.md> --yes --load`. On no: write nothing and say I can run setup again.
