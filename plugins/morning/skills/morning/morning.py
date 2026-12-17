@@ -190,7 +190,7 @@ def check(text):
         if v is not None and not _brief_path(v):
             problems.append("%s must be a file inside your Brief, like log.md" % key)
     v = field(text, "Reminders from")
-    if v is not None and not all(_brief_path(p) for p in v.split(",")):
+    if v is not None and not all(_brief_path(p.strip()) for p in v.split(",") if p.strip()):
         problems.append("Reminders from must list files inside your Brief, comma separated")
     v = field(text, "State")
     if v is not None and not v.startswith(("~/", "/")):
@@ -339,7 +339,8 @@ def changelog(root):
                 out.append((_date(m.group(1)), m.group(2).strip()))
             except ValueError:
                 continue
-        return sorted(out, key=lambda e: e[0], reverse=True)
+        if out:
+            return sorted(out, key=lambda e: e[0], reverse=True)
     return []
 
 
@@ -470,12 +471,16 @@ def due(files, today, since_day=None, words=()):
     heading, ticked '[x]' lines and struck '~~' lines are finished, so they never show."""
     hits, unclear = [], []
     for label, text in files:
-        skipping = False
+        skip_level = 0  # the level of the Done or Closed heading we're under; 0 = not skipping
         for n, raw in enumerate((text or "").splitlines(), 1):
             line = raw.strip()
             if line.startswith("#"):
-                skipping = bool(_SKIP_HEADING.match(line))
+                level = len(line) - len(line.lstrip("#"))
+                if skip_level and level > skip_level:
+                    continue  # a subheading under Done stays done
+                skip_level = level if _SKIP_HEADING.match(line) else 0
                 continue
+            skipping = bool(skip_level)
             if skipping or not line or re.match(r"[-*]\s*\[[xX]\]", line) or "~~" in line:
                 continue
             if words and left_out(line, words):

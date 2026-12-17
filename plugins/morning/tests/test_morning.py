@@ -4,6 +4,7 @@ import contextlib
 import datetime as dt
 import io
 import json
+import re
 import os
 import sys
 import tempfile
@@ -268,6 +269,15 @@ class OptionalSettings(unittest.TestCase):
         self.assertEqual(m.leave_out(read("format-1-optional.md")), ["pinecrest bank", "bake sale"])
         self.assertEqual(m.leave_out(read("format-1.md")), [])
 
+    def test_a_trailing_comma_in_reminders_from_is_fine(self):
+        # due ignores the empty item, so check-config must not call it a problem.
+        text = read("format-1-optional.md").replace("- Reminders from: ", "- Reminders from: queue.md, ", 1)
+        if "- Reminders from:" not in text:
+            text = read("format-1-optional.md").replace("## Local sections", "- Reminders from: queue.md,\n\n## Local sections", 1)
+        else:
+            text = re.sub(r"(- Reminders from: [^\n]*)", r"\1,", text, count=1)
+        self.assertEqual(m.check(text), [])
+
     def test_bad_optional_values_are_named(self):
         base = read("format-1-optional.md")
         cases = {
@@ -378,6 +388,12 @@ class Updates(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_a_root_changelog_without_dates_falls_back_to_the_skills_one(self):
+        root = os.path.join(self.tmp.name, "w")
+        with open(os.path.join(root, "CHANGELOG.md"), "w", encoding="utf-8") as f:
+            f.write("# Changelog\n\nSee the skill's changelog.\n")
+        self.assertTrue(m.changelog(root))
+
     def test_first_time_shows_only_the_newest_line(self):
         self.assertEqual(m.updates("", self.installed), [
             ("kestrel", D(2026, 12, 17), "Dana's tool now does B."),
@@ -455,6 +471,11 @@ class Due(unittest.TestCase):
     def lines(self, today, since=None, words=()):
         hits, _ = m.due(self.FILES, today, since, words)
         return [(d.isoformat(), f, n) for d, f, n, _ in hits]
+
+    def test_a_subheading_under_done_stays_finished(self):
+        text = "## Done\n### December\n- 2026-12-01: paid the invoice\n## Open\n- 2026-12-02: call Wren\n"
+        hits, _ = m.due([("queue.md", text)], D(2026, 12, 17))
+        self.assertEqual([t for _, _, _, t in hits], ["- 2026-12-02: call Wren"])
 
     def test_nothing_is_due_before_its_date(self):
         self.assertEqual(self.lines(D(2026, 12, 17)), [])
