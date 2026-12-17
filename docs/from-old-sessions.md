@@ -175,3 +175,8 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: `Alert after` counts failed nights in the status line (`fails=`), alerts when the count reaches N and once a week after (not every night), through the installed hq plugin's `scripts/notify.sh`, which must resolve inside hq's own folder. The token never passes through safety-net.
 - Decision: `Drill` takes `in <month>, <month>` after either monthly kind; with months, the slot is the latest drill day in one of them.
 - Where it stopped: committed on the branch, not pushed, no PR (HQ reviews, pushes and opens it). The owner's Brief configs already use the new lines.
+
+## 2026-12-17: review fixes on quality-safety-net-parity (not pushed)
+- Decision: safety-net merges `Also forget tags` into one `--group-by host` forget only when `restic snapshots --json` shows no old-tag snapshot newer than safety-net's oldest one. Reason: while the old job still runs nightly, keep-daily across both tags deleted one job's snapshot every day. Anything unreadable or a failed listing takes the safe path (forget our tag only) and the status line says `old-backup=running` or `unchecked`, which the daily check reports.
+- Setup now says to unload the old job before writing `Also forget tags`.
+- quality: a bare `repo#N` no longer matches when another owner precedes it (`other/repo#N`).

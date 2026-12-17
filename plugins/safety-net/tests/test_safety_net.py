@@ -60,7 +60,7 @@ class Home(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def fake_restic(self, backup_code, output="", forget_code=0):
+    def fake_restic(self, backup_code, output="", forget_code=0, snapshots="[]", snapshots_code=0):
         """A restic stand-in: records its arguments and what it saw in the environment."""
         write(self.restic, "#!%s\n" % sys.executable + (
             "import json, os, sys\n"
@@ -71,7 +71,10 @@ class Home(unittest.TestCase):
             "if sys.argv[1] == 'backup':\n"
             "    sys.stdout.write(%r)\n"
             "    sys.exit(%d)\n"
-            "sys.exit(%d)\n") % (self.calls, output, backup_code, forget_code))
+            "if 'snapshots' in sys.argv[1:]:\n"
+            "    sys.stdout.write(%r)\n"
+            "    sys.exit(%d)\n"
+            "sys.exit(%d)\n") % (self.calls, output, backup_code, snapshots, snapshots_code, forget_code))
         os.chmod(self.restic, os.stat(self.restic).st_mode | stat.S_IEXEC)
 
     def recorded(self):
@@ -411,6 +414,55 @@ class Backup(Home):
         self.cli("backup", "--config", self.config)
         self.assertIn("prune=failed", self.status())
         self.assertIn(" OK ", self.status())
+
+    def snapshots(self, nightly_last):
+        snap = lambda tag, when: {"time": when, "tags": [tag], "hostname": "dana-mac"}
+        return json.dumps([snap("safety-net", "2026-12-10T02:30:00+02:00"), snap("nightly", "2026-11-30T02:30:00Z"),
+                           snap("nightly", nightly_last), snap("safety-net", "2026-12-17T02:30:00+02:00")])
+
+    def forget_call(self):
+        calls = [c["args"] for c in self.recorded() if "forget" in c["args"]]
+        self.assertEqual(len(calls), 1)
+        return calls[0]
+
+    def with_old_tag(self):
+        write(self.config, CFG.replace("- Drill: monthly 1", "- Drill: monthly 1\n- Also forget tags: nightly"))
+
+    def test_old_backup_still_running_keeps_its_snapshots(self):
+        self.with_old_tag()
+        self.fake_restic(0, snapshots=self.snapshots("2026-12-17T00:30:00Z"))
+        self.cli("backup", "--config", self.config)
+        cmd = self.forget_call()
+        self.assertNotIn("--group-by", cmd)
+        self.assertNotIn("nightly", cmd)
+        self.assertEqual(cmd[cmd.index("--tag") + 1], "safety-net")
+        self.assertIn("old-backup=running", self.status())
+        self.assertIn(" OK ", self.status())
+        now = dt.datetime.strptime(self.status().split()[0], "%Y-%m-%dT%H:%M")
+        self.assertTrue(any("old backup still running; its snapshots are kept until it stops" in p
+                            for p in s.health(CFG, self.status(), now)))
+
+    def test_old_backup_stopped_merges_the_groups(self):
+        self.with_old_tag()
+        self.fake_restic(0, snapshots=self.snapshots("2026-12-01T02:30:00Z"))
+        self.cli("backup", "--config", self.config)
+        cmd = self.forget_call()
+        self.assertIn("--group-by", cmd)
+        self.assertEqual(cmd[cmd.index("nightly") - 1], "--tag")
+        self.assertNotIn("old-backup", self.status())
+
+    def test_snapshots_failing_takes_the_safe_path(self):
+        self.with_old_tag()
+        self.fake_restic(0, snapshots="", snapshots_code=1)
+        self.cli("backup", "--config", self.config)
+        cmd = self.forget_call()
+        self.assertNotIn("--group-by", cmd)
+        self.assertNotIn("nightly", cmd)
+        self.assertIn("old-backup=unchecked", self.status())
+
+    def test_no_old_tag_lists_no_snapshots(self):
+        self.cli("backup", "--config", self.config)
+        self.assertFalse(any("snapshots" in c["args"] for c in self.recorded()))
 
     def test_log_gets_restic_output_and_status_is_one_line(self):
         self.fake_restic(0, "snapshot 1a2b saved\n")
@@ -793,11 +845,33 @@ class ForgetTags(unittest.TestCase):
         self.assertEqual(s.forget_tags(CFG), [])
         self.assertNotIn("--group-by", s.forget_command(CFG, "restic"))
 
-    def test_also_their_tags_in_one_group(self):
+    def test_also_their_tags_in_one_group_only_when_merged(self):
         self.assertEqual(s.check(self.TEXT), [])
-        cmd = s.forget_command(self.TEXT, "restic")
+        cmd = s.forget_command(self.TEXT, "restic", merge=True)
         self.assertEqual(cmd, ["restic", "forget", "--tag", "safety-net", "--tag", "nightly", "--group-by", "host",
                                "--keep-daily", "7", "--keep-weekly", "4", "--keep-monthly", "12", "--prune"])
+        self.assertEqual(s.forget_command(self.TEXT, "restic"),
+                         ["restic", "forget", "--tag", "safety-net",
+                          "--keep-daily", "7", "--keep-weekly", "4", "--keep-monthly", "12", "--prune"])
+
+    def test_snapshots_command_goes_through_restic_args(self):
+        cmd = s.snapshots_command(read("format-1-all-options.md"), "restic")
+        self.assertEqual(cmd[:3], ["restic", "-o", s.rclone_args(read("format-1-all-options.md"))])
+        self.assertEqual(cmd[3:], ["snapshots", "--json", "--tag", "safety-net", "--tag", "nightly"])
+
+    def snap(self, tag, when):
+        return {"time": when, "tags": [tag], "hostname": "dana-mac"}
+
+    def test_old_job_stopped_only_when_no_newer_old_snapshot(self):
+        ours = [self.snap("safety-net", "2026-12-10T02:30:01.123456789+02:00"),
+                self.snap("safety-net", "2026-12-17T02:30:00+02:00")]
+        stopped = json.dumps(ours + [self.snap("nightly", "2026-12-01T02:30:05.5Z")])
+        running = json.dumps(ours + [self.snap("nightly", "2026-12-17T00:31:00Z")])
+        self.assertTrue(s.old_job_stopped(stopped, ["nightly"]))
+        self.assertFalse(s.old_job_stopped(running, ["nightly"]))
+        for bad in ("", "not json", "{}", json.dumps([self.snap("nightly", "2026-12-01T00:00:00Z")]),
+                    json.dumps(ours + [self.snap("nightly", "someday")])):
+            self.assertFalse(s.old_job_stopped(bad, ["nightly"]), bad)
 
     def test_bad_tags_are_named(self):
         for bad in ("--prune", "night ly", "a;b"):
@@ -814,6 +888,11 @@ class AllOptions(unittest.TestCase):
             setup = f.read()
         for key in s.OPTIONAL:
             self.assertIn("- %s:" % key, setup)
+
+    def test_setup_says_to_unload_the_old_job_first(self):
+        with open(os.path.join(PLUGIN, "commands", "setup.md"), encoding="utf-8") as f:
+            line = next(l for l in f if "**Also forget tags:**" in l)
+        self.assertIn("unload", line)
 
 
 class Templates(unittest.TestCase):

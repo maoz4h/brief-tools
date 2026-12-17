@@ -7,7 +7,7 @@ safety-net 1.1.0: options for setups that need more, each off until you set it.
 - `Remote options`: bigger packs and fewer requests for remotes with limits, like Google Drive.
 - `Alert after`: one line on your phone through hq's Telegram after that many failed nights in a row, then once a week while it keeps failing.
 - `Drill` can name months: `monthly 1 in june, december`.
-- `Also forget tags`: an older backup's snapshots in the same repository follow the same Keep policy.
+- `Also forget tags`: an older backup's snapshots in the same repository follow the same Keep policy, once that backup has stopped. While it still runs, its snapshots are kept and the daily check says so.
 - Your config keeps working as it is (still format 1). Run `/safety-net:setup` again to add any of these and refresh the nightly script.
 
 ## 2026-12-17

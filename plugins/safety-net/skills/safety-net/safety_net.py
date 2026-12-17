@@ -420,11 +420,13 @@ def backup_command(text, paths, restic="restic"):
     return cmd + ["--exclude-caches", "--one-file-system", "--tag", TAG]
 
 
-def forget_command(text, restic="restic"):
-    """Cleans up old snapshots by the Keep policy. With 'Also forget tags', the older tags' snapshots join ours
-    in one group per host, so they age out as new ones arrive instead of each keeping its own last copies."""
+def forget_command(text, restic="restic", merge=False):
+    """Cleans up old snapshots by the Keep policy, our tag only. With merge (only once the old backup has
+    stopped, see old_job_stopped), the 'Also forget tags' snapshots join ours in one group per host, so they age
+    out as new ones arrive. Merging while the old job still runs would make keep-daily keep one snapshot a day
+    across both jobs and delete the other job's every day."""
     cmd = restic_args(text, restic, ["forget", "--tag", TAG])
-    others = [t for t in forget_tags(text) if TAG_NAME.fullmatch(t) and t != TAG]
+    others = also_tags(text) if merge else []
     for t in others:
         cmd += ["--tag", t]
     if others:
@@ -432,6 +434,60 @@ def forget_command(text, restic="restic"):
     for kind, n in keep(field(text, "Keep")) or []:
         cmd += ["--keep-%s" % kind, str(n)]
     return cmd + ["--prune"]
+
+
+def also_tags(text):
+    """The valid 'Also forget tags', without our own."""
+    return [t for t in forget_tags(text) if TAG_NAME.fullmatch(t) and t != TAG]
+
+
+def snapshots_command(text, restic="restic"):
+    """Lists our snapshots and the older tags' ones as JSON, to see whether the old backup has stopped."""
+    cmd = restic_args(text, restic, ["snapshots", "--json", "--tag", TAG])
+    for t in also_tags(text):
+        cmd += ["--tag", t]
+    return cmd
+
+
+RESTIC_TIME = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d+))?(Z|[+-]\d\d:\d\d)")
+
+
+def _snapshot_time(raw):
+    m = RESTIC_TIME.fullmatch(raw) if isinstance(raw, str) else None
+    if not m:
+        return None
+    frac = (m.group(2) or "")[:6].ljust(6, "0")
+    zone = "+00:00" if m.group(3) == "Z" else m.group(3)
+    try:
+        return dt.datetime.fromisoformat("%s.%s%s" % (m.group(1), frac, zone))
+    except ValueError:
+        return None
+
+
+def old_job_stopped(snapshots_json, others):
+    """True only when there is a snapshot of ours and no snapshot with one of the other tags is newer than our
+    oldest one: the old backup has stopped. Anything unreadable counts as still running (nothing is merged)."""
+    try:
+        snaps = json.loads(snapshots_json)
+    except (TypeError, ValueError):
+        return False
+    if not isinstance(snaps, list):
+        return False
+    ours, theirs = [], []
+    for snap in snaps:
+        tags = snap.get("tags") if isinstance(snap, dict) else None
+        if not isinstance(tags, list):
+            return False
+        mine, old = TAG in tags, any(t in tags for t in others)
+        if not (mine or old):
+            continue
+        when = _snapshot_time(snap.get("time"))
+        if when is None:
+            return False
+        (ours if mine else theirs).append(when)
+    if not ours:
+        return False
+    return all(t <= min(ours) for t in theirs)
 
 
 # ---------- settings copy ----------
@@ -624,6 +680,10 @@ def health(text, status_text, now, plist_exists=True, copy_hash=None, own_hash=N
         out.append("%s folders were refused: they lead outside your home folder" % st["refused"])
     if st.get("missing", "0") != "0":
         out.append("%s folders in your config don't exist" % st["missing"])
+    if st.get("old-backup") == "running":
+        out.append("old backup still running; its snapshots are kept until it stops (unload its nightly job)")
+    elif st.get("old-backup") == "unchecked":
+        out.append("couldn't list the snapshots to see whether the old backup stopped; its snapshots are kept")
     if st.get("prune") == "failed":
         out.append("old snapshots weren't cleaned up; the backup itself is fine")
     if st.get("settings") == "failed":
@@ -643,6 +703,17 @@ def _run(cmd, env, log):
         out, code = "could not run %s: %s\n" % (os.path.basename(cmd[0]), type(e).__name__), 127
     log.write(out)
     log.flush()
+    return code, out
+
+
+def _capture(cmd, env, log):
+    """Runs cmd and returns (exit code, its standard output); only the exit code goes to the log."""
+    try:
+        p = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=3600)
+        out, code = p.stdout.decode("utf-8", "replace"), p.returncode
+    except (OSError, subprocess.TimeoutExpired):
+        out, code = "", 127
+    log.write("snapshots: exit %d\n" % code)
     return code, out
 
 
@@ -759,7 +830,18 @@ def run_backup(text, home, dirs, restic="restic", now=None, base_env=None):
         denied = len(re.findall(r"operation not permitted|permission denied", out, re.I))
         if code in (0, 3):
             last_ok = now
-            pcode, _ = _run(forget_command(text, restic), env, log)
+            merge = False
+            others = also_tags(text)
+            if others:
+                scode, listing = _capture(snapshots_command(text, restic), env, log)
+                if scode != 0:
+                    extra["old-backup"] = "unchecked"
+                elif old_job_stopped(listing, others):
+                    merge = True
+                else:
+                    extra["old-backup"] = "running"
+                    log.write("old backup still running; its snapshots are kept until it stops\n")
+            pcode, _ = _run(forget_command(text, restic, merge), env, log)
             if pcode != 0:
                 extra["prune"] = "failed"
             state = "OK" if code == 0 and not refused and not denied else "PARTIAL"

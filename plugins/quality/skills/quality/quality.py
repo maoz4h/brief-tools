@@ -245,7 +245,7 @@ def ask_from_files(files, repo, number):
     owner, name = repo.split("/", 1)
     n = r"%d(?!\d)" % number
     url = re.compile(r"github\.com/%s/%s/pull/%s" % (re.escape(owner), re.escape(name), n), re.I)
-    full = re.compile(r"(?<![\w.-])(%s/)?%s#%s" % (re.escape(owner), re.escape(name), n), re.I)
+    full = re.compile(r"(?<![\w./-])(%s/)?%s#%s" % (re.escape(owner), re.escape(name), n), re.I)
     named = re.compile(r"(?<![\w.-])%s(?![\w-])" % re.escape(name), re.I)
     bare = re.compile(r"(?<![\w/])#%s" % n)
     for path, text in files:

@@ -28,7 +28,7 @@ Work with me one short question per message, and end each with the choices in wo
 9. **Options, only where they apply** (skip each one that doesn't; a config without these lines works as before):
    - **Remote options:** only for a remote with request limits, like Google Drive (rate-limit errors in the log are the sign): `pack size 64, requests per second 4, drive pacer 250` makes fewer, bigger uploads and slows rclone down. `drive pacer` is for Google Drive only.
    - **Alert after:** only if `hq` is installed with Telegram set up: after how many failed nights in a row my phone gets one line through hq's notify script (for example `2`); again once a week while it keeps failing. Without it, Morning and the heartbeat still say it.
-   - **Also forget tags:** only if the Remote folder already holds a restic repository from an older backup: its tag (for example `nightly`), so its old snapshots follow the same Keep policy and age out instead of staying for ever. Check with `restic snapshots` (same repository and password command) which tags are there.
+   - **Also forget tags:** only if the Remote folder already holds a restic repository from an older backup: its tag (for example `nightly`), so its old snapshots follow the same Keep policy and age out instead of staying for ever. Check with `restic snapshots` (same repository and password command) which tags are there. Before writing this line, have me unload the old backup's nightly job (`launchctl bootout` of its launchd job, or however it is scheduled) so it stops making snapshots: until its newest snapshot is older than safety-net's first one, safety-net keeps the old snapshots and only says the old backup is still running.
 
 ## 4. Write it
 - Write `config/safety-net.md` in my Brief in this shape:

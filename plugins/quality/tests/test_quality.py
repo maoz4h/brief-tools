@@ -694,6 +694,14 @@ class AskFallback(unittest.TestCase):
         self.assertIsNone(q.ask_from_files(self.files(), "dana-example/kestrel-site", 1))
         self.assertIsNone(q.ask_from_files(self.files(), "dana-example/kestrel-ops", 7))
 
+    def test_a_bare_repo_number_under_another_owner_does_not_match(self):
+        other = [("queue.md", "- forked: other-owner/kestrel-site#12 (2026-12-10)\n")]
+        self.assertIsNone(q.ask_from_files(other, "dana-example/kestrel-site", 12))
+        own = [("queue.md", "- footer: kestrel-site#12 (2026-12-10)\n"),
+               ("log.md", "- (dana-example/kestrel-site#12)\n")]
+        self.assertEqual(q.ask_from_files(own, "dana-example/kestrel-site", 12)[:2], ("queue.md", 1))
+        self.assertEqual(q.ask_from_files(own[1:], "dana-example/kestrel-site", 12)[:2], ("log.md", 1))
+
     def test_cli(self):
         with tempfile.TemporaryDirectory() as t:
             brief = os.path.realpath(t)
