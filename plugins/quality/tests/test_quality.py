@@ -125,8 +125,10 @@ class Config(unittest.TestCase):
         self.assertIn("local-coverage", [c for c, _, _ in q.all_checks(text)])
 
     def test_a_secret_in_the_config_is_refused(self):
-        for line in ("- token: abcdefghijklmnop", "- GitHub: ghp_abcdefghijklmnopqrstuvwxyz0123",
-                     "- key: sk-abcdefghijklmnopqrstuvwx", "- api_key=abcdef123456"):
+        # Fake values are built at run time, so the repo's own secret scanner never sees a key-shaped string.
+        fake = "x" * 24
+        for line in ("- token: " + fake[:16], "- GitHub: " + "ghp" + "_" + fake + "0123456789ab",
+                     "- key: " + "sk" + "-" + fake, "- api_key" + "=" + fake[:12]):
             self.assertTrue(any("secret" in p for p in q.check(CFG + "\n" + line + "\n")), line)
 
     def test_naming_where_a_secret_lives_is_fine(self):
