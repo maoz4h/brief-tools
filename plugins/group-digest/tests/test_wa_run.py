@@ -270,7 +270,7 @@ class TestMerge(unittest.TestCase):
         order, data = [], {}
         # first screen: newest part, row c not drawn yet
         _merge(order, data, [{"id": "c", "rendered": False, "day": "Today"}, {"id": "d", "rendered": True, "text": "4", "day": "Today"}])
-        # scrolled up: older rows a, b, and c now drawn
+        # scrolled up: kid1 rows a, b, and c now drawn
         n = _merge(order, data, [{"id": "a", "rendered": True, "text": "1", "day": ""},
                                  {"id": "b", "rendered": True, "text": "2", "day": "Yesterday"},
                                  {"id": "c", "rendered": True, "text": "3", "day": ""}])

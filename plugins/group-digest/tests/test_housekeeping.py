@@ -106,10 +106,10 @@ class TestHousekeeping(unittest.TestCase):
     def test_outbox_move_never_overwrites(self):
         keep = self.t / "Pictures" / "group-digest"
         (keep / "גן א").mkdir(parents=True)
-        (keep / "גן א" / "never.jpg").write_bytes(b"older photo")
+        (keep / "גן א" / "never.jpg").write_bytes(b"kid1 photo")
         box = self.outbox()
         hk.clean_outbox(box, now=time.time() + self.LATER, cfg={"photos": "keep"}, keep_root=keep)
-        self.assertEqual((keep / "גן א" / "never.jpg").read_bytes(), b"older photo")
+        self.assertEqual((keep / "גן א" / "never.jpg").read_bytes(), b"kid1 photo")
         self.assertEqual((keep / "גן א" / "never~1.jpg").read_bytes(), b"never uploaded")
 
     def test_outbox_default_folder_is_in_pictures(self):

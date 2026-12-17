@@ -982,7 +982,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--threshold", type=float)
     p.add_argument("--maybe", type=float)
     p.add_argument("--keep-no-face", action="store_true")
-    p.add_argument("--people", help="comma-separated reference labels to match in this source (e.g. older)")
+    p.add_argument("--people", help="comma-separated reference labels to match in this source (e.g. kid1)")
     p.add_argument("--keep-docs", action="store_true")
     p.set_defaults(fn=cmd_photos)
     p = sub.add_parser("docs")
@@ -1050,7 +1050,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--learn-deletions", dest="learn_deletions", choices=["yes", "no"],
                    help="each run, record which uploads the user deleted in Google Photos")
     p.add_argument("--board-group", dest="board_group", help="the group name the board's photos belong to")
-    p.add_argument("--board", help="the kindergarten's Padlet board URL (kept only in the local config)")
+    p.add_argument("--board", help="a class photo board URL (Padlet boards are supported) (kept only in the local config)")
     p.add_argument("--auto-upload", dest="auto_upload", choices=["yes", "no"])
     p.add_argument("--upload-maybe", dest="upload_maybe", choices=["yes", "no"])
     p.add_argument("--min-face-frac", dest="min_face_frac", type=float,

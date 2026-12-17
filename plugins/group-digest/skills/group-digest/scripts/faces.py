@@ -112,7 +112,7 @@ def load_refs(m: Matcher, refs_dir: Path, cache: Path) -> tuple[dict[str, np.nda
     return refs, notes
 
 
-TOP = 3          # mean of the 3 nearest references (measured 2026-12-14) ...
+TOP = 3          # mean of the 3 nearest references ...
 TOP_FROM = 10    # ... once a person has this many; with fewer, the single nearest
 
 

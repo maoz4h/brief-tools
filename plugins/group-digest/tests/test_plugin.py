@@ -87,7 +87,7 @@ class BriefConfig(unittest.TestCase):
         self.assertEqual(cfg["reminder_time"], "20:00")
 
     def test_problems(self):
-        bad = CFG.replace("Reminder time: 20:00", "Reminder time: 8pm").replace("| child: older ", "")
+        bad = CFG.replace("Reminder time: 20:00", "Reminder time: 8pm").replace("| child: kid1 ", "")
         bad = bad.replace("mode: notices", "mode: loud")
         out = " ".join(settings.problems(settings.parse_config(bad)))
         self.assertIn("reminder time", out)
@@ -99,15 +99,15 @@ class BriefConfig(unittest.TestCase):
     def test_sync_keeps_what_only_the_mac_knows(self):
         priv = HOME / "sync-test" / "private"
         priv.mkdir(parents=True)
-        (priv / "config.json").write_text(json.dumps({"person_thresholds": {"older": [0.5, 0.4]},
+        (priv / "config.json").write_text(json.dumps({"person_thresholds": {"kid1": [0.5, 0.4]},
                                                       "wa_groups": {"Old group": {"group": "x"}}}))
         f = HOME / "sync-test" / "group-digest.md"
         f.write_text(CFG)
         out = settings.sync(f, priv)
-        self.assertEqual(out["person_thresholds"], {"older": [0.5, 0.4]})
+        self.assertEqual(out["person_thresholds"], {"kid1": [0.5, 0.4]})
         self.assertNotIn("Old group", out["wa_groups"])
         self.assertEqual(out["wa_groups"]["Neighbourhood Updates"], {"group": "Neighbourhood Updates", "mode": "notices"})
-        self.assertEqual(out["children"][settings.slug("Class 2B")], "older")
+        self.assertEqual(out["children"][settings.slug("Class 2B")], "kid1")
         self.assertEqual(out["albums"][settings.slug("Sunflower Kindergarten")], "Sunflower 2026-27")
         self.assertEqual(out["time_zone"], "Europe/Helsinki")
         self.assertEqual(oct((priv / "config.json").stat().st_mode & 0o777), "0o600")
@@ -212,12 +212,12 @@ class Schedule(unittest.TestCase):
 
 
 class CalendarRule(unittest.TestCase):
-    EV = [{"id": "ev1", "summary": "older מחר (שני): כובע, בקבוק מים",
+    EV = [{"id": "ev1", "summary": "kid1 מחר (שני): כובע, בקבוק מים",
            "description": "שני 21.12: להביא כובע, בקבוק מים", "start": {"dateTime": "2026-12-20T20:00:00+02:00"}},
           {"id": "ev2", "summary": "younger מחר (שני): נעלי בית", "start": {"dateTime": "2026-12-20T20:00:00+02:00"}}]
 
     def notice(self, **kw):
-        n = {"day": "2026-12-21", "child": "older", "title": "older מחר (שני): כובע, בקבוק מים, חולצה לבנה",
+        n = {"day": "2026-12-21", "child": "kid1", "title": "kid1 מחר (שני): כובע, בקבוק מים, חולצה לבנה",
              "items": ["כובע", "בקבוק מים", "חולצה לבנה"], "line": "שני 21.12: גם חולצה לבנה",
              "source": "Class 2B", "today": "2026-12-17"}
         n.update(kw)
@@ -233,13 +233,13 @@ class CalendarRule(unittest.TestCase):
         u = d["update"]
         self.assertEqual(u["notificationLevel"], "NONE")
         self.assertEqual(u["eventId"], "ev1")
-        self.assertEqual(u["summary"], "older מחר (שני): כובע, בקבוק מים, חולצה לבנה")
+        self.assertEqual(u["summary"], "kid1 מחר (שני): כובע, בקבוק מים, חולצה לבנה")
         self.assertTrue(u["description"].endswith("(עודכן 17.12 לפי Class 2B)"))
         self.assertIn("לעדכן", d["question"])
 
     def test_newer_wins_where_it_drops_an_item(self):
         d = calendar_rule.decide(self.notice(items=["כובע גרב"], drop=["כובע"]), self.EV)
-        self.assertEqual(d["update"]["summary"], "older מחר (שני): בקבוק מים, כובע גרב")
+        self.assertEqual(d["update"]["summary"], "kid1 מחר (שני): בקבוק מים, כובע גרב")
 
     def test_child_label_must_match_whole(self):
         ev = [{"id": "x", "summary": "olderkid מחר (שני): כובע", "start": {"date": "2026-12-20"}}]
@@ -257,29 +257,29 @@ class CalendarRule(unittest.TestCase):
 
     def test_tomorrows_reminder_on_the_evening_of_the_day_is_not_this_days(self):
         # 21.12 (Monday) at 20:00 is the reminder for Tuesday 22.12, not Monday's
-        ev = [{"id": "tue", "summary": "older מחר (שלישי): כפכפים", "start": {"dateTime": "2026-12-21T20:00:00+02:00"}}]
+        ev = [{"id": "tue", "summary": "kid1 מחר (שלישי): כפכפים", "start": {"dateTime": "2026-12-21T20:00:00+02:00"}}]
         self.assertEqual(calendar_rule.decide(self.notice(), ev), {"action": "add"})
 
     def test_an_unrelated_event_with_the_childs_name_is_never_renamed(self):
-        ev = [{"id": "dent", "summary": "older רופא שיניים", "start": {"dateTime": "2026-12-21T10:00:00+02:00"}},
-              {"id": "dent2", "summary": "older חוג: ציוד", "start": {"dateTime": "2026-12-21T16:00:00+02:00"}},
-              {"id": "early", "summary": "older: בגדים להחלפה", "start": {"dateTime": "2026-12-20T09:00:00+02:00"}}]
+        ev = [{"id": "dent", "summary": "kid1 רופא שיניים", "start": {"dateTime": "2026-12-21T10:00:00+02:00"}},
+              {"id": "dent2", "summary": "kid1 חוג: ציוד", "start": {"dateTime": "2026-12-21T16:00:00+02:00"}},
+              {"id": "early", "summary": "kid1: בגדים להחלפה", "start": {"dateTime": "2026-12-20T09:00:00+02:00"}}]
         self.assertEqual(calendar_rule.decide(self.notice(), ev), {"action": "add"})
 
     def test_reminder_found_by_its_weekday_tag_or_its_time(self):
-        tagged = [{"id": "t", "summary": "older מחר (שני): כובע", "start": {"date": "2026-12-21"}}]
+        tagged = [{"id": "t", "summary": "kid1 מחר (שני): כובע", "start": {"date": "2026-12-21"}}]
         self.assertEqual(calendar_rule.decide(self.notice(), tagged)["event_id"], "t")
-        late = [{"id": "l", "summary": "older tomorrow: כובע", "start": {"dateTime": "2026-12-20T21:30:00+02:00"}}]
+        late = [{"id": "l", "summary": "kid1 tomorrow: כובע", "start": {"dateTime": "2026-12-20T21:30:00+02:00"}}]
         self.assertEqual(calendar_rule.decide(self.notice(), late)["event_id"], "l")
-        early = [{"id": "e", "summary": "older tomorrow: כובע", "start": {"dateTime": "2026-12-20T19:00:00+02:00"}}]
+        early = [{"id": "e", "summary": "kid1 tomorrow: כובע", "start": {"dateTime": "2026-12-20T19:00:00+02:00"}}]
         self.assertEqual(calendar_rule.decide(self.notice(), early), {"action": "add"})
         self.assertEqual(calendar_rule.decide(self.notice(reminder_time="18:30"), early)["event_id"], "e")
 
     def test_question_shows_the_old_title(self):
         d = calendar_rule.decide(self.notice(), self.EV)
-        self.assertIn("older מחר (שני): כובע, בקבוק מים", d["question"])
-        self.assertIn("older מחר (שני): כובע, בקבוק מים, חולצה לבנה", d["question"])
-        self.assertEqual(d["old_title"], "older מחר (שני): כובע, בקבוק מים")
+        self.assertIn("kid1 מחר (שני): כובע, בקבוק מים", d["question"])
+        self.assertIn("kid1 מחר (שני): כובע, בקבוק מים, חולצה לבנה", d["question"])
+        self.assertEqual(d["old_title"], "kid1 מחר (שני): כובע, בקבוק מים")
 
     def test_cli(self):
         t = HOME / "cal"
@@ -297,7 +297,7 @@ class NoticesRoundTrip(unittest.TestCase):
         data = HOME / "rt-data"
         env = {"GROUP_DIGEST_DATA": str(data)}
         f = HOME / "new.json"
-        f.write_text(json.dumps([{"date": "2099-01-05", "text": "יום ספורט: תלבושת ספורט", "child": "older",
+        f.write_text(json.dumps([{"date": "2099-01-05", "text": "יום ספורט: תלבושת ספורט", "child": "kid1",
                                   "group": "Class 2B", "source": "chat", "kind": "event"},
                                  {"date": "2099-01-06", "text": "תשלום לטיול 40 ש\"ח", "group": "Class 2B",
                                   "kind": "payment"}], ensure_ascii=False))

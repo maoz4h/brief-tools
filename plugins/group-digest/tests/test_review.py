@@ -41,7 +41,7 @@ class TestApply(unittest.TestCase):
     def test_kept_and_rejected(self):
         t = Path(tempfile.mkdtemp())
         (t / "refs-extra").mkdir()
-        np.save(t / "refs-extra" / "older.npy", np.stack([unit([1, 0, 0])]))
+        np.save(t / "refs-extra" / "kid1.npy", np.stack([unit([1, 0, 0])]))
         w = t / "work"
         w.mkdir()
         files = {}
@@ -52,7 +52,7 @@ class TestApply(unittest.TestCase):
                                                    "maybe_files": [str(files["c.jpg"])]}))
         items = review.candidates([w])
         for it in items:
-            it["who"] = "older"
+            it["who"] = "kid1"
         m = FakeMatcher({"a.jpg": [unit([1, 0.1, 0])], "b.jpg": [unit([0.9, 0.4, 0]), unit([0, 0, 1])],
                          "c.jpg": [unit([1, 0.05, 0])]})
         # keep a (sure) and c (maybe); reject b (sure)
@@ -70,16 +70,16 @@ class TestApply(unittest.TestCase):
         res = json.loads((w / "photos.json").read_text())
         self.assertEqual(sorted(Path(f).name for f in res["matched_files"]), ["a.jpg", "c.jpg"])
         self.assertEqual(res["maybe_files"], [])
-        self.assertEqual(len(np.load(t / "refs-extra" / "older.npy")), 3)
-        negs = np.load(t / "negatives" / "older.npy")
+        self.assertEqual(len(np.load(t / "refs-extra" / "kid1.npy")), 3)
+        negs = np.load(t / "negatives" / "kid1.npy")
         self.assertEqual(len(negs), 1)  # only b's face that resembled the child, not the unrelated one
 
     def test_negative_vetoes_a_lookalike(self):
-        refs = {"older": np.stack([unit([1, 0, 0])])}
+        refs = {"kid1": np.stack([unit([1, 0, 0])])}
         f = unit([0.9, 0.3, 0])
-        self.assertGreater(faces.face_score(f, "older", refs), 0.9)
-        negs = {"older": np.stack([unit([0.9, 0.31, 0])])}
-        self.assertEqual(faces.face_score(f, "older", refs, negs), -1.0)
+        self.assertGreater(faces.face_score(f, "kid1", refs), 0.9)
+        negs = {"kid1": np.stack([unit([0.9, 0.31, 0])])}
+        self.assertEqual(faces.face_score(f, "kid1", refs, negs), -1.0)
 
 
 if __name__ == "__main__":
@@ -96,7 +96,7 @@ class TestServe(unittest.TestCase):
         from contextlib import redirect_stdout
         t = Path(tempfile.mkdtemp())
         (t / "t").mkdir()
-        items = [{"sure": True, "who": "older", "group": "g"}, {"sure": False, "who": "older", "group": "g"}]
+        items = [{"sure": True, "who": "kid1", "group": "g"}, {"sure": False, "who": "kid1", "group": "g"}]
         draft = t / "draft.json"
         draft.write_text('{"1": true}')
         buf, out = io.StringIO(), {}
@@ -130,14 +130,14 @@ class TestBlurAnswer(unittest.TestCase):
     def test_blur_not_uploaded_not_negative(self):
         t = Path(tempfile.mkdtemp())
         (t / "refs-extra").mkdir()
-        np.save(t / "refs-extra" / "older.npy", np.stack([unit([1, 0, 0])]))
+        np.save(t / "refs-extra" / "kid1.npy", np.stack([unit([1, 0, 0])]))
         w = t / "work"
         w.mkdir()
         f = w / "a.jpg"
         f.write_bytes(b"x")
         (w / "photos.json").write_text(json.dumps({"matched_files": [str(f)], "maybe_files": []}))
         items = review.candidates([w])
-        items[0]["who"] = "older"
+        items[0]["who"] = "kid1"
         orig = review.REFS
         review.REFS = t / "refs"
         try:
@@ -146,7 +146,7 @@ class TestBlurAnswer(unittest.TestCase):
             review.REFS = orig
         self.assertEqual(s["not_in_focus"], 1)
         self.assertFalse(f.exists())
-        self.assertFalse((t / "negatives" / "older.npy").exists())
+        self.assertFalse((t / "negatives" / "kid1.npy").exists())
         self.assertEqual(json.loads((w / "photos.json").read_text())["matched_files"], [])
         self.assertEqual(review.choice("blur"), "blur")
         self.assertIs(review.choice(1), True)

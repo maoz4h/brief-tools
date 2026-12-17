@@ -62,7 +62,7 @@ DATA.forEach((p, i) => {
   const ph = document.createElement('img'); ph.className='photo'; ph.loading='lazy'; ph.src='/'+T+'/t/'+i+'.jpg';
   ph.onclick = () => { document.getElementById('lbi').src='/'+T+'/b/'+i+'.jpg'; document.getElementById('lb').style.display='flex'; };
   const side = document.createElement('div'); side.className='side';
-  const yes = document.createElement('button'); yes.className='btn yes'; yes.textContent='כן, זו '+p.who;
+  const yes = document.createElement('button'); yes.className='btn yes'; yes.textContent='כן, זה '+p.who;
   const no = document.createElement('button'); no.className='btn nope'; no.textContent='לא '+p.who;
   const blur = document.createElement('button'); blur.className='btn nope'; blur.textContent=p.who+', אבל לא בפוקוס';
   const set = v => { keep[i]=v; yes.classList.toggle('on',v===true); no.classList.toggle('on',v===false);

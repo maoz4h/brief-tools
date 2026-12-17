@@ -70,7 +70,7 @@ class TestFindChat(unittest.TestCase):
 
 class TestGroupName(unittest.TestCase):
     def test_names(self):
-        self.assertEqual(digest.group_name("WhatsApp Chat with גן הכלניות"), "גן הכלניות")
+        self.assertEqual(digest.group_name("WhatsApp Chat with גן ב"), "גן ב")
         self.assertEqual(digest.group_name("WhatsApp Chat - כיתה א'2"), "כיתה א'2")
         self.assertEqual(digest.group_name("צ'אט WhatsApp עם גן"), "גן")
         self.assertEqual(digest.group_name("my export"), "my export")

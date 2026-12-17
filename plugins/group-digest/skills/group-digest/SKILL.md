@@ -66,7 +66,7 @@ When the person gives photos of their child: `$PY -I $S/digest.py enroll --name 
 
 ## Tuning
 - Defaults: sure at 0.42, maybe at 0.32 (unmeasured). Measure per child on their own Mac: `evaluate.py index`, `label` (the person marks faces in their own browser), `measure`, then `config --person-threshold "<label>=<sure>,<maybe>"`.
-- Focus rule: a matched photo is uploaded only when the child's face is at least 60% the size of the biggest face and 55% as sharp as the sharpest (set from one family's first 50 uploads; re-measure for yours).
+- Focus rule: a matched photo is uploaded only when the child's face is at least 60% the size of the biggest face and 55% as sharp as the sharpest (starting values; tune them for your family with evaluate.py).
 - "Missed photos": lower the threshold. "Other children's photos": raise it. `config --threshold <t> --maybe <m>`.
 - `status` shows references per label, settings, the time zone and each group's "read up to". `forget --group "<name>"` resets a group.
 - Learning from deletions in Google Photos is off until the person says yes (`Learn deletions: yes`); it never changes a threshold by itself.
