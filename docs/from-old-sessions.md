@@ -217,3 +217,11 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Not changed: `save_pdf`'s document-title match (both sides come from the same page).
 - Where it stopped: PR open, not merged.
 
+
+## 2026-12-17 · morning 1.1.2, inbox-zero 0.2.2, newsletter 0.4.1: what the switch still needed (branch morning-switch-fixes)
+- Asked to close the six gaps the Morning side-by-side found. Five of the six were already closed by #24 and #25 (reminders and queue, urgent first, shipped by time, inbox-zero headings and links, newsletter to-do). Checked each against the owner's real Brief read-only; this PR fixes only what was still missing.
+- Decision: a date the same sentence later calls "that Morning" or "that day" is a reminder (a real queue line read "<run> is <date> (...): in that Morning, remind ..." and never came due). A sentence end between them breaks the link.
+- Decision: the state file's `shown <plugin> <date>` lines carry a count of entries on that date, so a second release the same day shows once. Lines without a count (1.1.0, 1.1.1) still hide the whole day, so nothing old repeats; the cost is that a same-day release made before the upgrade stays hidden once.
+- Decision: `Inbox follow-ups: all|marked` is an optional morning config line (default marked), read by inbox-zero's section. Format stays 1, as #24 did for its optional lines: an old config is still valid as it is.
+- Not code, for the owner's config: a local section that changes a tool's section should say `- Filters: <tool>`; and a push log with no "Morning posted" line yet is counted by date on the first plugin Morning (same-day lines may repeat once). The exact lines are in the PR's session report.
+- Where it stopped: PR open, not merged.
