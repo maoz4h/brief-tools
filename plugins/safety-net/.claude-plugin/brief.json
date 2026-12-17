@@ -1,0 +1,36 @@
+{
+  "name": "safety-net",
+  "interface": 2,
+  "summary": "A nightly encrypted backup of the folders you choose to your own rclone remote, a daily check that it worked, your Claude settings copied into the backup with secrets left out, a lost-laptop page and a monthly portability drill.",
+  "runs": "mac",
+  "schedule": "nightly backup by launchd at the Time in config/safety-net.md; the drill monthly, as config/safety-net.md says",
+  "reads": [
+    "config/brief.md",
+    "config/safety-net.md",
+    "the lost-laptop and portability pages config/safety-net.md names (drill and setup only)",
+    "the folders listed in config/safety-net.md, inside the home folder only (the backup)",
+    "~/.claude: CLAUDE.md, settings, keybindings, skills, agents, commands, scheduled-task prompts, each project's memory and the installed-plugins list (the settings copy)",
+    "tools.md (drill only)"
+  ],
+  "writes": [
+    "the encrypted backup on the person's own rclone remote",
+    "the drill log in the Brief (Drill log in config/safety-net.md, one dated line per drill)",
+    "config/safety-net.md, and the lost-laptop and portability pages from templates when missing (setup only)",
+    "local: ~/.local/state/brief-safety-net/status (one line), ~/Library/Logs/brief-safety-net.log, ~/.local/share/brief-safety-net/ (the nightly script copy and the settings copy), ~/Library/LaunchAgents/com.brief-tools.safety-net.plist (setup, after the person's yes)"
+  ],
+  "morning": "sections/morning.md",
+  "heartbeat": "heartbeat.md",
+  "needs": [
+    "brief"
+  ],
+  "secrets": [
+    "the backup password, kept only in the person's own keychain (the item named in config/safety-net.md) and their password manager; restic reads it from the keychain itself",
+    "the rclone remote's sign-in, kept by rclone in its own config on the Mac"
+  ],
+  "local_data": [
+    "the status of the last backup and its log",
+    "the settings copy (rebuilt before every backup)"
+  ],
+  "config_format": 1,
+  "sample": "sample.md"
+}

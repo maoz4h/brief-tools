@@ -39,6 +39,18 @@ window.TOOLS = [
   ]
  },
  {
+  "plugin": "safety-net",
+  "icon": "🛟",
+  "en": [
+   "Lose the laptop, not your work",
+   "Every night, the folders you choose go encrypted to your own cloud drive, with your Claude settings. You hear about it only when something's wrong."
+  ],
+  "he": [
+   "מאבדים את המחשב, לא את העבודה",
+   "כל לילה, התיקיות שבחרת עוברות מוצפנות לכונן הענן שלך, יחד עם ההגדרות של Claude. שומעים על זה רק כשמשהו לא בסדר."
+  ]
+ },
+ {
   "plugin": "worth-it",
   "icon": "🎯",
   "en": [

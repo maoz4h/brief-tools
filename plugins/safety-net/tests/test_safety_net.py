@@ -1,0 +1,611 @@
+"""Offline tests for safety_net.py: python3 -m unittest discover tests
+Every config here is the made-up persona Dana. No test touches the real home folder, keychain, launchd or
+network: each one gets a fake home in a temporary folder and a fake restic. Any secret-shaped string is built
+at run time, so no scanner ever sees one in this file."""
+import datetime as dt
+import io
+import json
+import os
+import plistlib
+import stat
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PLUGINS = os.path.abspath(os.path.join(HERE, "..", ".."))
+PLUGIN = os.path.join(PLUGINS, "safety-net")
+sys.path.insert(0, os.path.join(PLUGIN, "skills", "safety-net"))
+import safety_net as s
+
+CONFIGS = os.path.join(HERE, "configs")
+T = dt.datetime
+
+
+def read(name):
+    with open(os.path.join(CONFIGS, name), encoding="utf-8") as f:
+        return f.read()
+
+
+CFG = read("format-1.md")
+
+
+def write(path, text, mode="w"):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, mode, **({} if "b" in mode else {"encoding": "utf-8"})) as f:
+        f.write(text)
+    return path
+
+
+def fake_secret():
+    return "gh" + "p_" + "Q7x" * 12
+
+
+class Home(unittest.TestCase):
+    """A fake home folder with Dana's folders, a fake ~/.claude and a fake restic."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = os.path.realpath(self.tmp.name)
+        self.home = os.path.join(self.root, "home")
+        os.makedirs(os.path.join(self.home, "Documents"))
+        os.makedirs(os.path.join(self.home, "Dev", "kestrel-app"))
+        os.makedirs(os.path.join(self.home, "Kestrel notes"))
+        self.dirs = s.default_dirs(self.home)
+        self.calls = os.path.join(self.root, "calls.jsonl")
+        self.restic = os.path.join(self.root, "restic")
+        self.fake_restic(0)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def fake_restic(self, backup_code, output="", forget_code=0):
+        """A restic stand-in: records its arguments and what it saw in the environment."""
+        write(self.restic, "#!%s\n" % sys.executable + (
+            "import json, os, sys\n"
+            "with open(%r, 'a') as f:\n"
+            "    f.write(json.dumps({'args': sys.argv[1:], 'repo': os.environ.get('RESTIC_REPOSITORY'),\n"
+            "        'pwcmd': os.environ.get('RESTIC_PASSWORD_COMMAND'),\n"
+            "        'pw': os.environ.get('RESTIC_PASSWORD')}) + '\\n')\n"
+            "if sys.argv[1] == 'backup':\n"
+            "    sys.stdout.write(%r)\n"
+            "    sys.exit(%d)\n"
+            "sys.exit(%d)\n") % (self.calls, output, backup_code, forget_code))
+        os.chmod(self.restic, os.stat(self.restic).st_mode | stat.S_IEXEC)
+
+    def recorded(self):
+        try:
+            with open(self.calls, encoding="utf-8") as f:
+                return [json.loads(l) for l in f]
+        except OSError:
+            return []
+
+    def status(self):
+        with open(os.path.join(self.dirs["state"], "status"), encoding="utf-8") as f:
+            return f.read().strip()
+
+    def cli(self, *argv):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = s.main(["safety_net.py", *argv], home=self.home, dirs=self.dirs, restic=self.restic)
+        return code, out.getvalue()
+
+
+class Config(unittest.TestCase):
+    def test_saved_current_format_is_valid(self):
+        self.assertIn("format-%d.md" % s.CURRENT_FORMAT, os.listdir(CONFIGS))
+        self.assertEqual(s.check(CFG), [])
+
+    def test_missing_fields_are_named(self):
+        problems = s.check("Format: 1\nUpdated: 2026-12-17\n")
+        for key in s.REQUIRED:
+            self.assertTrue(any("'- %s:'" % key in p for p in problems), key)
+        self.assertTrue(any("Folders" in p for p in problems))
+        self.assertTrue(any("Excludes" in p for p in problems))
+
+    def test_old_or_missing_format(self):
+        self.assertTrue(any("Format is 0" in p for p in s.check(CFG.replace("Format: 1", ""))))
+        self.assertTrue(any("Format is 2" in p for p in s.check(CFG.replace("Format: 1", "Format: 2"))))
+
+    def test_bad_values(self):
+        cases = {
+            "- Remote: dana-drive": "- Remote: dana drive; rm",
+            "- Remote folder: laptop-backup": "- Remote folder: ../elsewhere",
+            "- Password item: safety-net-restic": "- Password item: x; echo",
+            "- Time: 02:30": "- Time: 2:30am",
+            "- Max age: 30": "- Max age: 0",
+            "- Keep: daily 7, weekly 4, monthly 12": "- Keep: forever",
+            "- Settings copy: yes": "- Settings copy: maybe",
+            "- Portability page: docs/portability.md": "- Portability page: ../other/portability.md",
+            "- Drill: monthly 1": "- Drill: monthly 31",
+            "- Drill log: docs/safety-net/drills.md": "- Drill log: /tmp/drills.md",
+        }
+        for good, bad in cases.items():
+            key = good[2:].split(":")[0]
+            self.assertTrue(any(p.startswith(key) for p in s.check(CFG.replace(good, bad))), bad)
+
+    def test_folders_must_be_under_home(self):
+        for bad in ("- /etc", "- ~/../shared", "- Documents", "- ~other/Documents"):
+            problems = s.check(CFG.replace("- ~/Documents", bad))
+            self.assertTrue(any(p.startswith("Folders:") for p in problems), bad)
+        self.assertTrue(any("at least one" in p for p in s.check(
+            CFG.replace("- ~/Documents\n- ~/Dev\n- ~/Kestrel notes\n", ""))))
+
+    def test_a_secret_in_the_config_is_refused(self):
+        bad = CFG.replace("- Time: 02:30", "- Time: 02:30\n- Token: " + fake_secret())
+        self.assertTrue(any("secret" in p for p in s.check(bad)))
+        bare = CFG + "\nnote " + fake_secret() + "\n"
+        self.assertTrue(any("secret" in p for p in s.check(bare)))
+
+    def test_keychain_item_name_is_not_a_secret(self):
+        self.assertFalse(any("secret" in p for p in s.check(CFG)))
+
+    def test_drill_schedules(self):
+        self.assertEqual(s.drill_schedule("off"), ("off",))
+        self.assertEqual(s.drill_schedule("monthly 1"), ("monthly-day", 1))
+        self.assertEqual(s.drill_schedule("Monthly first Sun"), ("monthly-first", 6))
+        for bad in ("monthly 29", "weekly sunday", "monthly first s", "", "yearly"):
+            self.assertIsNone(s.drill_schedule(bad), bad)
+
+
+class Folders(Home):
+    def test_inside_home_missing_and_dedupe(self):
+        text = CFG.replace("- ~/Kestrel notes", "- ~/Kestrel notes\n- ~/Gone\n- ~/Dev/")
+        paths, missing, refused = s.resolve_folders(text, self.home)
+        self.assertEqual(paths, [os.path.join(self.home, p) for p in ("Documents", "Dev", "Kestrel notes")])
+        self.assertEqual((missing, refused), (1, 0))
+
+    def test_a_symlink_out_of_home_is_refused(self):
+        outside = os.path.join(self.root, "outside")
+        os.makedirs(outside)
+        os.symlink(outside, os.path.join(self.home, "Linked"))
+        paths, missing, refused = s.resolve_folders(CFG.replace("- ~/Dev", "- ~/Linked"), self.home)
+        self.assertNotIn(outside, paths)
+        self.assertEqual(refused, 1)
+
+    def test_paths_written_outside_home_are_refused_at_run_time_too(self):
+        text = CFG.replace("- ~/Dev", "- /etc\n- ~/../outside")
+        paths, _, refused = s.resolve_folders(text, self.home)
+        self.assertEqual(refused, 2)
+        self.assertTrue(all(p.startswith(self.home + os.sep) for p in paths))
+
+    def test_home_itself_is_allowed(self):
+        paths, _, refused = s.resolve_folders(CFG.replace("- ~/Documents", "- ~"), self.home)
+        self.assertIn(self.home, paths)
+        self.assertEqual(refused, 0)
+
+
+class Commands(unittest.TestCase):
+    def test_backup_command(self):
+        cmd = s.backup_command(CFG, ["/x/Documents", "/x/Dev"], "restic")
+        self.assertEqual(cmd[:4], ["restic", "backup", "/x/Documents", "/x/Dev"])
+        self.assertIn("--exclude=node_modules", cmd)
+        self.assertIn("--exclude=.cache", cmd)
+        self.assertEqual(cmd[-2:], ["--tag", "safety-net"])
+
+    def test_a_dash_exclude_stays_a_value(self):
+        cmd = s.backup_command(CFG.replace("- build", "- --password-file=x"), [], "restic")
+        self.assertIn("--exclude=--password-file=x", cmd)
+        self.assertNotIn("--password-file=x", cmd)
+
+    def test_forget_keeps_what_config_says(self):
+        cmd = s.forget_command(CFG, "restic")
+        self.assertEqual(cmd, ["restic", "forget", "--tag", "safety-net", "--keep-daily", "7", "--keep-weekly",
+                               "4", "--keep-monthly", "12", "--prune"])
+
+    def test_env_uses_the_keychain_never_a_password(self):
+        env = s.restic_env(CFG, {"RESTIC_PASSWORD": fake_secret(), "HOME": "/x", "PATH": "/x/tools:/usr/bin"})
+        self.assertEqual(env["RESTIC_REPOSITORY"], "rclone:dana-drive:laptop-backup")
+        self.assertEqual(env["RESTIC_PASSWORD_COMMAND"], "security find-generic-password -s safety-net-restic -w")
+        self.assertNotIn("RESTIC_PASSWORD", env)
+        self.assertEqual(env["PATH"], "/x/tools:/usr/bin:/bin:/usr/sbin:/sbin")
+        self.assertEqual(s.restic_env(CFG, {})["PATH"], "/usr/bin:/bin:/usr/sbin:/sbin")
+
+
+class SettingsCopy(Home):
+    def setUp(self):
+        super().setUp()
+        c = self.dirs["claude"]
+        self.secret = fake_secret()
+        write(os.path.join(c, "CLAUDE.md"), "Dana's rules\n")
+        write(os.path.join(c, "settings.json"), json.dumps({
+            "model": "opus", "env": {"KESTREL_API_KEY": self.secret, "TZ": "UTC"},
+            "permissions": {"allow": ["Bash(ls)"]}, "hooks": {"Stop": [{"token": self.secret}]}}))
+        write(os.path.join(c, "plugins", "installed_plugins.json"), json.dumps({"plugins": {"brief@brief-tools": [
+            {"installPath": "/x", "version": "1.0.0"}]}}))
+        write(os.path.join(c, "plugins", "cache", "big.bin"), "not copied")
+        write(os.path.join(c, ".credentials.json"), json.dumps({"x": self.secret}))
+        write(os.path.join(c, "scheduled-tasks", "morning", "SKILL.md"), "run morning\n")
+        write(os.path.join(c, "scheduled-tasks", "morning", "github-token.txt"), self.secret)
+        write(os.path.join(c, "projects", "-dana-Brief", "memory", "MEMORY.md"), "- short replies\n")
+        write(os.path.join(c, "projects", "-dana-Brief", "chat.jsonl"), "{}\n")
+        write(os.path.join(c, "skills", "notes", "SKILL.md"), "notes skill\n")
+        write(os.path.join(c, "skills", "notes", ".env"), "KEY=" + self.secret)
+        outside = write(os.path.join(self.root, "outside", "SKILL.md"), "outside\n")
+        os.symlink(os.path.dirname(outside), os.path.join(c, "skills", "linked"))
+        self.dest = os.path.join(self.dirs["share"], "settings-copy")
+
+    def files(self):
+        out = []
+        for dp, _, fns in os.walk(self.dest):
+            out += [os.path.relpath(os.path.join(dp, f), self.dest) for f in fns]
+        return sorted(out)
+
+    def test_copies_settings_and_leaves_secrets_out(self):
+        copied, skipped = s.settings_copy(self.dirs["claude"], self.dest)
+        self.assertEqual(self.files(), sorted([
+            s.MARKER, "CLAUDE.md", "settings.json", "plugins/installed_plugins.json",
+            "scheduled-tasks/morning/SKILL.md", "projects/-dana-Brief/memory/MEMORY.md", "skills/notes/SKILL.md"]))
+        self.assertEqual(copied, 6)
+        self.assertGreaterEqual(skipped, 2)
+        for dp, _, fns in os.walk(self.dest):
+            for f in fns:
+                with open(os.path.join(dp, f), encoding="utf-8") as fh:
+                    self.assertNotIn(self.secret, fh.read(), f)
+        with open(os.path.join(self.dest, "settings.json"), encoding="utf-8") as f:
+            settings = json.load(f)
+        self.assertEqual(settings["env"], {"TZ": "UTC"})
+        self.assertEqual(settings["permissions"], {"allow": ["Bash(ls)"]})
+
+    def test_names_that_look_secret(self):
+        for name in (".credentials.json", "github-token.txt", "Client_Secret.json", ".env", ".env.local", "x.pem",
+                     "id_ed25519", "auth.json", "oauth-client.json"):
+            self.assertTrue(s.secret_name(name), name)
+        for name in ("CLAUDE.md", "settings.json", "installed_plugins.json", "SKILL.md", "author.md"):
+            self.assertFalse(s.secret_name(name), name)
+
+    def test_json_keys_that_look_secret_go_at_any_depth(self):
+        data = {"a": [{"apiKey": 1, "keep": 2}], "Authorization": "x", "author": "Dana", "b": {"password": 3}}
+        self.assertEqual(s.strip_secrets(data), {"a": [{"keep": 2}], "author": "Dana", "b": {}})
+
+    def test_rebuilt_each_time(self):
+        s.settings_copy(self.dirs["claude"], self.dest)
+        os.remove(os.path.join(self.dirs["claude"], "CLAUDE.md"))
+        s.settings_copy(self.dirs["claude"], self.dest)
+        self.assertNotIn("CLAUDE.md", self.files())
+
+    def test_never_clears_a_folder_it_did_not_make(self):
+        mine = write(os.path.join(self.home, "Documents", "keep.md"), "Dana's file\n")
+        with self.assertRaises(ValueError):
+            s.settings_copy(self.dirs["claude"], os.path.join(self.home, "Documents"))
+        self.assertTrue(os.path.isfile(mine))
+
+    def test_cli_refuses_a_dest_outside_home(self):
+        code, out = self.cli("settings-copy", "--dest", os.path.join(self.root, "elsewhere"))
+        self.assertEqual(code, 2)
+        self.assertIn("inside your home", out)
+
+
+class Backup(Home):
+    def setUp(self):
+        super().setUp()
+        self.config = write(os.path.join(self.home, "Brief", "config", "safety-net.md"), CFG)
+        write(os.path.join(self.dirs["claude"], "CLAUDE.md"), "Dana's rules\n")
+
+    def test_ok_run(self):
+        code, out = self.cli("backup", "--config", self.config)
+        self.assertEqual(code, 0)
+        self.assertRegex(self.status(), r"^\d{4}-\d\d-\d\dT\d\d:\d\d OK exit=0 last-ok=\d{4}")
+        self.assertEqual(out.strip(), self.status())
+        calls = self.recorded()
+        self.assertEqual([c["args"][0] for c in calls], ["backup", "forget"])
+        backed = calls[0]["args"]
+        self.assertIn(os.path.join(self.home, "Documents"), backed)
+        self.assertIn(os.path.join(self.dirs["share"], "settings-copy"), backed)
+        self.assertTrue(all(c["repo"] == "rclone:dana-drive:laptop-backup" for c in calls))
+
+    def test_a_password_in_the_environment_never_reaches_restic(self):
+        os.environ["RESTIC_PASSWORD"] = fake_secret()
+        try:
+            self.cli("backup", "--config", self.config)
+        finally:
+            del os.environ["RESTIC_PASSWORD"]
+        self.assertTrue(all(c["pw"] is None and c["pwcmd"].startswith("security ") for c in self.recorded()))
+
+    def test_unreadable_files_are_partial_and_name_full_disk_access(self):
+        self.fake_restic(3, "error: open /x/Documents/a: operation not permitted\n")
+        code, _ = self.cli("backup", "--config", self.config)
+        self.assertEqual(code, 1)
+        self.assertIn(" PARTIAL exit=3 ", self.status())
+        self.assertIn("denied=1", self.status())
+        problems = s.health(CFG, self.status(), dt.datetime.now())
+        self.assertTrue(any("Full Disk Access" in p for p in problems))
+        self.assertFalse(any("hours ago" in p for p in problems))
+
+    def test_failure_keeps_the_last_good_time(self):
+        self.cli("backup", "--config", self.config)
+        first_ok = s.parse_status(self.status())["last-ok"]
+        self.fake_restic(1, "Fatal: unable to open repository\n")
+        code, _ = self.cli("backup", "--config", self.config)
+        self.assertEqual(code, 1)
+        st = s.parse_status(self.status())
+        self.assertEqual((st["state"], st["exit"], st["last-ok"]), ("FAILED", 1, first_ok))
+        self.assertEqual([c["args"][0] for c in self.recorded()][-1], "backup")  # no forget after a failure
+
+    def test_restic_missing_is_a_failure_not_a_crash(self):
+        os.remove(self.restic)
+        code, _ = self.cli("backup", "--config", self.config)
+        self.assertEqual(code, 1)
+        self.assertIn(" FAILED exit=127 ", self.status())
+
+    def test_a_bad_config_backs_up_nothing(self):
+        write(self.config, CFG.replace("- ~/Documents", "- /etc"))
+        self.cli("backup", "--config", self.config)
+        self.assertIn(" FAILED exit=2 ", self.status())
+        self.assertIn("reason=config", self.status())
+        self.assertEqual(self.recorded(), [])
+
+    def test_refused_and_missing_folders_show(self):
+        outside = os.path.join(self.root, "outside")
+        os.makedirs(outside)
+        os.symlink(outside, os.path.join(self.home, "Linked"))
+        write(self.config, CFG.replace("- ~/Dev", "- ~/Linked\n- ~/Gone"))
+        self.cli("backup", "--config", self.config)
+        self.assertIn(" PARTIAL ", self.status())
+        self.assertIn("refused=1", self.status())
+        self.assertIn("missing=1", self.status())
+        self.assertNotIn(outside, self.recorded()[0]["args"])
+
+    def test_prune_failure_is_noted(self):
+        self.fake_restic(0, forget_code=1)
+        self.cli("backup", "--config", self.config)
+        self.assertIn("prune=failed", self.status())
+        self.assertIn(" OK ", self.status())
+
+    def test_log_gets_restic_output_and_status_is_one_line(self):
+        self.fake_restic(0, "snapshot 1a2b saved\n")
+        self.cli("backup", "--config", self.config)
+        with open(self.dirs["log"], encoding="utf-8") as f:
+            log = f.read()
+        self.assertIn("snapshot 1a2b saved", log)
+        self.assertIn("settings copy: ", log)
+        self.assertEqual(len(self.status().splitlines()), 1)
+
+    def test_dry_run_runs_nothing_and_shows_home_relative_paths(self):
+        code, out = self.cli("backup", "--config", self.config, "--dry-run")
+        self.assertEqual(code, 0)
+        self.assertEqual(self.recorded(), [])
+        self.assertIn("Repository: rclone:dana-drive:laptop-backup", out)
+        self.assertIn("- ~/Documents", out)
+        self.assertNotIn(self.home, out)
+        self.assertFalse(os.path.exists(os.path.join(self.dirs["state"], "status")))
+
+
+class Health(unittest.TestCase):
+    NOW = T(2026, 12, 17, 9, 0)
+
+    def line(self, state="OK", code=0, ok=T(2026, 12, 17, 2, 30), **extra):
+        return s.status_line(T(2026, 12, 17, 2, 30), state, code, ok, **extra)
+
+    def test_round_trip(self):
+        st = s.parse_status(self.line(denied=2, missing=0))
+        self.assertEqual((st["state"], st["exit"], st["last-ok"], st["denied"]), ("OK", 0, T(2026, 12, 17, 2, 30), "2"))
+        self.assertNotIn("missing", st)
+
+    def test_fresh_ok_is_healthy(self):
+        self.assertEqual(s.health(CFG, self.line(), self.NOW), [])
+
+    def test_too_old(self):
+        p = s.health(CFG, self.line(ok=T(2026, 12, 15, 2, 30)), self.NOW)
+        self.assertEqual(p, ["last good backup 54 hours ago (limit 30)"])
+
+    def test_max_age_from_config(self):
+        self.assertEqual(s.health(CFG.replace("- Max age: 30", "- Max age: 60"),
+                                  self.line(ok=T(2026, 12, 15, 2, 30)), self.NOW), [])
+
+    def test_failed(self):
+        p = s.health(CFG, self.line("FAILED", 1, reason="restic"), self.NOW)
+        self.assertTrue(any("failed (exit 1, restic)" in x for x in p))
+
+    def test_never_ok(self):
+        self.assertIn("no good backup yet", s.health(CFG, self.line("FAILED", 1, ok=None), self.NOW))
+
+    def test_extras(self):
+        p = s.health(CFG, self.line("PARTIAL", 0, refused=1, missing=2, prune="failed", settings="failed"), self.NOW)
+        self.assertEqual(len(p), 4)
+        self.assertFalse(any("some files" in x for x in p))
+
+    def test_no_status_unreadable_and_not_scheduled(self):
+        self.assertEqual(s.health(CFG, "", self.NOW), ["no backup has run yet"])
+        self.assertTrue(any("can't be read" in x for x in s.health(CFG, "yesterday fine", self.NOW)))
+        self.assertTrue(any("isn't scheduled" in x for x in s.health(CFG, self.line(), self.NOW, plist_exists=False)))
+
+    def test_older_script_copy(self):
+        self.assertTrue(any("older copy" in x for x in s.health(CFG, self.line(), self.NOW, True, "a", "b")))
+        self.assertEqual(s.health(CFG, self.line(), self.NOW, True, "a", "a"), [])
+        self.assertEqual(s.health(CFG, self.line(), self.NOW, True, None, "b"), [])
+
+    def test_a_bad_max_age_does_not_crash(self):
+        self.assertEqual(s.health(CFG.replace("- Max age: 30", "- Max age: soon"), self.line(), self.NOW), [])
+
+
+class Drill(Home):
+    def setUp(self):
+        super().setUp()
+        self.brief = os.path.join(self.home, "Brief")
+        self.config = write(os.path.join(self.brief, "config", "safety-net.md"), CFG)
+
+    def due(self, today):
+        return self.cli("drill-due", "--config", self.config, "--brief", self.brief, "--today", today)
+
+    def test_due_record_and_next_month(self):
+        self.assertEqual(self.due("2026-12-17"), (0, "due 2026-12-01 late 16\n"))
+        code, _ = self.cli("drill-record", "--config", self.config, "--brief", self.brief, "--today", "2026-12-17",
+                           "--result", "3 rows checked,\n 1 replacement out of date")
+        self.assertEqual(code, 0)
+        self.assertEqual(self.due("2026-12-31"), (0, ""))
+        self.assertEqual(self.due("2027-01-01"), (0, "due 2027-01-01 late 0\n"))
+        with open(os.path.join(self.brief, "docs", "safety-net", "drills.md"), encoding="utf-8") as f:
+            self.assertIn("- 2026-12-17: 3 rows checked, 1 replacement out of date\n", f.read())
+
+    def test_first_sunday_and_off(self):
+        text = CFG.replace("- Drill: monthly 1", "- Drill: monthly first sunday")
+        self.assertEqual(s.drill_due(text, "", dt.date(2026, 12, 5)), (dt.date(2026, 11, 1), 34))
+        self.assertEqual(s.drill_due(text, "", dt.date(2026, 12, 6)), (dt.date(2026, 12, 6), 0))
+        self.assertIsNone(s.drill_due(CFG.replace("- Drill: monthly 1", "- Drill: off"), "", dt.date(2026, 12, 6)))
+
+    def test_a_future_date_counts_as_never(self):
+        self.assertIsNotNone(s.drill_due(CFG, "- 2027-03-01: typo\n", dt.date(2026, 12, 17)))
+
+    def test_drill_log_cannot_leave_the_brief(self):
+        outside = os.path.join(self.root, "outside")
+        os.makedirs(outside)
+        os.makedirs(os.path.join(self.brief, "docs"), exist_ok=True)
+        os.symlink(outside, os.path.join(self.brief, "docs", "safety-net"))
+        code, out = self.cli("drill-record", "--config", self.config, "--brief", self.brief, "--result", "x")
+        self.assertEqual(code, 2)
+        self.assertEqual(os.listdir(outside), [])
+
+    def test_empty_result_is_refused(self):
+        code, _ = self.cli("drill-record", "--config", self.config, "--brief", self.brief, "--result", "  ")
+        self.assertEqual(code, 2)
+
+
+class Install(Home):
+    def setUp(self):
+        super().setUp()
+        self.config = write(os.path.join(self.home, "Brief", "config", "safety-net.md"), CFG)
+        self.plist = os.path.join(self.dirs["agents"], s.LABEL + ".plist")
+        self.copy = os.path.join(self.dirs["share"], "safety_net.py")
+        self.tools = os.path.join(self.root, "tools")
+        rclone = write(os.path.join(self.tools, "rclone"), "#!/bin/sh\nexit 0\n")
+        os.chmod(rclone, 0o755)
+        self.old_path = os.environ.get("PATH", "")
+        os.environ["PATH"] = self.tools + os.pathsep + self.old_path
+
+    def tearDown(self):
+        os.environ["PATH"] = self.old_path
+        super().tearDown()
+
+    def test_plan_and_install_without_yes_write_nothing(self):
+        for cmd in (("plan",), ("install",)):
+            code, out = self.cli(*cmd, "--config", self.config)
+            self.assertEqual(code, 0)
+            self.assertIn("<key>Label</key>", out)
+            self.assertIn("launchctl bootstrap", out)
+            self.assertIn("Nothing written", out)
+            self.assertFalse(os.path.exists(self.plist) or os.path.exists(self.copy))
+
+    def test_install_yes_writes_the_plan(self):
+        _, shown = self.cli("plan", "--config", self.config)
+        code, out = self.cli("install", "--config", self.config, "--yes")
+        self.assertEqual(code, 0)
+        with open(self.plist, "rb") as f:
+            raw = f.read()
+        data = plistlib.loads(raw)
+        self.assertEqual(data["Label"], s.LABEL)
+        self.assertEqual(data["StartCalendarInterval"], {"Hour": 2, "Minute": 30})
+        self.assertEqual(data["EnvironmentVariables"]["PATH"].split(os.pathsep)[:2], [self.root, self.tools])
+        self.assertEqual(data["ProgramArguments"],
+                         ["/usr/bin/python3", "-I", self.copy, "backup", "--config", os.path.realpath(self.config)])
+        for line in raw.decode("utf-8").splitlines():
+            self.assertIn(line, shown)  # what was shown is exactly what was written
+        self.assertEqual(s._file_hash(self.copy), s._file_hash(s.__file__))
+
+    def test_plan_refuses_when_rclone_is_missing(self):
+        os.environ["PATH"] = "/nonexistent"
+        code, out = self.cli("plan", "--config", self.config)
+        self.assertEqual(code, 1)
+        self.assertIn("isn't installed", out)
+        self.assertFalse(os.path.exists(self.plist))
+
+    def test_install_refuses_a_bad_config(self):
+        write(self.config, CFG.replace("- Time: 02:30", "- Time: late"))
+        code, out = self.cli("install", "--config", self.config, "--yes")
+        self.assertEqual(code, 1)
+        self.assertFalse(os.path.exists(self.plist))
+
+    def test_check_after_install_and_a_run(self):
+        self.cli("install", "--config", self.config, "--yes")
+        code, out = self.cli("check", "--config", self.config)
+        self.assertEqual((code, out), (1, "PROBLEM: no backup has run yet\n"))
+        self.cli("backup", "--config", self.config)
+        self.assertEqual(self.cli("check", "--config", self.config), (0, "OK\n"))
+        write(self.copy, "# an older copy\n")
+        code, out = self.cli("check", "--config", self.config)
+        self.assertIn("older copy", out)
+
+    def test_check_without_a_config_says_one_line(self):
+        code, out = self.cli("check", "--config", os.path.join(self.home, "Brief", "config", "nothing.md"))
+        self.assertEqual((code, out), (1, "PROBLEM: no safety-net settings at that path: run /safety-net:setup\n"))
+
+    def test_check_names_a_missing_script_copy(self):
+        self.cli("install", "--config", self.config, "--yes")
+        self.cli("backup", "--config", self.config)
+        os.remove(self.copy)
+        code, out = self.cli("check", "--config", self.config)
+        self.assertEqual(code, 1)
+        self.assertIn("nightly script is missing", out)
+
+    def test_uninstall_keeps_data(self):
+        self.cli("install", "--config", self.config, "--yes")
+        self.cli("backup", "--config", self.config)
+        code, out = self.cli("uninstall")
+        self.assertIn("Keeps:", out)
+        self.assertTrue(os.path.exists(self.plist))
+        self.cli("uninstall", "--yes")
+        self.assertFalse(os.path.exists(self.plist) or os.path.exists(self.copy))
+        self.assertTrue(os.path.exists(os.path.join(self.dirs["state"], "status")))
+        self.assertTrue(os.path.exists(os.path.join(self.dirs["share"], "settings-copy")))
+
+    def test_check_config_cli(self):
+        self.assertEqual(self.cli("check-config", self.config), (0, "OK\n"))
+
+
+class Templates(unittest.TestCase):
+    def test_templates_hold_only_placeholders(self):
+        for name in ("lost-laptop.md", "portability.md"):
+            with open(os.path.join(PLUGIN, "templates", name), encoding="utf-8") as f:
+                text = f.read()
+            self.assertIn("Updated: <date>", text)
+            self.assertNotRegex(text, r"\d{4}-\d{2}-\d{2}")
+
+
+class ThisRepo(unittest.TestCase):
+    def installed(self):
+        return json.dumps({"plugins": {"%s@brief-tools" % n: [{"installPath": os.path.join(PLUGINS, n)}]
+                                       for n in os.listdir(PLUGINS) if os.path.isdir(os.path.join(PLUGINS, n))}})
+
+    def _import(self, name, *parts):
+        sys.path.insert(0, os.path.join(PLUGINS, *parts))
+        try:
+            return __import__(name)
+        finally:
+            sys.path.pop(0)
+
+    def test_hq_finds_the_heartbeat(self):
+        hq = self._import("hq", "hq", "skills", "hq")
+        self.assertEqual(hq.installed_files(self.installed(), "heartbeat")["safety-net"],
+                         os.path.realpath(os.path.join(PLUGIN, "heartbeat.md")))
+
+    def test_morning_finds_the_section(self):
+        morning = self._import("morning", "morning", "skills", "morning")
+        self.assertEqual(morning.installed_sections(self.installed())["safety-net"],
+                         os.path.realpath(os.path.join(PLUGIN, "sections", "morning.md")))
+
+    def test_manifest_points_at_real_files(self):
+        with open(os.path.join(PLUGIN, ".claude-plugin", "brief.json"), encoding="utf-8") as f:
+            m = json.load(f)
+        for key in ("morning", "sample", "heartbeat"):
+            self.assertTrue(os.path.isfile(os.path.join(PLUGIN, m[key])), key)
+        self.assertEqual(m["config_format"], s.CURRENT_FORMAT)
+        self.assertEqual(m["runs"], "mac")
+
+    def test_setup_names_every_setting(self):
+        with open(os.path.join(PLUGIN, "commands", "setup.md"), encoding="utf-8") as f:
+            setup = f.read()
+        for key in s.REQUIRED:
+            self.assertIn("- %s:" % key, setup)
+        self.assertIn("## Folders", setup)
+        self.assertIn("## Excludes", setup)
+
+    def test_runs_on_the_system_python(self):
+        """launchd runs the copy with /usr/bin/python3, which is 3.9 on macOS: no newer syntax."""
+        import ast
+        with open(s.__file__, encoding="utf-8") as f:
+            ast.parse(f.read(), feature_version=(3, 9))
+
+
+if __name__ == "__main__":
+    unittest.main()
