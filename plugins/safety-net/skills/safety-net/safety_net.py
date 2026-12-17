@@ -56,8 +56,13 @@ SECRET_NAMES = ["*credential*", "*token*", "*secret*", "*password*", "*passwd*",
                 "*api-key*", ".env", ".env.*", "*.env", "*.key", "*.pem", "*.p12", "*.pfx", "*.keychain*",
                 "id_rsa*", "id_ed25519*", "id_ecdsa*", "*.netrc", ".npmrc", ".pypirc", "auth.json", "*oauth*",
                 "*cookie*", "*session*.json"]
-SECRET_KEY = re.compile(r"(token|secret|password|passwd|credential|api[_-]?key|private[_-]?key|cookie|^auth$"
-                        r"|authorization|bearer)", re.I)
+SECRET_KEY = re.compile(r"(key$|_key|apikey|pat$|auth|webhook|dsn|_url$|token|secret|passw|credential|cookie"
+                        r"|oauth|bearer|private)", re.I)
+DROP_WHOLE = {"env", "headers"}  # every value under these goes, whatever its name
+URL_USERINFO = re.compile(r"[a-z][a-z0-9+.-]*://[^/\s@]+@", re.I)
+URL_QUERY_KEY = re.compile(r"[?&#](key|api[_-]?key|apikey|token|access[_-]?token|auth|sig|signature|secret|"
+                           r"password|pass|pwd|code|client[_-]?secret)=", re.I)
+REMOVED = "<removed by safety-net>"
 MARKER = ".safety-net-settings-copy"
 
 
@@ -155,9 +160,21 @@ def _brief_rel(raw):
 
 def _looks_secret(text):
     # Built from parts so this file itself holds no key-shaped string.
-    prefixes = "|".join(["gh[pousr]_", "github_pat_", "sk-", "xox[abposr]-", "AKIA", "AIza"])
+    prefixes = "|".join(["gh[pousr]_", "github_pat_", "sk-", "sk_live_", "rk_live_", "xox[abposr]-", "AKIA",
+                         "AIza", "npm_", "glpat-"])
+    block = "-----BEGIN " + "[A-Z ]*" + "PRIVATE " + "KEY-----"
     return bool(re.search(r"(api[_-]?key|token|password|secret)\s*[:=]\s*\S{6,}", text or "", re.I)
-                or re.search(r"\b(%s)[A-Za-z0-9_-]{16,}" % prefixes, text or ""))
+                or re.search(r"\b(%s)[A-Za-z0-9_-]{16,}" % prefixes, text or "")
+                or re.search(block, text or ""))
+
+
+def text_has_secret(text):
+    """A copied text file is left out when this is true: key-shaped values, NAME_KEY=value lines, private key
+    blocks, or a URL that carries a password or a key."""
+    return bool(_looks_secret(text)
+                or re.search(r"\b[A-Za-z0-9_-]*(key|pat|auth|token|secret|passw|dsn|webhook)[A-Za-z0-9_-]*"
+                             r"\s*[:=]\s*['\"]?[A-Za-z0-9_./+=-]{12,}", text or "", re.I)
+                or URL_USERINFO.search(text or "") or URL_QUERY_KEY.search(text or ""))
 
 
 def check(text):
@@ -312,31 +329,60 @@ def secret_name(name):
 
 
 def strip_secrets(data):
-    """A JSON value with every key whose name looks secret removed, at any depth."""
+    """A JSON value with every env and headers object dropped whole, every key whose name looks secret removed,
+    and every string holding a URL with a password or a key replaced, at any depth."""
     if isinstance(data, dict):
-        return {k: strip_secrets(v) for k, v in data.items() if not SECRET_KEY.search(str(k))}
+        return {k: strip_secrets(v) for k, v in data.items()
+                if str(k).lower() not in DROP_WHOLE and not SECRET_KEY.search(str(k))}
     if isinstance(data, list):
         return [strip_secrets(v) for v in data]
+    if isinstance(data, str) and (URL_USERINFO.search(data) or URL_QUERY_KEY.search(data)):
+        return REMOVED
     return data
 
 
-def _copy_one(src, dst):
-    """Copies one regular file (never a symlink); JSON files lose their secret-looking keys.
-    Returns True when copied."""
+def _private_dirs(path, top):
+    """Makes every folder from top down to path, each 0700."""
+    rel = os.path.relpath(path, top)
+    cur = top
+    for part in ([] if rel == "." else rel.split(os.sep)):
+        cur = os.path.join(cur, part)
+        if not os.path.isdir(cur):
+            os.mkdir(cur, 0o700)
+        os.chmod(cur, 0o700)
+
+
+def _write_private(dst, data):
+    fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
+    os.chmod(dst, 0o600)
+
+
+def _copy_one(src, dst, top):
+    """Copies one regular file (never a symlink) into a 0700 folder as 0600. JSON files lose their secrets;
+    other files are left out whole when their text holds one. Returns True when copied."""
     if os.path.islink(src) or not os.path.isfile(src) or os.path.getsize(src) > MAX_COPY_BYTES:
         return False
-    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    try:
+        with open(src, "rb") as f:
+            raw = f.read()
+    except OSError:
+        return False
     if src.endswith(".json"):
         try:
-            with open(src, encoding="utf-8") as f:
-                data = json.load(f)
-        except (OSError, ValueError):
+            data = json.loads(raw.decode("utf-8"))
+        except ValueError:
             return False
-        with open(dst, "w", encoding="utf-8") as f:
-            json.dump(strip_secrets(data), f, indent=1, sort_keys=True)
-            f.write("\n")
-        return True
-    shutil.copyfile(src, dst)
+        out = (json.dumps(strip_secrets(data), indent=1, sort_keys=True) + "\n").encode("utf-8")
+        if text_has_secret(out.decode("utf-8")):
+            return False
+    else:
+        if text_has_secret(raw.decode("utf-8", "replace")):
+            return False
+        out = raw
+    _private_dirs(os.path.dirname(dst), top)
+    _write_private(dst, out)
     return True
 
 
@@ -349,15 +395,19 @@ def _walk(root):
 
 
 def settings_copy(claude, dest):
-    """Rebuilds dest from ~/.claude. Returns (copied, left out). Refuses to clear a dest folder it didn't make."""
+    """Rebuilds dest (0700, files 0600) from ~/.claude. Returns (copied, left out, names left out, relative to
+    ~/.claude: names only, never contents). Refuses to clear a dest folder it didn't make."""
     if os.path.lexists(dest):
         if os.path.islink(dest) or not os.path.isfile(os.path.join(dest, MARKER)):
             raise ValueError("the settings copy folder exists and wasn't made by safety-net; not touching it")
         shutil.rmtree(dest)
-    os.makedirs(dest)
-    with open(os.path.join(dest, MARKER), "w", encoding="utf-8") as f:
-        f.write("Made by safety-net. Rebuilt on every backup; secret-looking names are left out.\n")
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    os.mkdir(dest, 0o700)
+    os.chmod(dest, 0o700)
+    _write_private(os.path.join(dest, MARKER),
+                   b"Made by safety-net. Rebuilt on every backup; anything that looks secret is left out.\n")
     copied = skipped = 0
+    left_out = []
     claude_real = os.path.realpath(claude)
     candidates = [os.path.join(claude, p) for p in COPY_FILES]
     for d in COPY_DIRS:
@@ -376,12 +426,14 @@ def settings_copy(claude, dest):
         rel = os.path.relpath(src, claude)
         if any(secret_name(part) for part in rel.split(os.sep)) or not _inside(src, claude_real):
             skipped += 1
+            left_out.append(rel)
             continue
-        if _copy_one(src, os.path.join(dest, rel)):
+        if _copy_one(src, os.path.join(dest, rel), dest):
             copied += 1
         else:
             skipped += 1
-    return copied, skipped
+            left_out.append(rel)
+    return copied, skipped, left_out
 
 
 # ---------- status ----------
@@ -515,8 +567,10 @@ def run_backup(text, home, dirs, restic="restic", now=None, base_env=None):
         if (field(text, "Settings copy") or "").lower() == "yes":
             dest = os.path.join(dirs["share"], "settings-copy")
             try:
-                copied, skipped = settings_copy(dirs["claude"], dest)
+                copied, skipped, left_out = settings_copy(dirs["claude"], dest)
                 log.write("settings copy: %d files, %d left out\n" % (copied, skipped))
+                for name in left_out:
+                    log.write("  left out: %s\n" % name)
                 if dest not in paths:
                     paths.append(dest)
             except (OSError, ValueError) as e:
@@ -672,11 +726,13 @@ def main(argv, home=None, dirs=None, restic="restic"):
             print("PROBLEM: --dest must be inside your home folder")
             return 2
         try:
-            copied, skipped = settings_copy(dirs["claude"], dest)
+            copied, skipped, left_out = settings_copy(dirs["claude"], dest)
         except (OSError, ValueError) as e:
             print("PROBLEM: %s" % e)
             return 2
         print("copied %d files, left out %d" % (copied, skipped))
+        for name in left_out:
+            print("left out: %s" % name)
         return 0
     if cmd == "check" and config:
         try:

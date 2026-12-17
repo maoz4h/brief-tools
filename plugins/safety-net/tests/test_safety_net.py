@@ -233,7 +233,7 @@ class SettingsCopy(Home):
         return sorted(out)
 
     def test_copies_settings_and_leaves_secrets_out(self):
-        copied, skipped = s.settings_copy(self.dirs["claude"], self.dest)
+        copied, skipped, _ = s.settings_copy(self.dirs["claude"], self.dest)
         self.assertEqual(self.files(), sorted([
             s.MARKER, "CLAUDE.md", "settings.json", "plugins/installed_plugins.json",
             "scheduled-tasks/morning/SKILL.md", "projects/-dana-Brief/memory/MEMORY.md", "skills/notes/SKILL.md"]))
@@ -245,7 +245,7 @@ class SettingsCopy(Home):
                     self.assertNotIn(self.secret, fh.read(), f)
         with open(os.path.join(self.dest, "settings.json"), encoding="utf-8") as f:
             settings = json.load(f)
-        self.assertEqual(settings["env"], {"TZ": "UTC"})
+        self.assertNotIn("env", settings)
         self.assertEqual(settings["permissions"], {"allow": ["Bash(ls)"]})
 
     def test_names_that_look_secret(self):
@@ -256,8 +256,67 @@ class SettingsCopy(Home):
             self.assertFalse(s.secret_name(name), name)
 
     def test_json_keys_that_look_secret_go_at_any_depth(self):
-        data = {"a": [{"apiKey": 1, "keep": 2}], "Authorization": "x", "author": "Dana", "b": {"password": 3}}
-        self.assertEqual(s.strip_secrets(data), {"a": [{"keep": 2}], "author": "Dana", "b": {}})
+        data = {"a": [{"apiKey": 1, "keep": 2}], "Authorization": "x", "name": "Dana", "b": {"password": 3}}
+        self.assertEqual(s.strip_secrets(data), {"a": [{"keep": 2}], "name": "Dana", "b": {}})
+
+    def test_review_cases_never_reach_the_copy(self):
+        """Security review 2026-12-17: these were kept by the first version."""
+        v = fake_secret()
+        url_pw = "postgres://" + "kestrel:" + v + "@db.example.com/app"
+        settings = {
+            "env": {"STRIPE_KEY": v, "OPENAI_KEY": v, "GITHUB_PAT": v, "NPM_AUTH": v,
+                    "SLACK_WEBHOOK_URL": "https://hooks.example.com/" + v, "DATABASE_URL": url_pw},
+            "mcpServers": {"kestrel": {"url": "https://mcp.example.com/sse", "headers": {"X-Auth": v}},
+                           "docs": {"url": "https://api.example.com/v1?key=" + v}},
+            "theme": "dark"}
+        write(os.path.join(self.dirs["claude"], "settings.json"), json.dumps(settings))
+        s.settings_copy(self.dirs["claude"], self.dest)
+        with open(os.path.join(self.dest, "settings.json"), encoding="utf-8") as f:
+            raw = f.read()
+        self.assertNotIn(v, raw)
+        got = json.loads(raw)
+        self.assertNotIn("env", got)
+        self.assertNotIn("headers", got["mcpServers"]["kestrel"])
+        self.assertEqual(got["mcpServers"]["kestrel"]["url"], "https://mcp.example.com/sse")
+        self.assertEqual(got["theme"], "dark")
+
+    def test_each_review_key_name_is_dropped(self):
+        v = fake_secret()
+        for key in ("STRIPE_KEY", "OPENAI_KEY", "GITHUB_PAT", "NPM_AUTH", "SLACK_WEBHOOK_URL", "DATABASE_URL",
+                    "X-Auth", "sentry_dsn", "oauthClient", "sessionCookie"):
+            self.assertEqual(s.strip_secrets({key: v, "keep": 1}), {"keep": 1}, key)
+
+    def test_urls_with_credentials_are_replaced(self):
+        v = fake_secret()
+        for url in ("https://" + "dana:" + v + "@example.com/x", "https://example.com/x?key=" + v,
+                    "https://example.com/x?a=1&token=" + v, "https://example.com/x?sig=" + v):
+            out = s.strip_secrets({"link": url})
+            self.assertNotIn(v, json.dumps(out), url)
+            self.assertIn("link", out)
+        self.assertEqual(s.strip_secrets({"link": "https://example.com/docs?page=2"}),
+                         {"link": "https://example.com/docs?page=2"})
+
+    def test_a_text_file_holding_a_secret_is_skipped_by_name(self):
+        v = fake_secret()
+        write(os.path.join(self.dirs["claude"], "skills", "notes", "setup.md"), "use " + v + " to sign in\n")
+        write(os.path.join(self.dirs["claude"], "projects", "-dana-Brief", "memory", "db.md"),
+              "db at postgres://" + "app:" + v + "@db.example.com/x\n")
+        copied, skipped, names = s.settings_copy(self.dirs["claude"], self.dest)
+        self.assertIn(os.path.join("skills", "notes", "setup.md"), names)
+        self.assertIn(os.path.join("projects", "-dana-Brief", "memory", "db.md"), names)
+        self.assertNotIn("skills/notes/setup.md", self.files())
+        self.assertIn("skills/notes/SKILL.md", self.files())
+        for n in names:
+            self.assertNotIn(v, n)
+
+    def test_private_modes(self):
+        s.settings_copy(self.dirs["claude"], self.dest)
+        self.assertEqual(stat.S_IMODE(os.stat(self.dest).st_mode), 0o700)
+        for dp, dns, fns in os.walk(self.dest):
+            for d in dns:
+                self.assertEqual(stat.S_IMODE(os.stat(os.path.join(dp, d)).st_mode), 0o700, d)
+            for f in fns:
+                self.assertEqual(stat.S_IMODE(os.stat(os.path.join(dp, f)).st_mode), 0o600, f)
 
     def test_rebuilt_each_time(self):
         s.settings_copy(self.dirs["claude"], self.dest)
