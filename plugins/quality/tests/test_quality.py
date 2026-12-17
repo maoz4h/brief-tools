@@ -627,6 +627,19 @@ class Language(unittest.TestCase):
         self.assertEqual(q.language(text), "Hebrew")
         self.assertEqual(q.weekly_notify(text), "push")
 
+    def test_one_check_in_its_own_language(self):
+        text = CFG + "\n- Weekly check language: Hebrew\n"
+        self.assertEqual(q.check(text), [])
+        self.assertEqual(q.language(text, "weekly-check"), "Hebrew")
+        self.assertIsNone(q.language(text, "blind-sample"))
+        self.assertEqual(q.language(text + "- Language: English\n", "coverage"), "English")
+        self.assertEqual(q.language(text + "- Language: English\n", "weekly-check"), "Hebrew")
+        self.assertTrue(any(p.startswith("Coverage language") for p in q.check(CFG + "\n- Coverage language: 42\n")))
+        with tempfile.TemporaryDirectory() as t:
+            path = write(os.path.join(t, "quality.md"), text)
+            self.assertIn("language: Hebrew\n", run("settings", "--config", path, "--id", "weekly-check")[1])
+            self.assertIn("language: as config/brief.md says\n", run("settings", "--config", path, "--id", "coverage")[1])
+
     def test_bad_values_are_named(self):
         problems = q.check(CFG + "\n- Language: <b>he</b>\n- Weekly check notify: sms\n")
         self.assertTrue(any(p.startswith("Language") for p in problems))

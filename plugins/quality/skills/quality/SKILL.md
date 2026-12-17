@@ -33,7 +33,7 @@ The helper is `${CLAUDE_PLUGIN_ROOT}/skills/quality/quality.py` (run it with `py
 - **Useful:** does anyone use what it writes? Signs: the person answered or acted on its last items, its Morning section showed something in the last weeks, its output changed. A tool that ran every time but whose last 4 outputs went unanswered gets one question: "keep, change, or turn off <tool>?".
 - **Waiting:** anything the tools left waiting on the person for more than 3 days (an open proposal, a question), named once.
 - **Result:** first line "healthy" or what's wrong in a few words; then one line per tool with a problem, and the one most useful next step. Healthy tools get no line.
-- **Push (optional, `Weekly check notify: push`):** after the file is written, send one push notification with the session's push-notification tool (load it if it's deferred): the result line, under 90 characters, in the report language, nothing personal beyond the tool names. No such tool in this session: say so in the file's Findings and go on. `off` or no line: no push.
+- **Push (optional, `Weekly check notify: push`):** after the file is written, send one push notification with the session's push-notification tool (load it if it's deferred): the result line, under 90 characters, in the check's report language, nothing personal beyond the tool names. No such tool in this session: say so in the file's Findings and go on. `off` or no line: no push.
 
 ## 2. Blind sample: does merged work match what was asked (`blind-sample`, config `Blind sample`)
 - **List:** pull requests merged in the 7 days up to the slot date in each of the check's repos (`settings --id blind-sample`): `gh pr list --repo <repo> --state merged --limit 200 --search "merged:<slot minus 6 days>..<slot date>" --json number,url` (read only). Drop pull requests that only change a roadmap or notes file. One line each as `owner/repo#number`.
@@ -78,7 +78,7 @@ Off unless the config has a `Repo check` line (for example `daily`). It runs onl
 A `local-<title>` line from `due` is a `### <title>` block under `## Local checks` in `config/quality.md`. Do what it says (what to read, what counts as wrong), within every rule above, and write its result file the same way. Local checks are the person's own: checks only their setup needs.
 
 ## Result files
-Each file, in the report language: the config's `Language` line when it has one, else the language `config/brief.md` sets:
+Each file, in the check's report language (`settings` prints it): the check's own `<Check> language` line (like `Weekly check language`), else the config's `Language` line, else the language `config/brief.md` sets:
 
     # <Check name>, <slot date>
 

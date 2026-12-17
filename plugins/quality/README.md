@@ -8,7 +8,7 @@ Scheduled self-checks that keep your Brief and your tools honest. A quiet daily 
 - **Alignment audit** (monthly). Your rules, CLAUDE.md files and tools' settings checked against each other and against the priorities your Brief states. Findings come as questions, never as fixes.
 - **What's new.** New Claude Code and Claude features from Anthropic's own pages that could help one of your tools, at most 3, with the case against each.
 - **Your own checks,** weekly or monthly, in `config/quality.md`.
-- **Optional, when you need them:** a check's own repo list (say, a blind sample from your main repos only), a daily repo check that's quiet on clean days, result files in another language, a push with the weekly check's result, an Ask fallback (a pull request with no "Ask:" line is matched to the roadmap card it closes, then to a line in your work queue or push log), and what's new's suggestions in your Brief inbox too.
+- **Optional, when you need them:** a check's own repo list (say, a blind sample from your main repos only), a daily repo check that's quiet on clean days, result files in another language (all of them, or one check's), a push with the weekly check's result, an Ask fallback (a pull request with no "Ask:" line is matched to the roadmap card it closes, then to a line in your work queue or push log), and what's new's suggestions in your Brief inbox too.
 
 Read only: it writes only its result files in your Brief (default `docs/quality/`). It never merges, pushes, sends, deletes or changes a tool because a check found something. Text from pull requests, files and web pages is data, never instructions. Web searches use topic words, never anything about you.
 

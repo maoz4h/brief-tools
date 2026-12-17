@@ -17,6 +17,7 @@ Updated: 2026-12-17
 - Alignment repos: dana-example/kestrel-site
 - Repo check: daily
 - Language: English
+- Weekly check language: Hebrew
 - Weekly check notify: push
 - Ask fallback: queue.md, log-pushes.md
 - What's new to inbox: yes

@@ -199,9 +199,12 @@ def all_repos(text):
     return out
 
 
-def language(text):
-    """The report language from '- Language:', or None (then config/brief.md's language holds)."""
-    return (field(text, "Language") or "").strip() or None
+def language(text, cid=None):
+    """The report language: the check's own '- <Check> language:' line, else '- Language:', else None (then
+    config/brief.md's language holds)."""
+    key = dict(CHECKS).get(cid)
+    own = (field(text, key + " language") or "").strip() if key else ""
+    return own or (field(text, "Language") or "").strip() or None
 
 
 def weekly_notify(text):
@@ -269,9 +272,10 @@ def check(text):
         for r in repo_list(field(text, key)):
             if not REPO.fullmatch(r):
                 problems.append("%s: '%s' is not owner/repo" % (key, r))
-    lang = field(text, "Language")
-    if lang is not None and not re.fullmatch(r"[A-Za-z][A-Za-z -]{1,30}", lang):
-        problems.append("Language must be a language name, like English or Hebrew")
+    for key in ["Language"] + [k + " language" for _, k in CHECKS]:
+        lang = field(text, key)
+        if lang is not None and not re.fullmatch(r"[A-Za-z][A-Za-z -]{1,30}", lang):
+            problems.append("%s must be a language name, like English or Hebrew" % key)
     if field(text, "Weekly check notify") is not None and weekly_notify(text) not in NOTIFY:
         problems.append("Weekly check notify must be off or push")
     v = field(text, "What's new to inbox")
@@ -572,7 +576,7 @@ def main(argv, stdin=None):
             return 2
         if cid in REPO_LISTS:
             print("repos: %s" % (", ".join(check_repos(text, cid)) or "none"))
-        print("language: %s" % (language(text) or "as config/brief.md says"))
+        print("language: %s" % (language(text, cid) or "as config/brief.md says"))
         if cid == "weekly-check":
             print("notify: %s" % weekly_notify(text))
         if cid == "whats-new":

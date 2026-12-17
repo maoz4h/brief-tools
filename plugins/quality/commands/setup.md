@@ -22,7 +22,7 @@ Work with me one short question per message, and end each with the choices in wo
 7. **Options, only where they apply** (skip each one that doesn't; a config without these lines works as before):
    - **A check's own repos:** only if I want the blind sample, the coverage scan or the alignment audit to read fewer or other repos than `Repos` (for example a sample from my main repos only). Each gets a `<Check> repos` line; the rest read `Repos`.
    - **Repo check:** only if I want "every repo read or skipped" more often than the weekly coverage scan: its own schedule, like `daily`. It's quiet on clean days.
-   - **Language:** only if the result files should be in another language than `config/brief.md` says.
+   - **Language:** only if the result files should be in another language than `config/brief.md` says: `Language` for all of them, or one check's own line, like `Weekly check language`.
    - **Weekly check push:** only if the session can send push notifications and I want the weekly check's result line on my phone: `push`.
    - **Ask fallback:** only if some of my pull requests have no `Ask:` line and I keep a work queue or a push log that names them: the Brief files to search, like `queue.md`.
    - **What's new to inbox:** only if my `config/brief.md` names a Brief inbox and I want what's new's suggestions there too, for my own review of the inbox: `yes`.
@@ -50,6 +50,7 @@ Work with me one short question per message, and end each with the choices in wo
       - Alignment repos: <owner/repo, owner/repo>
       - Repo check: daily
       - Language: <language>
+      - Weekly check language: <language>
       - Weekly check notify: push
       - Ask fallback: <queue.md, log-pushes.md>
       - What's new to inbox: yes
