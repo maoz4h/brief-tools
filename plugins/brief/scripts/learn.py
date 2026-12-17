@@ -48,8 +48,9 @@ STOP = {"the", "and", "for", "with", "from", "that", "this", "into", "about", "w
 WORD = re.compile(r"\w+(?:-\w+)*")
 MAX_FILE = 512 * 1024
 BASE = re.compile(r"[0-9a-f]{7,64}")
-ID = re.compile(r"\S+#\d+")
+ID = re.compile(r"(?<!\S)[^\s#]+#\d+")
 CAP_PUSHED = 140
+LAST_PUSHED = re.compile(r"^\s*-\s+\*\*Last pushed:?\*\*", re.I)
 
 
 def _read(path):
@@ -309,6 +310,8 @@ def changed_lines(brief, rel, base):
     yet), or None when git can't say. A file git doesn't track yet is new in this run: all its lines count."""
     if _git(brief, "cat-file", "-e", base + "^{commit}") is None:
         return None
+    if _git(brief, "merge-base", "--is-ancestor", base, "HEAD") is None:
+        return None  # not where this branch came from: it can't stand for "this run"
     tracked = _git(brief, "ls-files", "--", rel)
     if tracked is None:
         return None
@@ -319,7 +322,9 @@ def changed_lines(brief, rel, base):
     if diff is None:
         return None
     # Added lines, and removed ones too: removing a line the item says is done is this run acting on it.
-    return "\n".join(l[1:] for l in diff.splitlines() if l[:1] in "+-" and l[:3] not in ("+++", "---"))
+    # tools.md's Last pushed line is rewritten every run (last-pushed), so it is never evidence for an item.
+    return "\n".join(l[1:] for l in diff.splitlines() if l[:1] in "+-" and l[:3] not in ("+++", "---")
+                     and not LAST_PUSHED.match(l[1:]))
 
 
 def parse_ledger(text):
@@ -474,7 +479,7 @@ def last_pushed(path, tool, date, item):
         return 2, "PROBLEM: tools.md has %d '## %s' sections; it needs exactly one" % (len(heads), tool)
     start = heads[0] + 1
     end = next((n for n in range(start, len(lines)) if re.match(r"^#{1,2}\s", lines[n])), len(lines))
-    found = [n for n in range(start, end) if re.match(r"^\s*-\s+\*\*Last pushed:?\*\*", lines[n], re.I)]
+    found = [n for n in range(start, end) if LAST_PUSHED.match(lines[n])]
     if found:
         lines[found[0]] = new_line
         for n in reversed(found[1:]):

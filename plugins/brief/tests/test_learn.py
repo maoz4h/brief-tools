@@ -335,6 +335,31 @@ class EvidenceSinceBase(Fixture):
         ledger = "# base: %s\noutbox:2026-12-16-1034.md#1 -> projects/harbor-app.md\n" % base
         self.assertEqual([p for p in learn.check(ledger, self.brief, None, "outbox") if "#1" in p], [])
 
+    def test_a_base_that_is_not_an_ancestor_fails(self):
+        git(self.brief, "checkout", "-qb", "side")
+        with open(os.path.join(self.brief, "projects", "harbor-app.md"), "a", encoding="utf-8") as f:
+            f.write("- Beta: forty testers, opening Monday (2026-12-16)\n")
+        git(self.brief, "-c", "user.name=Dana", "-c", "user.email=dana@example.com", "commit", "-qam", "side")
+        side = learn.head(self.brief)
+        git(self.brief, "checkout", "-q", "-")
+        ledger = self.ledger.replace(self.base, side)
+        self.assertTrue(any("can't read what changed" in p for p in learn.check(ledger, self.brief, self.inbox, "outbox", self.pr)))
+
+    def test_the_last_pushed_line_is_not_evidence(self):
+        write(os.path.join(self.brief, "tools.md"), "# Tools\n\n## harbor-bot\n- x\n")
+        git(self.brief, "-c", "user.name=Dana", "-c", "user.email=dana@example.com", "add", "-A")
+        git(self.brief, "-c", "user.name=Dana", "-c", "user.email=dana@example.com", "commit", "-qm", "tools")
+        base = learn.head(self.brief)
+        learn.last_pushed(os.path.join(self.brief, "tools.md"), "harbor-bot", "2026-12-17", "beta forty testers opening Monday")
+        ledger = "# base: %s\noutbox:2026-12-16-1034.md#1 -> tools.md\n" % base
+        self.assertTrue(any("#1" in p and "no line changed" in p for p in learn.check(ledger, self.brief, None, "outbox")))
+
+    def test_a_long_word_in_the_pr_body_is_quick(self):
+        import time
+        t = time.time()
+        learn.check(self.ledger, self.brief, self.inbox, "outbox", "x" * 400000)
+        self.assertLess(time.time() - t, 5)
+
     def test_a_lost_base_line_fails_in_a_git_brief(self):
         ledger = self.ledger.replace("# base: %s\n" % self.base, "")
         self.assertTrue(any("no base commit" in p for p in learn.check(ledger, self.brief, self.inbox, "outbox", self.pr)))

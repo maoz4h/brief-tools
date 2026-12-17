@@ -187,6 +187,7 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: the old backup counts as stopped only when safety-net has at least 2 snapshots and the newest old-tag snapshot is at least 3 days older than both safety-net's newest snapshot and now. The coordinator's brief said "older than the oldest safety-net snapshot by 3 days"; that was read as the newest one, because with the oldest a normal switch (old job unloaded the day safety-net starts) would never merge and the 14-day note would turn into a problem for a backup that did stop. Its own explanation ("skipped at least 3 nights while safety-net was running") matches the newest.
 - No old-tag snapshots at all still merges (once there are 2 of ours): there is nothing of the old backup to lose.
 - Known limit: an old job that runs less often than every 3 days (weekly) would look stopped between its runs. Not handled; nobody has one.
+- Security review (subagent): base must be an ancestor of HEAD; tools.md's Last pushed line never counts as evidence; the id-stripping regex made linear. Known limit: a ledger edited to an older ancestor base still widens the window.
 - Where it stopped: PR open, not merged.
 
 ## 2026-12-17 · brief-learn and the cloud outbox (step 6b of the move)
@@ -207,4 +208,5 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - hq's outbox-check uses the same words rule on the whole file (it runs later and has no base).
 - Decision: `learn.py last-pushed` replaces a tool's Last pushed line in tools.md with one short line (cap 140 chars for the item); history stays in the log. `run-line` prints counts only (`--run morning|evening`); ids stay in the ledger.
 - Known limit: an item whose words are all short, numbers or the project's name can't be evidenced in a file; the run has to skip it or write it in more words.
+- Security review (subagent): base must be an ancestor of HEAD; tools.md's Last pushed line never counts as evidence; the id-stripping regex made linear. Known limit: a ledger edited to an older ancestor base still widens the window.
 - Where it stopped: PR open, not merged.

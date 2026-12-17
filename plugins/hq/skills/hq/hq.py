@@ -294,7 +294,7 @@ HQ_DONE = "hq: done"
 FOR_BRIEF = re.compile(r"^##\s+For Brief\s*$", re.I)
 ITEM_FIELD = re.compile(r"^-?\s*(date|due|concerns|why|statement|type|subject|source)\s*:", re.I)
 NEW_ITEM = re.compile(r"^[-*+]\s+type\s*:", re.I)
-ID = re.compile(r"\S+#\d+")
+ID = re.compile(r"(?<!\S)[^\s#]+#\d+")
 DEST_FILE = re.compile(r"^(?:CONTEXT\.md|me\.md|tools\.md|actions\.md|projects/[a-z0-9][a-z0-9-]*\.md)$")
 STOP = {"the", "and", "for", "with", "from", "that", "this", "into", "about", "was", "are", "has", "have", "not",
         "his", "her", "she", "him", "its", "they", "but", "will", "can", "now", "said", "who", "what", "when", "you"}
