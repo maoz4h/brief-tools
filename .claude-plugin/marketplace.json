@@ -31,6 +31,11 @@
       "description": "If your laptop is lost, you lose a day, not your work: a nightly encrypted backup of the folders you choose to your own cloud drive, a daily check that stays silent when it worked, your Claude settings in the backup with secrets left out, a lost-laptop page you fill in your own Brief, and a monthly portability drill. Mac only. Start with /safety-net:setup."
     },
     {
+      "name": "group-digest",
+      "source": "./plugins/group-digest",
+      "description": "Your kids' WhatsApp groups, summed up: dates, what to bring, payments and forms in a few lines, calendar reminders only on your yes (an update when the day already has one), and your own children's photos found by face matching that runs only on your Mac. Chats and faces never leave it. Mac only. Start with /group-digest:setup."
+    },
+    {
       "name": "worth-it",
       "source": "./plugins/worth-it",
       "description": "Paste an Instagram, TikTok, YouTube, X or LinkedIn link and get Focus, Later or Skip, the real source behind the hype, and what to do with it. Reads your Brief for ideas that fit your work; your log, lessons and to-do stay in your own data folder. Start with /worth-it:setup."

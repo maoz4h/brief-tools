@@ -1,0 +1,319 @@
+"""Where group-digest keeps a person's private data, and their settings from the Brief.
+
+Nothing personal lives in the plugin. Every script takes its paths from here:
+
+  data folder   GROUP_DIGEST_DATA, else the path saved in ~/.config/brief-group-digest/data-folder
+                (written by `settings.py set-data`), else ~/.local/share/brief-group-digest.
+                It must be inside the home folder and outside the plugin (and outside ~/.claude/plugins,
+                which plugin updates replace). Inside it:
+                  private/     config.json, reference faces, state, notices, outbox, wa-inbox (mode 700)
+                  models/      the two face models (downloaded by setup.sh, hash-checked)
+                  venv/        the Python env (setup.sh)
+                  wa-profile/  the Chrome profile that holds the WhatsApp Web link
+                  app/         a copy of these scripts for launchd (schedule.py install)
+
+  config        config/group-digest.md in the person's Brief (format 1). `settings.py sync --config <file>`
+                copies its groups, children, albums, calendar and times into private/config.json; the night
+                jobs sync again by themselves when the file changed.
+
+Commands (python3 is enough; standard library only):
+  settings.py where                      print the data folder and its parts
+  settings.py check-data <folder>        OK, or why the folder is refused
+  settings.py set-data <folder>          save a different data folder (checked first)
+  settings.py check-config <file>        OK, or one PROBLEM line per problem
+  settings.py sync --config <file>       write the Brief settings into private/config.json
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+ENV = "GROUP_DIGEST_DATA"
+APP = "brief-group-digest"
+MODES = ("photos", "notices")
+MAX_GROUPS = 10
+
+
+class SettingsError(Exception):
+    pass
+
+
+def home() -> Path:
+    return Path(os.path.expanduser("~")).resolve()
+
+
+def pointer_file() -> Path:
+    return home() / ".config" / APP / "data-folder"
+
+
+def default_data() -> Path:
+    return home() / ".local" / "share" / APP
+
+
+def plugin_root(start: Path | None = None) -> Path | None:
+    """The plugin folder these scripts were loaded from (the one with .claude-plugin), if any."""
+    p = (start or Path(__file__)).resolve()
+    for d in [p, *p.parents]:
+        if (d / ".claude-plugin").is_dir():
+            return d
+    return None
+
+
+def check_data(folder: str | Path, plugin: Path | None = None) -> Path:
+    """The data folder, resolved, or SettingsError saying why it is refused."""
+    h = home()
+    p = Path(os.path.expanduser(str(folder)))
+    if not p.is_absolute():
+        raise SettingsError("the data folder must be a full path")
+    p = p.resolve()
+    if p == h or not p.is_relative_to(h):
+        raise SettingsError("the data folder must be inside your home folder (and not the home folder itself)")
+    plugin = plugin if plugin is not None else plugin_root()
+    if plugin is not None and p.is_relative_to(plugin.resolve()):
+        raise SettingsError("the data folder can't be inside the plugin: plugin updates replace that folder")
+    if p.is_relative_to(h / ".claude" / "plugins"):
+        raise SettingsError("the data folder can't be inside ~/.claude/plugins: plugin updates replace it")
+    here = Path(__file__).resolve().parent
+    if p == here or p.is_relative_to(here):
+        raise SettingsError("the data folder can't be the scripts' own folder")
+    return p
+
+
+def data_folder() -> Path:
+    raw = os.environ.get(ENV)
+    if not raw:
+        try:
+            raw = pointer_file().read_text("utf-8").strip()
+        except OSError:
+            raw = ""
+    return check_data(raw or default_data())
+
+
+def paths(data: Path | None = None) -> dict:
+    d = data or data_folder()
+    return {"data": d, "private": d / "private", "models": d / "models", "venv": d / "venv",
+            "profile": d / "wa-profile", "app": d / "app",
+            "log": home() / "Library" / "Logs" / f"{APP}.log"}
+
+
+def time_zone(private: Path | None = None) -> str:
+    """The person's time zone: "Time zone" in their config, else this Mac's own zone, else UTC."""
+    try:
+        cfg = json.loads(((private or paths()["private"]) / "config.json").read_text("utf-8"))
+        if cfg.get("time_zone"):
+            return cfg["time_zone"]
+    except (OSError, ValueError, SettingsError):
+        pass
+    try:
+        link = os.readlink("/etc/localtime")
+        if "zoneinfo/" in link:
+            return link.split("zoneinfo/", 1)[1]
+    except OSError:
+        pass
+    return "UTC"
+
+
+def set_data(folder: str) -> Path:
+    p = check_data(folder)
+    f = pointer_file()
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(str(p) + "\n", "utf-8")
+    return p
+
+
+# ---------- config/group-digest.md (format 1) ----------
+
+TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+KEYS = {
+    "data folder": "data_folder", "time zone": "time_zone", "calendar": "calendar_id",
+    "reminder time": "reminder_time", "album run": "album_run", "night read": "night_read",
+    "night window": "night_window", "wake time": "wake_time", "auto upload": "auto_upload",
+    "learn deletions": "learn_deletions", "board": "board", "board group": "board_group",
+}
+
+
+def parse_config(text: str) -> dict:
+    """The settings and the Groups section. Raises SettingsError on a format it doesn't know."""
+    out: dict = {"groups": []}
+    section = ""
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line.startswith("## "):
+            section = line[3:].strip().lower()
+            continue
+        m = re.match(r"^Format:\s*(\d+)$", line)
+        if m:
+            out["format"] = int(m.group(1))
+            continue
+        if not line.startswith("- "):
+            continue
+        item = line[2:].strip()
+        if section == "groups":
+            parts = [x.strip() for x in item.split("|")]
+            g = {"name": parts[0]}
+            for part in parts[1:]:
+                k, _, v = part.partition(":")
+                g[k.strip().lower()] = v.strip()
+            out["groups"].append(g)
+            continue
+        k, _, v = item.partition(":")
+        key = KEYS.get(k.strip().lower())
+        if key:
+            out[key] = v.strip()
+    if out.get("format") != 1:
+        raise SettingsError("config/group-digest.md needs 'Format: 1'")
+    return out
+
+
+def problems(cfg: dict) -> list[str]:
+    bad = []
+    for k in ("reminder_time", "album_run", "night_read", "wake_time"):
+        v = cfg.get(k)
+        if v and v != "off" and not TIME.match(v):
+            bad.append(f"{k.replace('_', ' ')} must be HH:MM or off")
+    w = cfg.get("night_window")
+    if w and not re.fullmatch(r"[0-7]", w):
+        bad.append("night window must be 0 to 7 hours")
+    for k in ("auto_upload", "learn_deletions"):
+        if cfg.get(k) and cfg[k] not in ("yes", "no"):
+            bad.append(f"{k.replace('_', ' ')} must be yes or no")
+    if cfg.get("data_folder"):
+        try:
+            check_data(cfg["data_folder"])
+        except SettingsError as e:
+            bad.append(str(e))
+    groups = cfg.get("groups", [])
+    if not groups:
+        bad.append("no groups under '## Groups'")
+    names = [g["name"] for g in groups]
+    if len(set(names)) != len(names):
+        bad.append("two groups have the same name")
+    wa = [g for g in groups if g.get("whatsapp")]
+    if len(wa) > MAX_GROUPS:
+        bad.append(f"at most {MAX_GROUPS} groups can be read in WhatsApp Web")
+    for g in groups:
+        if not g["name"]:
+            bad.append("a group has no name")
+        if g.get("mode", "photos") not in MODES:
+            bad.append(f"group {g['name']}: mode must be photos or notices")
+        if g.get("mode", "photos") == "photos" and not g.get("child"):
+            bad.append(f"group {g['name']}: photos mode needs a child")
+    return bad
+
+
+def slug(name: str) -> str:
+    s = re.sub(r"[^\w]+", "-", name, flags=re.UNICODE).strip("-")
+    return s[:60] or "group"
+
+
+def to_local(cfg: dict, local: dict) -> dict:
+    """private/config.json with the Brief's settings applied. The groups (children, people, albums, WhatsApp
+    groups) are replaced as a whole; a setting the Brief leaves out keeps its local value; what only the Mac
+    knows (thresholds, album ids, learned values) is kept."""
+    out = dict(local)
+    for k in ("children", "people", "albums", "wa_groups"):
+        out[k] = {}
+    for g in cfg["groups"]:
+        s = slug(g["name"])
+        kids = [x.strip() for x in g.get("child", "").split(",") if x.strip()]
+        if kids:
+            out["people"][s] = kids
+            if len(kids) == 1:
+                out["children"][s] = kids[0]
+        if g.get("album"):
+            out["albums"][s] = g["album"]
+        if g.get("whatsapp"):
+            out["wa_groups"][g["whatsapp"]] = {"group": g["name"], "mode": g.get("mode", "photos")}
+    for k in ("time_zone", "calendar_id", "reminder_time", "auto_upload", "learn_deletions", "board",
+              "board_group"):
+        if cfg.get(k):  # the Brief wins when it says something; otherwise what the Mac has stays
+            out[k] = cfg[k]
+    return out
+
+
+def sync(config_file: Path, private: Path | None = None) -> dict:
+    cfg = parse_config(config_file.read_text("utf-8"))
+    bad = problems(cfg)
+    if bad:
+        raise SettingsError("; ".join(bad))
+    private = private or paths()["private"]
+    target = private / "config.json"
+    try:
+        local = json.loads(target.read_text("utf-8"))
+    except (OSError, ValueError):
+        local = {}
+    out = to_local(cfg, local)
+    out["brief_config"] = str(config_file.resolve())
+    out["brief_config_mtime"] = config_file.stat().st_mtime
+    private.mkdir(parents=True, exist_ok=True)
+    os.chmod(private, 0o700)
+    tmp = target.with_suffix(".tmp")
+    tmp.write_text(json.dumps(out, ensure_ascii=False, indent=2), "utf-8")
+    tmp.replace(target)
+    os.chmod(target, 0o600)
+    return out
+
+
+def sync_if_changed(private: Path | None = None) -> str:
+    """For the night jobs: re-read the Brief config when it changed since the last sync."""
+    private = private or paths()["private"]
+    try:
+        local = json.loads((private / "config.json").read_text("utf-8"))
+    except (OSError, ValueError):
+        return "no local config"
+    f = Path(local.get("brief_config") or "")
+    if not local.get("brief_config") or not f.is_file():
+        return "no Brief config"
+    if f.stat().st_mtime == local.get("brief_config_mtime"):
+        return "unchanged"
+    try:
+        sync(f, private)
+    except (SettingsError, OSError) as e:
+        return f"not synced: {e}"
+    return "synced"
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="settings.py")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("where")
+    p = sub.add_parser("check-data")
+    p.add_argument("folder")
+    p = sub.add_parser("set-data")
+    p.add_argument("folder")
+    p = sub.add_parser("check-config")
+    p.add_argument("file")
+    p = sub.add_parser("sync")
+    p.add_argument("--config", required=True)
+    a = ap.parse_args(argv)
+    try:
+        if a.cmd == "where":
+            for k, v in paths().items():
+                print(f"{k.upper()}={v}")
+        elif a.cmd == "check-data":
+            check_data(a.folder)
+            print("OK")
+        elif a.cmd == "set-data":
+            print(f"DATA={set_data(a.folder)}")
+        elif a.cmd == "check-config":
+            bad = problems(parse_config(Path(a.file).expanduser().read_text("utf-8")))
+            for b in bad:
+                print(f"PROBLEM: {b}")
+            if not bad:
+                print("OK")
+            return 1 if bad else 0
+        elif a.cmd == "sync":
+            out = sync(Path(a.config).expanduser())
+            print(f"SYNCED: {len(out['people'])} groups with children, {len(out['wa_groups'])} WhatsApp groups")
+    except SettingsError as e:
+        print(f"PROBLEM: {e}")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

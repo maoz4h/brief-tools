@@ -1,0 +1,206 @@
+"""The WhatsApp layer can read but never write."""
+import _isolate  # noqa: F401  (fake home and data folder; first, before any script)
+import re
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "skills/group-digest/scripts"
+sys.path.insert(0, str(SCRIPTS))
+import wa_browser  # noqa: E402
+
+CHROME = Path("/Applications/Google Chrome.app").exists()
+try:
+    import playwright  # noqa: F401
+except ImportError:
+    CHROME = False
+
+
+class TestStatic(unittest.TestCase):
+    def test_profile_blocks_notifications(self):
+        import json
+        d = Path(tempfile.mkdtemp())
+        (d / "Default").mkdir()
+        (d / "Default" / "Preferences").write_text(json.dumps({"profile": {"name": "x"}}))
+        wa_browser._deny_notifications_pref(d)
+        prefs = json.loads((d / "Default" / "Preferences").read_text())
+        self.assertEqual(prefs["profile"]["default_content_setting_values"]["notifications"], 2)
+        self.assertEqual(prefs["profile"]["name"], "x")
+
+    def test_no_typing_calls_in_whatsapp_code(self):
+        bad = re.compile(r"\.(type|fill|press|press_sequentially|insert_text|set_input_files|dispatch_event|"
+                         r"select_option|check|uncheck|tap)\(|\.keyboard\b|clipboard")
+        for name in ("wa_browser.py", "wa_run.py", "wa_export.py"):
+            f = SCRIPTS / name
+            if f.exists():
+                code = "\n".join(l for l in f.read_text().splitlines() if not l.strip().startswith("#"))
+                self.assertIsNone(bad.search(code), f"{name}: {bad.search(code)}")
+
+    def test_refuses_other_groups_and_sites(self):
+        wa = wa_browser.WA(["כיתה א"])
+        with self.assertRaises(wa_browser.NotAllowed):
+            wa.open_group("Family")
+        with self.assertRaises(wa_browser.NotAllowed):
+            wa.goto("https://example.com/")
+
+
+@unittest.skipUnless(CHROME, "needs Google Chrome and playwright")
+class TestInBrowser(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from playwright.sync_api import sync_playwright
+        cls.pw = sync_playwright().start()
+        cls.dir = tempfile.mkdtemp()
+        cls.ctx = cls.pw.chromium.launch_persistent_context(cls.dir, channel="chrome", headless=True)
+        cls.ctx.add_init_script(wa_browser.NO_INPUT_JS)
+        cls.page = cls.ctx.new_page()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.ctx.close()
+        cls.pw.stop()
+        shutil.rmtree(cls.dir, ignore_errors=True)
+
+    def load(self, html):
+        import urllib.parse
+        self.page.goto("data:text/html;charset=utf-8," + urllib.parse.quote(html))
+
+    def test_cannot_type_into_boxes(self):
+        self.load('<style>div{min-height:30px;min-width:100px}</style><div contenteditable="true" id="c"></div><textarea id="t"></textarea>'
+                  '<script>setTimeout(()=>{const d=document.createElement("div");d.id="late";'
+                  'd.contentEditable="true";document.body.appendChild(d)},50)</script>')
+        self.page.wait_for_timeout(200)
+        for sel in ("#c", "#t", "#late"):
+            self.page.click(sel, force=True, timeout=3000)
+            self.page.keyboard.type("hello")   # test only: the real code has no keyboard
+            self.page.keyboard.press("Enter")
+        self.assertEqual(self.page.evaluate("document.querySelector('#c').innerText"), "")
+        self.assertEqual(self.page.evaluate("document.querySelector('#t').value"), "")
+        self.assertEqual(self.page.evaluate("document.querySelector('#late').innerText"), "")
+
+    def test_state(self):
+        self.load('<div>Scan the QR code</div><canvas aria-label="Scan me"></canvas>')
+        self.assertEqual(self.page.evaluate(wa_browser.STATE_JS), "qr")
+        self.load('<div>This account is not allowed to use WhatsApp: banned</div>')
+        self.assertEqual(self.page.evaluate(wa_browser.STATE_JS), "account")
+        self.load('<div>WhatsApp is open in another window. Click Use here</div>')
+        self.assertEqual(self.page.evaluate(wa_browser.STATE_JS), "warning")
+        self.load('<div id="pane-side"><span title="g">g</span></div>')
+        self.assertEqual(self.page.evaluate(wa_browser.STATE_JS), "ready")
+        self.load('<div id="pane-side"></div><div role="dialog">Something</div>')
+        self.assertEqual(self.page.evaluate(wa_browser.STATE_JS), "warning")
+
+    def test_link_named_pdf_is_not_a_document(self):
+        self.load('<div id="main"><div role="row"><div data-id="a1">'
+                  '<span class="selectable-text copyable-text"><a href="https://evil.example/x.pdf" title="https://evil.example/x.pdf">x</a></span>'
+                  '<div title="schedule.pdf">doc</div></div></div></div>')
+        self.assertEqual(self.page.evaluate(wa_browser.ROWS_JS)[0]["docs"], ["schedule.pdf"])
+
+    def test_open_group_checks_the_open_chat(self):
+        # the first match is a message preview of another chat; only the real chat is accepted
+        self.load('<style>span{display:block;height:20px}</style><div id="pane-side">'
+                  '<span title="גן" onclick="show(\'Stranger\')">preview</span>'
+                  '<span title="גן" onclick="show(\'גן\')">גן</span></div><div id="main"><header></header><div id="rows"></div></div>'
+                  '<script>function show(t){document.querySelector("#main header").innerHTML='
+                  '"<span title=\\"members, "+t+"\\">m</span>'
+                  '<span data-testid=\\"conversation-info-header-chat-title\\">"+t+"</span>"}</script>')
+        wa = wa_browser.WA(["גן"])
+        wa.page = self.page
+        old = wa_browser.pause
+        wa_browser.pause = lambda *a: None
+        try:
+            self.assertTrue(wa.open_group("גן"))
+            self.assertEqual(wa.header_title(), "גן")  # the name field, not the members line
+        finally:
+            wa_browser.pause = old
+
+    NOTIF = ('<div id="pane-side"></div><div data-wds-dialog-overlay="true"><div role="dialog">'
+             '<h1>Get notifications for WhatsApp</h1><p>Turn on to never miss a message.</p>'
+             '<button onclick="window.cont=1">Continue</button>'
+             '<button onclick="document.querySelector(\'[data-wds-dialog-overlay]\').remove()">Not now</button>'
+             '<button aria-label="Close" onclick="document.querySelector(\'[data-wds-dialog-overlay]\').remove()">x</button>'
+             '</div></div>')
+
+    def wa(self):
+        w = wa_browser.WA([])
+        w.page = self.page
+        return w
+
+    def test_notifications_dialog_is_closed_never_accepted(self):
+        old = wa_browser.pause
+        wa_browser.pause = lambda *a: None
+        try:
+            self.load(self.NOTIF)
+            self.assertEqual(self.page.evaluate(wa_browser.STATE_JS), "notifications")
+            self.assertEqual(self.wa().ready_state(), "ready")
+            self.assertIsNone(self.page.evaluate("window.cont"))   # "Continue" never clicked
+        finally:
+            wa_browser.pause = old
+
+    def test_other_dialogs_still_stop(self):
+        self.load('<div id="pane-side"></div><div role="dialog"><h1>Phone not connected</h1>'
+                  '<button onclick="window.x=1">Not now</button></div>')
+        self.assertEqual(self.wa().ready_state(), "warning")
+        self.assertIsNone(self.page.evaluate("window.x"))
+
+    def test_page_reports_notifications_denied(self):
+        self.load("<div></div>")
+        self.assertEqual(self.page.evaluate("Notification.permission"), "denied")
+        self.assertEqual(self.page.evaluate("Notification.requestPermission()"), "denied")
+
+    def test_account_warnings_and_screen_text(self):
+        self.load('<div id="pane-side"></div><div role="dialog">Your phone number is temporarily banned from WhatsApp</div>')
+        self.assertEqual(self.page.evaluate(wa_browser.STATE_JS), "account")
+        self.assertEqual(self.page.evaluate(wa_browser.SCREEN_TEXT_JS), "Your phone number is temporarily banned from WhatsApp")
+        self.load('<div>You have been logged out</div>')
+        self.assertEqual(self.page.evaluate(wa_browser.STATE_JS), "account")
+        self.load('<div id="pane-side">chats</div><div role="dialog">' + "word " * 100 + '</div>')
+        self.assertEqual(self.page.evaluate(wa_browser.STATE_JS), "warning")
+        self.assertEqual(len(self.page.evaluate(wa_browser.SCREEN_TEXT_JS)), 200)
+
+    def test_dialog_inside_a_chat_is_not_whatsapps(self):
+        self.load('<div id="pane-side">chats</div><div id="main"><div role="dialog">banned\n\nunusual activity</div></div>')
+        self.assertEqual(self.page.evaluate(wa_browser.STATE_JS), "ready")
+        self.assertNotIn("banned", self.page.evaluate(wa_browser.SCREEN_TEXT_JS))
+
+    def test_day_labels_saved_page(self):
+        """A saved-page sample shaped like the community announcements group: day labels
+        between rows, most rows without a header, a fake "Today" inside a message."""
+        row = lambda i, body: (f'<div role="row"><div data-id="{i}"><span data-testid="author">Admin</span>'
+                               f'{body}<div data-testid="msg-meta"><span>9:05 AM</span></div></div></div>')
+        self.load('<div id="main"><div data-testid="conversation-panel-messages">'
+                  '<div><span>11/24/2026</span></div>'
+                  + row("a", '<span class="selectable-text copyable-text">first</span>')
+                  + '<div><span>Yesterday</span></div>'
+                  + row("b", '<span class="selectable-text copyable-text"><span>Today</span></span>')
+                  + row("c", '<span class="selectable-text copyable-text">third</span>')
+                  + '</div></div>')
+        rows = self.page.evaluate(wa_browser.ROWS_JS)
+        self.assertEqual([(r["id"], r["day"], r["author"], r["time"]) for r in rows],
+                         [("a", "11/24/2026", "Admin", "9:05 AM"), ("b", "Yesterday", "Admin", "9:05 AM"),
+                          ("c", "Yesterday", "Admin", "9:05 AM")])
+        self.assertTrue(all(r["rendered"] for r in rows))
+
+    def test_no_labels_from_header_and_no_quoted_author(self):
+        self.load('<div id="main"><header><span>Today</span></header>'
+                  '<div role="row"><div data-id="q"><div data-testid="quoted-message"><span data-testid="author">Other</span></div>'
+                  '<span class="selectable-text copyable-text">reply</span></div></div></div>')
+        r = self.page.evaluate(wa_browser.ROWS_JS)[0]
+        self.assertEqual((r["day"], r["author"]), ("", ""))
+
+    def test_message_text_cannot_fake_a_warning(self):
+        self.load('<div id="pane-side"><span>unusual activity, scan the qr</span></div>'
+                  '<div id="main"><span>use here: banned</span></div>')
+        self.assertEqual(self.page.evaluate(wa_browser.STATE_JS), "ready")
+
+    def test_rows(self):
+        self.load('<div id="main"><div role="row"><div data-id="a1"><div data-pre-plain-text="[20:15, 13/12/2026] g: ">'
+                  '<span class="selectable-text copyable-text">מחר כובע</span></div></div></div></div>')
+        r = self.page.evaluate(wa_browser.ROWS_JS)
+        self.assertEqual((r[0]["pre"], r[0]["text"], r[0]["id"]), ("[20:15, 13/12/2026] g: ", "מחר כובע", "a1"))
+
+
+if __name__ == "__main__":
+    unittest.main()
