@@ -2,6 +2,8 @@
 
 Claude forgets you between chats. Brief fixes that.
 
+The short version, in English and Hebrew: https://maoz4h.github.io/brief-tools/
+
 You set it up once, in a short interview. After that, every Claude Code chat starts out knowing your work, your projects, the people around you and how you like answers. You stop pasting the same background in.
 
 ## Start here
