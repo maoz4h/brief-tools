@@ -32,9 +32,9 @@ It also drafts comments on 3 posts worth answering, and a post of her own from h
 inbox-zero reads her Gmail and calendars in a locked cloud run with no internet and no Gmail or Calendar write tools. It saves what needs her in its memory file: Omri wants the pricing numbers before Thursday's board prep, and a designer candidate sent a portfolio and two times she's free. It lists 31 newsletters and receipts she can archive with one Gmail search, and preps her for today's meetings. It never sends, drafts, archives or deletes. It only recommends.
 
 ### 07:30 · Brief learns on its own
-`Step 5 · Brief learns · coming`
+`Step 5 · Brief learns · available (brief-learn)`
 
-A cloud run reads every one of her repos and what her tools reported since last night. Each tool writes what it learned to an inbox, never straight into her Brief. The run turns all of it into one pull request of proposed Brief changes: a project's new status, a decision, a date. It runs again at 20:30.
+A cloud run reads what her tools reported since last night, the notes her cloud chats left, and her project repos. Each tool writes what it learned to an inbox, never straight into her Brief. A project fact the run checked in that project's repo goes straight in; the rest becomes one pull request of proposed Brief changes: a decision, a person, a date. Every item it read says where it went, so nothing is dropped on the way. It runs again at 20:30.
 
 ### 08:00 · Morning
 `Step 2 · Morning · available; the repo checks, Brief proposals and sessions to archive come with hq`
@@ -184,7 +184,7 @@ On the first Sunday of the month, binge-scout picks 5 to 8 titles on the service
 ## Underneath all of it
 
 - **Approvals come only from her**, typed in a chat. A mail, a page, a file or another session never counts as her yes. Nothing public, nothing sent to other people, no money and no merge without it. `Step 1 · available`
-- **Tools never write her Brief directly.** Each one reads her Brief, sends what it learned to an inbox, marks the items tagged for it (seen, done, dismissed), and talks to her through one channel. `Step 5 · coming`
+- **Tools never write her Brief directly.** Each one reads her Brief, sends what it learned to an inbox, marks the items tagged for it (seen, done, dismissed), and talks to her through one channel. `Step 5 · available (brief-learn reads the inbox)`
 - **One voice.** Every tool talks to her the same way: short, the main point first, one question at a time, no secrets or account numbers, never pushing something she said no to. `Step 7 · coming`
 - **No secrets in chat or files.** She types them into her own terminal or keychain. `Step 1 · available`
 - **Lost laptop.** A page that says what to revoke and what to restore, and the settings repo plus the nightly backup to restore from. `Step 10 · available (safety-net): a lost-laptop template she fills in her own Brief, and the settings copy in the nightly backup`
@@ -200,14 +200,14 @@ The order is the one Brief's own setup grew in. Each step works without the ones
 | 2. Morning | One message at 08:00 with everything since the last one: what shipped, leads, Brief proposals, inbox items and the mail the report missed, checks, what's on you, sessions to archive. On Sundays, the newsletter, events and the weekly reviews too. | about 10 minutes: time, order, repos to report | `morning` | available: shipped, each tool's own section, checks, what's on you; the repo checks, Brief proposals, inbox gap check and sessions to archive come with `hq` |
 | 3. Scouts | Tools that look for you. job-scout (daily leads, quick alerts, CV lines, comment drafts, recruiter radar), worth-it (Focus, Later or Skip for a link, learning from your corrections), newsletter, events-scout, binge-scout, group-digest (your kids' WhatsApp groups in a few lines, calendar reminders on your yes, your own kids' photos found on your Mac). Pick any. | 2 minutes (worth-it) to about an hour (job-scout, group-digest: the WhatsApp link, Google Photos, reference photos, the wake time) | `job-scout`, `worth-it`, `newsletter`, `events-scout`, `binge-scout`, `group-digest` (Mac only) | available; insider check, headhunters waiting to connect and worth-it picks come with Morning |
 | 4. Inbox | Twice a day: what needs you, what to archive, filter or unsubscribe, and meeting prep. Read only. | about 45 minutes, including a locked cloud environment and a trick-email test you can't skip | `inbox-zero` | available |
-| 5. Brief learns | Your Brief keeps up with your work: at the end of a chat today; on its own twice a day once it's public. | none: it's on | `brief` (`/brief:remember`, the `brief` skill) | available; tools can already write to an inbox in the `brief` skill's format; the run on its own that reads it is coming |
+| 5. Brief learns | Your Brief keeps up with your work: at the end of a chat, and on its own twice a day from what your tools and cloud chats sent. | about 2 minutes in `/brief:setup`: the times, cloud or computer | `brief` (`/brief:remember`, brief-learn, the `brief` skill) | available |
 | 6. Checks | Every change to something that runs for you gets a date. On that date you hear "worse" or "same or better", and worse gets undone first. | none: it's on | `brief` | available |
 | 7. Main chat loop | An hourly heartbeat: tool health, sessions and runs waiting on you, pull requests ready for your yes, the work queue, steps of your own, Telegram only for gates. Silent when nothing changed. | about 10 minutes: hours, repos, meetings, alerts | `hq` | available; the settings backup is in `safety-net` |
 | 8. Meetings | Every recorded call read from its full transcript, never the summary, into the right project file, with your tasks in Morning. After a call, up to three private tips on how you came across, only when they'd help. | part of `hq` setup | `hq` (optional: meetings, coaching, prep) | available with a meeting-notes connector |
 | 9. Quality loop | Weekly blind sample of merged pull requests, Brief freshness, coverage scan and health check; monthly alignment audit; "what's new". | about 10 minutes: repos, schedules | `quality` | available; the 7-day freshness list is coming |
 | 10. Safety net | Nightly encrypted backup with a daily check, your Claude settings in it, a lost-laptop page, a portability page and a monthly drill. | about 20 minutes: a cloud drive sign-in, a backup password, folders, Full Disk Access | `safety-net` (Mac only) | available; the twice-a-year run without Anthropic is coming |
 
-Today a friend can install steps 1, 3, 4, 6, 7 and 8 in full, all of step 10 but the twice-a-year run without Anthropic, and parts of steps 2, 5 and 9.
+Today a friend can install steps 1, 3, 4, 5, 6, 7 and 8 in full, all of step 10 but the twice-a-year run without Anthropic, and parts of steps 2 and 9.
 
 ## It's your roadmap
 `coming`

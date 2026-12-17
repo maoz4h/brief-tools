@@ -67,6 +67,12 @@ class AllowlistTest(unittest.TestCase):
     def test_symlink_refused(self):
         self.assertEqual(guard.main(["tools.md", "--no-before"]), 1)
 
+    def test_actions_only_for_brief_learn(self):
+        open("actions.md", "w").write("- A-1 · seen (2026-12-17)\n")
+        self.assertEqual(guard.main(["actions.md", "--no-before"]), 1, "/brief:remember never writes actions.md")
+        self.assertEqual(guard.main(["actions.md", "--no-before", "--learn"]), 0)
+        self.assertEqual(guard.main(["CLAUDE.md", "--no-before", "--learn"]), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

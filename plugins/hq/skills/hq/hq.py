@@ -21,6 +21,16 @@
         records this run's time
   hq.py queue <queue.md>
         prints "<section> <items>" per queue section, and a PROBLEM line for anything out of shape
+  hq.py outbox-list --brief <Brief> --outbox <folder>
+        one line per cloud note in the outbox folder (done/ left out): "for-hq <file>" (no hq: done line yet),
+        "waiting <file>" (hq done, brief-learn not yet), "ready <file>" (both lines: check, then move)
+  hq.py outbox-check <note> --brief <Brief> --outbox <folder> [--pr-body <file>]
+        one line per "For Brief" item: ok, missing (not in the file its line names), unaccounted (no line names
+        it), bad (a destination that isn't a Brief file), skipped, or pr (not checked without --pr-body).
+        Exits 1 when any item is missing, unaccounted or bad
+  hq.py outbox-done <note> --brief <Brief> --outbox <folder> [--pr-body <file>]
+        moves the note to done/ only when it has both lines and outbox-check finds every item; otherwise
+        prints why and moves nothing (exit 1). Exit 2: the note isn't directly in the outbox folder, or is a link
 
 A --state that is a bare name (no "/" or "~") is a file in ~/.local/state/brief-hq/ (or $BRIEF_HQ_STATE).
 """
@@ -275,6 +285,188 @@ def queue(text):
     return counts, problems
 
 
+# The cloud outbox. The parsing below is a copy of the brief plugin's scripts/learn.py (each plugin installs on its
+# own); tests/test_outbox.py checks the two agree on the same notes.
+HANDLED = "brief-learn: handled"
+HQ_DONE = "hq: done"
+FOR_BRIEF = re.compile(r"^##\s+For Brief\s*$", re.I)
+ITEM_FIELD = re.compile(r"^-?\s*(date|due|concerns|why|statement|type|subject|source)\s*:", re.I)
+DEST_FILE = re.compile(r"^(?:CONTEXT\.md|me\.md|tools\.md|actions\.md|projects/[a-z0-9][a-z0-9-]*\.md)$")
+STOP = {"the", "and", "for", "with", "from", "that", "this", "into", "about", "was", "are", "has", "have", "not"}
+WORD = re.compile(r"\w+(?:-\w+)*")
+
+
+def subject(block):
+    first = block.strip().splitlines()[0] if block.strip() else ""
+    first = re.sub(r"^\s*(?:[-*+]|\d+[.)])\s+", "", first)
+    if " · " in first:
+        first = first.split(" · ", 1)[1]
+    first = re.sub(r"[*_`#>]", "", first)
+    first = re.sub(r"\(\d{4}-\d{2}-\d{2}\)\s*$", "", first)
+    first = " ".join(first.strip().split())
+    return first if len(first) <= 160 else first[:159] + "\u2026"
+
+
+def _item_blocks(lines):
+    out, cur = [], []
+    for line in lines:
+        if not line.strip():
+            if cur:
+                out.append(cur)
+            cur = []
+            continue
+        if cur and re.match(r"^[-*+]\s+\S", line) and not ITEM_FIELD.match(line):
+            out.append(cur)
+            cur = []
+        cur.append(line)
+    if cur:
+        out.append(cur)
+    return ["\n".join(b) for b in out]
+
+
+def _mark_line(line):
+    s = line.strip()
+    return s.startswith(HANDLED) or s.startswith(HQ_DONE)
+
+
+def trailing_marks(text):
+    """The mark lines at the very end of a note; only these count (a look-alike line inside the note doesn't)."""
+    out = []
+    for line in reversed((text or "").splitlines()):
+        if not line.strip():
+            continue
+        if not _mark_line(line):
+            break
+        out.append(line.strip())
+    return list(reversed(out))
+
+
+def outbox_items(text):
+    """Items in the '## For Brief' part of a cloud note, as brief-learn numbers them (1, 2, ...)."""
+    lines, inside = [], False
+    for line in (text or "").splitlines():
+        if re.match(r"^##\s", line):
+            inside = bool(FOR_BRIEF.match(line))
+            continue
+        if inside and not _mark_line(line):
+            lines.append(line)
+    return [b for b in _item_blocks(lines) if b.strip()]
+
+
+def _tokens(text):
+    return WORD.findall((text or "").lower())
+
+
+def mentions(text, subj, also=""):
+    """One line of text holds at least two thirds of the subject's significant words (all of one or two)."""
+    words = list(dict.fromkeys(w for w in _tokens(subj) if len(w) >= 3 and w not in STOP)) or _tokens(subj)
+    if not words:
+        return False
+    need = -(-2 * len(words) // 3)
+    base = set(_tokens(also))
+    for line in (text or "").splitlines():
+        have = base | set(_tokens(line))
+        if sum(w in have for w in words) >= need:
+            return True
+    return False
+
+
+def _line_dests(line, prefix):
+    out = {}
+    rest = line.strip()[len(prefix):]
+    for part in rest.split(" · ")[1:]:
+        m = re.match(r"^\s*(\d+):\s*(.*?)\s*$", part)
+        if m:
+            out[int(m.group(1))] = m.group(2)
+    return out
+
+
+def handled(text, prefix=HANDLED):
+    """{item number: destination} from the last '<prefix> <date> · 1: <dest> · ...' line."""
+    lines = [l for l in trailing_marks(text) if l.startswith(prefix)]
+    return _line_dests(lines[-1], prefix) if lines else {}
+
+
+def _has_line(text, prefix):
+    return any(l.startswith(prefix) for l in trailing_marks(text))
+
+
+def _inside(root, path):
+    root, real = os.path.realpath(root), os.path.realpath(path)
+    return real != root and os.path.commonpath([real, root]) == root
+
+
+def _brief_file(brief, rel):
+    path = os.path.join(brief, rel)
+    if not DEST_FILE.match(rel) or os.path.islink(path) or not _inside(brief, path) or not os.path.isfile(path):
+        return None
+    return path
+
+
+def outbox_check(brief, note, pr_body=None):
+    """[(status, item number, destination, subject)] for each 'For Brief' item. Items the hq line names
+    (written by the heartbeat itself) count over brief-learn's line."""
+    text = _read(note)
+    dests = handled(text)
+    dests.update(handled(text, HQ_DONE))
+    rows = []
+    for n, block in enumerate(outbox_items(text), 1):
+        subj = subject(block)
+        dest = dests.get(n)
+        if not dest:
+            rows.append(("unaccounted", n, "", subj))
+        elif dest == "PR":
+            if pr_body is None:
+                rows.append(("pr", n, dest, subj))
+            else:
+                rows.append(("ok" if mentions(pr_body, subj) else "missing", n, dest, subj))
+        elif dest.lower().startswith("skipped:"):
+            reason = dest.split(":", 1)[1].strip()
+            rows.append(("skipped" if reason else "bad", n, dest, subj))
+        else:
+            status = "ok"
+            for rel in [p.strip() for p in dest.split(" + ")]:
+                path = _brief_file(brief, rel)
+                if path is None:
+                    status = "bad"
+                    break
+                also = os.path.splitext(os.path.basename(rel))[0] if rel.startswith("projects/") else ""
+                if not mentions(_read(path), subj, also):
+                    status = "missing"
+            rows.append((status, n, dest, subj))
+    return rows
+
+
+def outbox_note_problem(brief, folder, note):
+    """Why a note path can't be checked or moved at all, or None. A note sits directly in the Brief's outbox."""
+    if not folder or folder.startswith("/") or ".." in folder.split("/"):
+        return "--outbox must be a folder inside the Brief"
+    if not brief or not note or os.path.islink(note) or not os.path.isfile(note) or not _inside(brief, note):
+        return "the note must be a file inside the Brief, not a link"
+    if os.path.dirname(os.path.realpath(note)) != os.path.realpath(os.path.join(brief, folder)):
+        return "the note must sit directly in the outbox folder (not in done/)"
+    return None
+
+
+def outbox_list(brief, folder):
+    base = os.path.join(brief, folder)
+    if not os.path.isdir(base) or not _inside(brief, base):
+        return []
+    out = []
+    for name in sorted(os.listdir(base)):
+        path = os.path.join(base, name)
+        if name.startswith(".") or not name.endswith(".md") or os.path.islink(path) or not os.path.isfile(path):
+            continue
+        text = _read(path)
+        if not _has_line(text, HQ_DONE):
+            out.append(("for-hq", name))
+        elif not _has_line(text, HANDLED):
+            out.append(("waiting", name))
+        else:
+            out.append(("ready", name))
+    return out
+
+
 def state_path(name):
     """A bare state name lives in the state folder, so a run never writes state anywhere else by mistake."""
     if not name or "/" in name or name.startswith("~") or name in (".", ".."):
@@ -380,6 +572,54 @@ def main(argv):
         for p in problems:
             print("PROBLEM: " + p)
         return 1 if problems else 0
+    if cmd == "outbox-list" and _opt(argv, "--brief") and _opt(argv, "--outbox"):
+        folder = _opt(argv, "--outbox")
+        if folder.startswith("/") or ".." in folder.split("/"):
+            print("PROBLEM: --outbox must be a folder inside the Brief")
+            return 2
+        for status, name in outbox_list(_opt(argv, "--brief"), folder):
+            print("%s %s" % (status, name))
+        return 0
+    if cmd in ("outbox-check", "outbox-done") and len(argv) > 2 and _opt(argv, "--brief") and _opt(argv, "--outbox"):
+        brief, note = _opt(argv, "--brief"), argv[2]
+        why = outbox_note_problem(brief, _opt(argv, "--outbox"), note)
+        if why:
+            print("PROBLEM: " + why)
+            return 2
+        pr_body = _read(_opt(argv, "--pr-body")) if _opt(argv, "--pr-body") else None
+        rows = outbox_check(brief, note, pr_body)
+        for status, n, dest, subj in rows:
+            print(" ".join(p for p in (status, str(n), dest) if p) + " · " + subj)
+        blocking = [r for r in rows if r[0] in ("missing", "unaccounted", "bad")]
+        if cmd == "outbox-check":
+            return 1 if blocking else 0
+        text = _read(note)
+        if not _has_line(text, HANDLED):
+            print("NOT MOVED: no 'brief-learn: handled' line yet")
+            return 1
+        if not _has_line(text, HQ_DONE):
+            print("NOT MOVED: no 'hq: done' line yet")
+            return 1
+        if blocking:
+            print("NOT MOVED: write each missing item first, and name any item you wrote on the hq: done line")
+            return 1
+        done_dir = os.path.join(os.path.dirname(note), "done")
+        if os.path.islink(done_dir) or (os.path.lexists(done_dir) and not os.path.isdir(done_dir)):
+            print("NOT MOVED: done/ is a link or not a folder")
+            return 2
+        target = os.path.join(done_dir, os.path.basename(note))
+        if os.path.lexists(target):
+            print("NOT MOVED: done/%s already exists" % os.path.basename(note))
+            return 1
+        if not os.path.isdir(done_dir):
+            os.mkdir(done_dir)
+        expected = os.path.realpath(os.path.join(brief, _opt(argv, "--outbox"), "done"))
+        if os.path.islink(done_dir) or os.path.realpath(done_dir) != expected or not _inside(brief, done_dir):
+            print("NOT MOVED: done/ is not inside the Brief's outbox")
+            return 2
+        os.rename(note, target)
+        print("moved done/%s" % os.path.basename(note))
+        return 0
     print(__doc__)
     return 2
 

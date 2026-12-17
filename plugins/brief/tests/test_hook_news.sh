@@ -22,7 +22,7 @@ run "two no's: stopped"           none  "Feature news: stopped"
 run "yes, features left"          offer "Feature news: yes
 Features offered: installed-note, remember"
 run "yes, all offered"            none  "Feature news: yes
-Features offered: build-loop, installed-note, remember, no-worse, house-rules, settings, worth-it-recall, tools-generated, keep-moving"
+Features offered: build-loop, installed-note, remember, no-worse, house-rules, settings, worth-it-recall, tools-generated, keep-moving, brief-learn"
 run "resume, not startup"         none  "" resume
 run "during onboarding"           none  "" startup "Setup: done
 Next lesson: 4"

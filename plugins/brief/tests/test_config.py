@@ -34,6 +34,35 @@ class SavedFormats(unittest.TestCase):
     def test_format_1_values_unchanged(self):
         out = config.upgrade(open(os.path.join(HERE, "configs", "format-1.md")).read(), TODAY)
         self.assertIn("- Runs by default: cloud", out)
+        self.assertIn("- Brief inbox: dana-example/brief-updates", out)
+
+    def test_format_1_to_2_keeps_learn_off(self):
+        out = config.upgrade(open(os.path.join(HERE, "configs", "format-1.md")).read(), TODAY)
+        for line in ("- Learn: off", "- Inbox folder: inbox", "- Outbox folder: outbox", "- Learn runs: ask", "- Learn log: log.md"):
+            self.assertIn(line, out)
+
+    def test_format_2_values_unchanged(self):
+        out = config.upgrade(open(os.path.join(HERE, "configs", "format-2.md")).read(), TODAY)
+        self.assertIn("- Learn: 07:30, 20:30", out)
+        self.assertIn("- Learn runs: cloud", out)
+
+    def test_own_sections_are_kept_word_for_word(self):
+        text = open(os.path.join(HERE, "configs", "format-2.md")).read().replace("Format: 2", "Format: 1")
+        out = config.upgrade(text, TODAY)
+        self.assertIn("## Rules on top of the plugin\n\n- Questions from tools reach Dana", out)
+        self.assertNotIn("## My notes", out, "a section's bullets are not pulled into notes")
+
+    def test_a_field_name_inside_a_section_is_not_a_setting(self):
+        text = "Format: 2\n- Channel: stable\n\n## Notes\n- Channel: main\n"
+        self.assertIn("- Channel: stable", config.upgrade(text, TODAY).split("## Notes")[0])
+
+    def test_a_bare_inbox_repo_name_is_kept(self):
+        self.assertIn("- Brief inbox: brief-updates", config.upgrade("Format: 1\n- Brief inbox: brief-updates\n", TODAY))
+
+    def test_bad_learn_values_fall_back(self):
+        out = config.upgrade("Format: 2\n- Learn: 25:00\n- Inbox folder: ../x\n- Learn log: /etc/x.md\n- Outbox folder: a/../b\n", TODAY)
+        for line in ("- Learn: off", "- Inbox folder: inbox", "- Learn log: log.md", "- Outbox folder: outbox"):
+            self.assertIn(line, out)
 
     def test_missing_file_gets_defaults(self):
         out = config.upgrade("", TODAY)
@@ -59,7 +88,7 @@ class SavedFormats(unittest.TestCase):
         script = os.path.join(HERE, "..", "scripts", "config.py")
         r = subprocess.run([sys.executable, "-I", script, "upgrade", os.path.join(HERE, "configs", "format-0.md"), "--today", TODAY], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("Format: 1", r.stdout)
+        self.assertIn("Format: 2", r.stdout)
 
 
 if __name__ == "__main__":
