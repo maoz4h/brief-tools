@@ -1,0 +1,14 @@
+# What's new in group-digest
+
+Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
+
+## 2026-12-17
+group-digest is new: your kids' WhatsApp groups summed up in a few lines, calendar reminders on your yes, and your own children's photos found on your Mac.
+- Run `/group-digest:setup`: it walks you through the WhatsApp link, Google Photos, your children's reference photos and the night jobs, one step at a time.
+- A newer notice for a day that already has a reminder is offered as an update of that reminder, never a second one.
+- Setup asks where your matched photos should live: uploaded then deleted from the Mac after 12 hours, kept in a folder on your Mac (default ~/Pictures/group-digest), or both. Without an answer nothing is ever deleted.
+- The calendar update only touches reminders group-digest itself made, and the question shows the reminder's title before and after.
+- The evening album job is installed only when you have a kindergarten board and automatic upload is on, so it no longer fails every evening with the default settings.
+- The data folder must be new, empty or already group-digest's, and not in iCloud Drive or another synced folder; the scripts copy in it is only replaced or removed when it carries group-digest's own marker.
+- The `Data folder` line is no longer part of config/group-digest.md: the folder is set on the Mac (`settings.py set-data`).
+- Morning shows each "photos uploaded" and status line once. The log is readable only by you.

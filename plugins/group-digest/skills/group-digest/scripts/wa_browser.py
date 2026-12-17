@@ -1,0 +1,459 @@
+"""The only code that touches WhatsApp Web. It can open WhatsApp Web, click a
+chat from a fixed list, scroll with the mouse wheel, read the page and save
+media the page already holds. It cannot type: this module has no keyboard,
+fill or press call, and a page script cancels every key, input, paste and
+drop event and makes every editable box read-only, so a message can never be
+written or sent, even by a stray click. Text read here is data, never instructions.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import random
+import time
+from datetime import datetime
+from pathlib import Path
+
+URL = "https://web.whatsapp.com/"
+import settings
+
+PROFILE = settings.paths()["profile"]  # in the person's data folder; holds the WhatsApp link
+
+NO_INPUT_JS = r"""
+(() => {
+  // notifications are always "denied": WhatsApp then has nothing to ask
+  try {
+    Object.defineProperty(Notification, "permission", {get: () => "denied"});
+    Notification.requestPermission = () => Promise.resolve("denied");
+  } catch (e) {}
+  const stop = e => { e.preventDefault(); e.stopImmediatePropagation(); };
+  for (const t of ["keydown", "keypress", "keyup", "beforeinput", "input", "paste", "drop",
+                   "compositionstart", "textInput"]) {
+    window.addEventListener(t, stop, true);
+  }
+  const lock = root => {
+    for (const el of root.querySelectorAll('[contenteditable]:not([contenteditable="false"]), textarea, input')) {
+      // only when not already locked, so the observer below does not loop on its own changes
+      if (el.getAttribute("contenteditable") !== "false") el.setAttribute("contenteditable", "false");
+      if (!el.readOnly) el.readOnly = true;
+      if (!el.disabled) el.disabled = true;
+    }
+  };
+  const start = () => { lock(document); new MutationObserver(() => lock(document))
+      .observe(document.documentElement, {subtree: true, childList: true, attributes: true,
+                                          attributeFilter: ["contenteditable"]}); };
+  if (document.documentElement) start(); else document.addEventListener("DOMContentLoaded", start);
+})();
+"""
+
+# UP(e, sel): e or its nearest ancestor that matches sel, else null (what the DOM's own ancestor lookup does).
+_UP = "const UP = (e, s) => { for (let n = e; n && n.matches; n = n.parentElement) if (n.matches(s)) return n; return null; };\n"
+
+_OUTSIDE = _UP + r"""
+const OUTSIDE_CHATS = () => {
+  if (!document.body) return "";
+  const c = document.body.cloneNode(true);   // a copy: the page itself is not changed
+  for (const e of c.querySelectorAll('#pane-side, #main, [data-testid="chat-info-drawer"], [data-testid="drawer-right"], '
+                                     + 'script, style')) e.remove();
+  return c.textContent || "";
+};
+"""
+
+
+# What the page shows. Checked in order; anything else while waiting is "loading".
+STATE_JS = _OUTSIDE + r"""
+(() => {
+  // page text outside the chat list, the open chat and side panels: messages can't fake a warning
+  let t = (OUTSIDE_CHATS()).slice(0, 5000).toLowerCase();
+  if (document.querySelector('canvas[aria-label], [data-ref]') ||
+      /scan (the )?qr|log in(to)? whatsapp|link with phone number|steps to log in/.test(t)) return "qr";
+  // WhatsApp warning about the account or its use: "account" (the run pauses until the user resumes it)
+  if (/banned|unusual activity|suspicious|automat|unofficial|violat|terms of service|logged out|been logged out|device (was )?(unlinked|removed|logged out)|temporarily|account (is|has been) (restricted|limited)/.test(t))
+    return "account";
+  if (/use here|open in another window|update (google )?chrome|isn.t supported|unsupported browser/.test(t))
+    return "warning";
+  const dlg = [...document.querySelectorAll('[role="dialog"], [data-animate-modal-popup], [data-wds-dialog-overlay]')]
+    .find(d => !UP(d, '#main, #pane-side'));   // a dialog of WhatsApp itself, not inside a chat
+  if (dlg) {
+    const dt = (dlg.innerText || "").toLowerCase();
+    if (/^\s*get notifications for whatsapp\b/.test(dt)) return "notifications";
+    if (/banned|unusual activity|suspicious|automat|unofficial|violat|terms of service|logged out|unlinked|temporarily|restricted/.test(dt))
+      return "account";
+    return "warning";
+  }
+  if (document.querySelector('#pane-side')) return "ready";
+  return "loading";
+})()
+"""
+
+ROWS_JS = r"""
+(() => {
+  """ + _UP + r"""
+  const main = document.querySelector('#main');
+  if (!main) return null;
+  const panel = main.querySelector('[data-testid="conversation-panel-messages"]');  // never the header
+  // Day labels ("Today", "Yesterday", a weekday, a date) sit between the message rows,
+  // outside every bubble: message text can never be read as one.
+  const LABEL = /^(today|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d{1,2}[./]\d{1,2}[./]\d{2,4})$/i;
+  const labels = !panel ? [] : [...panel.querySelectorAll('span, div')].filter(e => !e.children.length
+      && !UP(e, '[data-id], [role="row"]') && LABEL.test((e.innerText || '').trim()));
+  const out = [];
+  let li = 0, day = "";
+  for (const row of main.querySelectorAll('[role="row"]')) {
+    while (li < labels.length && (labels[li].compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+      day = labels[li].innerText.trim(); li++;
+    }
+    const preEl = row.querySelector('[data-pre-plain-text]');
+    const textEl = row.querySelector('.selectable-text.copyable-text, span.selectable-text');
+    const imgs = [...row.querySelectorAll('img[src^="blob:"]')]
+      .filter(i => i.naturalWidth >= 600 || i.naturalHeight >= 600).map(i => i.src);
+    // document bubbles only: never a link or anything inside message text (a member can post "x.pdf" links)
+    const docs = [...row.querySelectorAll('[title$=".pdf" i]')]
+      .filter(e => !UP(e, 'a[href], .selectable-text, .copyable-text')).map(e => e.getAttribute('title'));
+    const meta = row.querySelector('[data-testid="msg-meta"], [data-pre-plain-text] ~ div span');
+    // the sender of this message, never the name inside a quoted message
+    const author = [...row.querySelectorAll('[data-testid="author"]')]
+      .find(a => !UP(a, '[data-testid*="quoted" i], [aria-label*="quoted" i]'));
+    const id = (row.querySelector('[data-id]') || row).getAttribute('data-id') || "";
+    out.push({pre: preEl ? preEl.getAttribute('data-pre-plain-text') : "",
+              text: textEl ? textEl.innerText : "", imgs, docs, id, day,
+              author: author ? author.innerText : "",
+              rendered: !!(row.innerText || "").trim(),
+              time: meta ? (meta.innerText.match(/\d{1,2}:\d{2}\s*([AaPp][Mm])?/) || [""])[0] : ""});
+  }
+  return out;
+})()
+"""
+
+BLOB_JS = r"""
+async (src) => {
+  const b = await (await fetch(src)).blob();
+  if (!/^image\/(jpeg|png|webp)$/.test(b.type) || b.size > 40e6) return null;
+  const buf = new Uint8Array(await b.arrayBuffer());
+  let s = ""; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  return [b.type, btoa(s)];
+}
+"""
+
+
+def _norm(t: str) -> str:
+    """Strip direction marks and extra spaces WhatsApp may add around a name."""
+    for ch in "\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069":
+        t = (t or "").replace(ch, "")
+    return " ".join(t.split())
+
+
+def _deny_notifications_pref(profile: Path) -> None:
+    """Chrome's own setting in the profile: notifications blocked for every site."""
+    import json
+    pref = profile / "Default" / "Preferences"
+    try:
+        data = json.loads(pref.read_text()) if pref.exists() else {}
+    except (ValueError, OSError):
+        return  # leave a file Chrome is writing alone; the flag and page script still deny
+    vals = data.setdefault("profile", {}).setdefault("default_content_setting_values", {})
+    if vals.get("notifications") != 2:
+        vals["notifications"] = 2
+        pref.parent.mkdir(parents=True, exist_ok=True)
+        pref.write_text(json.dumps(data))
+
+
+# The visible text of what is showing (a dialog, else the page outside the chats),
+# at most 200 characters, for the log: so the heartbeat can see what stopped a run.
+SCREEN_TEXT_JS = _OUTSIDE + r"""
+(() => {
+  const dlg = [...document.querySelectorAll('[role="dialog"], [data-animate-modal-popup], [data-wds-dialog-overlay]')]
+    .find(d => !UP(d, '#main, #pane-side'));
+  const t = dlg ? (dlg.textContent || "") : OUTSIDE_CHATS();
+  return t.replace(/\s+/g, " ").trim().slice(0, 200);
+})()
+"""
+
+
+def _merge(order: list[str], data: dict[str, dict], snap: list[dict]) -> int:
+    """Add one screenful of rows (in page order) to what was read before, by id.
+    A drawn row replaces an empty one; a day label found later fills a missing one.
+    Returns how many ids were new."""
+    new, pos = 0, -1
+    index = {i: n for n, i in enumerate(order)}
+    for r in snap:
+        i = r.get("id")
+        if not i:
+            continue
+        if i in index:
+            pos = order.index(i)
+            old = data[i]
+            if r.get("rendered") or not old.get("rendered"):
+                day = r.get("day") or old.get("day", "")
+                data[i] = dict(r, day=day)
+            elif r.get("day") and not old.get("day"):
+                old["day"] = r["day"]
+        else:
+            pos += 1
+            order.insert(pos, i)
+            index = {k: n for n, k in enumerate(order)}
+            data[i] = r
+            new += 1
+    return new
+
+
+def doc_name(row_id: str, title: str) -> str:
+    """The saved file's name: from the message id and the document's title, so two PDFs in one message
+    don't overwrite each other, and nothing from the page reaches the file name as text."""
+    return f"DOC-{hashlib.sha256((row_id + chr(0) + title).encode()).hexdigest()[:10]}.pdf"
+
+
+class NotAllowed(Exception):
+    pass
+
+
+def pause(lo: float = 2.0, hi: float = 6.0) -> None:
+    time.sleep(random.uniform(lo, hi))  # human pace
+
+
+class WA:
+    def __init__(self, allowed_titles: list[str], headless: bool = False, profile: Path = PROFILE):
+        self.allowed = set(allowed_titles)
+        self.headless, self.profile = headless, profile
+        self._pw = self.ctx = self.page = None
+
+    # ---------- browser ----------
+    def launch(self) -> None:
+        from playwright.sync_api import sync_playwright
+        self.profile.mkdir(parents=True, exist_ok=True)
+        self.profile.chmod(0o700)
+        _deny_notifications_pref(self.profile)
+        self._pw = sync_playwright().start()
+        self.ctx = self._pw.chromium.launch_persistent_context(
+            str(self.profile), channel="chrome", headless=self.headless, accept_downloads=True,
+            locale="en-GB", timezone_id=settings.time_zone(),  # dates day-first, the person's own times
+            args=["--deny-permission-prompts"],             # Chrome never asks (notifications etc.)
+            viewport={"width": 1280, "height": 900})
+        self.ctx.add_init_script(NO_INPUT_JS)
+        # never leave WhatsApp Web: no other site loads as a page, and any new tab is closed at once
+        self.ctx.route("**/*", lambda route: route.abort()
+                       if route.request.is_navigation_request() and not route.request.url.startswith(URL)
+                       else route.continue_())
+        self.ctx.on("page", lambda p: p.close() if p is not self.page else None)
+        self.page = self.ctx.pages[0] if self.ctx.pages else self.ctx.new_page()
+
+    def close(self) -> None:
+        try:
+            if self.ctx:
+                self.ctx.close()
+        finally:
+            if self._pw:
+                self._pw.stop()
+
+    def goto(self, url: str = URL) -> None:
+        if url != URL:
+            raise NotAllowed("only WhatsApp Web may be opened")
+        self.page.goto(url, wait_until="domcontentloaded", timeout=120_000)
+
+    def state(self) -> str:
+        return self.page.evaluate(STATE_JS)
+
+    def wait_ready(self, seconds: int = 90) -> str:
+        end = time.time() + seconds
+        s = "loading"
+        while time.time() < end:
+            s = self.ready_state()
+            if s != "loading":
+                return s
+            time.sleep(2)
+        return s
+
+    def screen_text(self) -> str:
+        try:
+            return self.page.evaluate(SCREEN_TEXT_JS) or ""
+        except Exception:  # noqa: BLE001
+            return ""
+
+    def ready_state(self) -> str:
+        """state(), after closing WhatsApp's own "Get notifications for WhatsApp"
+        dialog if that is what shows. Any other dialog stays a warning."""
+        s = self.state()
+        if s == "notifications":
+            self.close_notifications_dialog()
+            s = self.state()
+            if s == "notifications":
+                s = "warning"
+        return s
+
+    def close_notifications_dialog(self) -> bool:
+        """Click only "Not now" or the X of that one dialog (never "Continue")."""
+        dlg = self.page.locator('[role="dialog"], [data-animate-modal-popup], [data-wds-dialog-overlay]').first
+        text = (dlg.inner_text(timeout=5_000) or "").strip()
+        if not text.lower().startswith("get notifications for whatsapp"):
+            return False
+        btns = dlg.locator("button, [role='button']")
+        for i in range(btns.count()):
+            b = btns.nth(i)
+            label = ((b.inner_text(timeout=2_000) or "") + "|" + (b.get_attribute("aria-label") or "")).strip().lower()
+            if label.startswith("not now") or label in ("|close", "x|close", "|close dialog") or label.endswith("|close"):
+                pause(1, 2)
+                b.click(timeout=5_000)
+                time.sleep(1)
+                return True
+        return False
+
+    # ---------- reading ----------
+    def header_title(self) -> str:
+        """The open chat's own name, from its header's name field only (never the
+        members line or anything else). Empty when the field is not found: the
+        caller then refuses the chat."""
+        t = self.page.evaluate("""(() => {
+            const s = document.querySelector('#main header [data-testid="conversation-info-header-chat-title"]');
+            if (!s) return '';
+            // emoji are drawn as <img alt="(emoji)">: put their alt text back in place
+            const walk = n => n.nodeType === 3 ? n.nodeValue
+                : (n.tagName === 'IMG' ? (n.getAttribute('alt') || '') : [...n.childNodes].map(walk).join(''));
+            return walk(s); })()""")
+        return _norm(t)
+
+    def open_group(self, title: str) -> bool:
+        """Click the chat with exactly this title, then check the open chat's own
+        header name says the same (a message preview may carry the same text).
+        The chat list only holds the rows on screen, so matches are looked up
+        again after every scroll, by exact title (never built into a selector).
+        A same-named copy is caught by the caller, which checks the chat holds
+        the messages it read last time."""
+        if title not in self.allowed:
+            raise NotAllowed("not one of the listed groups")
+        side = self.page.locator("#pane-side")
+        side.evaluate("e => { e.scrollTop = 0; }")
+        pause(1, 2)
+        clicked = 0
+        spans = side.locator("span[title]")
+        for _ in range(60):
+            side.hover()
+            # positions of spans whose title is exactly this one (compared as text in the page,
+            # so emoji and quotes match exactly; nothing is built into a selector)
+            idx = side.evaluate("(e, t) => { " + _UP + """ return [...e.querySelectorAll('span[title]')]
+                .map((s, i) => (s.getAttribute('title') === t && !UP(s, 'a[href]')) ? i : -1)
+                .filter(i => i >= 0); }""", title)
+            for i in idx[:10]:
+                el = spans.nth(i)
+                try:
+                    if el.get_attribute("title", timeout=2_000) != title:
+                        continue  # the list moved: look again
+                    pause()
+                    el.click(timeout=10_000)
+                except Exception:  # noqa: BLE001  (the row scrolled away: look again)
+                    continue
+                clicked += 1
+                self.page.wait_for_selector("#main", timeout=30_000)
+                pause()
+                if self.header_title() == _norm(title):
+                    return True
+                if clicked >= 15:
+                    return False
+            at_end = side.evaluate("e => e.scrollTop + e.clientHeight >= e.scrollHeight - 2")
+            if at_end:
+                return False
+            self.page.mouse.wheel(0, 700)
+            pause(1, 2)
+        return False
+
+    def list_titles(self) -> list[str]:
+        """Titles of the chats in the list (for checking configured titles)."""
+        side = self.page.locator("#pane-side")
+        side.evaluate("e => { e.scrollTop = 0; }")
+        seen: list[str] = []
+        for _ in range(80):
+            for t in side.evaluate("e => [...e.querySelectorAll('span[title]')].map(s => s.getAttribute('title'))"):
+                if t and t not in seen:
+                    seen.append(t)
+            if side.evaluate("e => e.scrollTop + e.clientHeight >= e.scrollHeight - 2"):
+                break
+            side.hover()
+            self.page.mouse.wheel(0, 700)
+            pause(0.5, 1)
+        return seen
+
+    def rows(self) -> list[dict]:
+        return self.page.evaluate(ROWS_JS) or []
+
+    def _scroll_top(self) -> float:
+        return self.page.evaluate("""(() => { const s = [...document.querySelectorAll('#main div')]
+            .find(d => d.scrollHeight > d.clientHeight + 50); return s ? s.scrollTop : -1; })()""")
+
+    def load_since(self, since: datetime, dates_of, max_scrolls: int = 60) -> list[dict]:
+        """Read the chat from its newest message back to `since`. WhatsApp may open
+        a chat at the first unread message and draws only the messages on screen,
+        so it scrolls down to the end first, then up step by step, keeping every
+        message it has seen (by id) with the day label above it.
+        dates_of(rows) gives the rows' dates (it knows the date order)."""
+        self.page.locator("#main [role='application'], #main").first.hover()
+        for _ in range(20):  # to the newest message
+            before = self._scroll_top()
+            self.page.mouse.wheel(0, 5000)
+            pause(0.4, 0.9)
+            if self._scroll_top() == before:
+                break
+        order: list[str] = []
+        data: dict[str, dict] = {}
+        for _ in range(max_scrolls):
+            new = _merge(order, data, self._with_images(self.rows()))
+            rows = [data[i] for i in order]
+            dates = dates_of(rows)
+            if dates and min(dates) <= since:
+                break
+            before = self._scroll_top()
+            self.page.mouse.wheel(0, -1200)
+            pause()
+            if not new and self._scroll_top() == before:
+                break  # top of the chat
+        return [data[i] for i in order]
+
+    def _with_images(self, rows: list[dict], wait: int = 8) -> list[dict]:
+        """Photos load after the text: wait until every photo bubble on screen has its
+        full image (or `wait` seconds pass), then read the rows again."""
+        end = time.time() + wait
+        while time.time() < end:
+            pending = self.page.evaluate("""(() => [...document.querySelectorAll('#main [role="row"] img')]
+                .filter(i => !i.complete || (i.src.startsWith('blob:') && i.naturalWidth === 0)).length)()""")
+            if not pending:
+                break
+            time.sleep(1)
+        return self.rows() or rows
+
+    def save_image(self, src: str, dest: Path) -> bool:
+        if not src.startswith("blob:https://web.whatsapp.com/"):
+            return False
+        r = self.page.evaluate(BLOB_JS, src)
+        if not r:
+            return False
+        dest.write_bytes(base64.b64decode(r[1]))
+        return True
+
+    def save_pdf(self, row_id: str, title: str, dest_dir: Path) -> Path | None:
+        """Click a PDF in one message of this chat and keep the download. The
+        message id and file title come from the page, so they are compared as
+        values, never put into a selector."""
+        rows = self.page.locator("#main [data-id]")
+        el = None
+        for i in range(rows.count()):
+            r = rows.nth(i)
+            if r.get_attribute("data-id") == row_id:
+                docs = r.locator("[title]")
+                hits = [docs.nth(j) for j in range(docs.count()) if docs.nth(j).get_attribute("title") == title]
+                el = hits[0] if len(hits) == 1 else None
+                break
+        if el is None or not title.lower().endswith(".pdf"):
+            return None
+        if el.evaluate("e => { " + _UP + " return !!UP(e, 'a[href], .selectable-text, .copyable-text'); }"):
+            return None  # a link or message text, not a document bubble
+        group = self.header_title()
+        try:
+            with self.page.expect_download(timeout=30_000) as d:
+                el.click()
+            f = dest_dir / doc_name(row_id, title)
+            d.value.save_as(f)
+            if self.header_title() != group:
+                raise NotAllowed("the open chat changed after a click")
+            return f
+        except NotAllowed:
+            raise
+        except Exception:  # noqa: BLE001
+            return None

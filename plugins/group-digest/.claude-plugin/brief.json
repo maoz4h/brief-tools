@@ -1,0 +1,42 @@
+{
+  "name": "group-digest",
+  "interface": 2,
+  "summary": "Reads a parent's kindergarten and school WhatsApp groups (an exported chat, or a nightly read in WhatsApp Web on their Mac) and turns them into a short list of what to know and do, offers calendar reminders (and updates of a reminder already there, never a second one) only on their yes, and finds their own children's photos by face matching that runs only on their Mac.",
+  "runs": "mac",
+  "schedule": "on demand; optional night jobs by launchd at the Album run and Night read times in config/group-digest.md",
+  "reads": [
+    "config/brief.md",
+    "config/group-digest.md",
+    "CONTEXT.md (the person's language)",
+    "WhatsApp chat exports the person drops, inside a scratch folder (never into a repo)",
+    "WhatsApp Web, only the groups listed in config/group-digest.md, in the Chrome profile in the data folder (night read)",
+    "Google Calendar events on the configured calendar, for the evening before and the day of a notice (connector, read before offering)",
+    "the kindergarten board's text, if one is set (built-in browser, text only)",
+    "the person's data folder (default ~/.local/share/brief-group-digest): reference faces, state, notices"
+  ],
+  "writes": [
+    "local only, in the data folder: private/ (config.json synced from the Brief, reference faces, state, notices.json, outbox, wa-inbox), models/, venv/, wa-profile/, app/",
+    "~/Library/Logs/brief-group-digest.log (counts only)",
+    "~/Library/LaunchAgents/com.brief-tools.group-digest.albums.plist and .whatsapp.plist (setup, after the person's yes)",
+    "Google Calendar events and updates the person approved, one by one (connector)",
+    "the person's own Google Photos album: sure matches, if they set it up",
+    "config/group-digest.md in the Brief (setup only)"
+  ],
+  "morning": "sections/morning.md",
+  "heartbeat": "heartbeat.md",
+  "needs": [
+    "brief"
+  ],
+  "secrets": [
+    "the Google Photos sign-in (their own OAuth client and token), kept only in the macOS keychain",
+    "the WhatsApp Web link, kept in the Chrome profile in the data folder"
+  ],
+  "local_data": [
+    "reference faces and face numbers of the person's own children (never leave the Mac)",
+    "the WhatsApp Web profile",
+    "notices and message batches waiting for Morning",
+    "read-up-to marks per group, the calendar items already added"
+  ],
+  "config_format": 1,
+  "sample": "sample.md"
+}

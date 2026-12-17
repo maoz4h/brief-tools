@@ -148,16 +148,15 @@ window.TOOLS = [
   ]
  },
  {
-  "plugin": "",
+  "plugin": "group-digest",
   "icon": "💬",
-  "coming": true,
   "en": [
    "The kids’ WhatsApp groups, summed up",
-   "Dates, what to bring, payments, in a few lines, and dates go to your calendar. Read on your own computer, so the chats never leave it."
+   "Dates, what to bring, payments, in a few lines, and reminders go to your calendar when you say so. Your own kids’ photos are found on your Mac, so chats and faces never leave it."
   ],
   "he": [
    "קבוצות הוואטסאפ של הילדים, בתקציר",
-   "תאריכים, מה להביא, תשלומים, בכמה שורות, והתאריכים נכנסים ליומן. נקרא על המחשב שלך, כך שההודעות לא יוצאות ממנו."
+   "תאריכים, מה להביא, תשלומים, בכמה שורות, ותזכורות נכנסות ליומן כשאתה מאשר. התמונות של הילדים שלך נמצאות על המחשב שלך, כך שההודעות והפנים לא יוצאות ממנו."
   ]
  }
 ];

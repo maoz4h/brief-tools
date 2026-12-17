@@ -2,6 +2,8 @@
 
 Claude forgets you between chats. Brief fixes that.
 
+The short version, in English and Hebrew: https://maoz4h.github.io/brief-tools/
+
 You set it up once, in a short interview. After that, every Claude Code chat starts out knowing your work, your projects, the people around you and how you like answers. You stop pasting the same background in.
 
 ## Start here
@@ -54,6 +56,7 @@ Brief is also a way of working with Claude: one main chat you talk to, separate 
 | newsletter | a weekly personal newsletter picked from your Brief: 3 to 6 new things that would change something for you, with ideas and how to use each; your issues stay in your own private repo | `/plugin install newsletter@brief-tools`, then `/newsletter:setup` |
 | job-scout | a daily job scout for senior tech roles (Israel's sources): scores new roles against your profile and sends only the strong ones; read only; your profile and leads stay in your own private repo | `/plugin install job-scout@brief-tools`, then `/job-scout:setup` |
 | inbox-zero | a twice-daily inbox and calendar adviser: what needs you, what to archive, filter or unsubscribe, and meeting prep; read only, runs with no internet and no write tools; your mail memory stays in your own private repo | `/plugin install inbox-zero@brief-tools`, then `/inbox-zero:setup` |
+| group-digest | your kids' kindergarten and class WhatsApp groups as a short list of what to know and do; calendar reminders only on your yes; finds your own children's photos with face matching that stays on your Mac; Mac only | `/plugin install group-digest@brief-tools`, then `/group-digest:setup` |
 
 More tools are added one at a time.
 
