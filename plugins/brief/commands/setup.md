@@ -35,6 +35,6 @@ Run the plugin's session-start hook from my Brief folder (`bash ${CLAUDE_PLUGIN_
 
 ## 6. tools.md
 
-If my tools.md has no `## brief` section, add one: "brief: the base. Every chat reads this Brief first and follows its house rules. Settings: config/brief.md. Runs: wherever the chat runs." Commit it with "tools: brief". (Once tools.md is generated from the tools' manifests, this step does that instead.)
+If my tools.md has no `## brief` section, add one: "brief: the base. Every chat reads this Brief first and follows its house rules. Settings: config/brief.md. Runs: wherever the chat runs." Then run `python3 -I ${CLAUDE_PLUGIN_ROOT}/scripts/tools_md.py update <Brief>/tools.md` to refresh the generated "How they cooperate" part. Commit it with "tools: brief".
 
 Never put a password, key or token in config/brief.md; a setting may name a secret, never hold it.

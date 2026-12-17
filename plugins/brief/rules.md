@@ -39,7 +39,7 @@ The user says what they want in plain words; you decide how to handle it. They n
 ## Part C: keeping the Brief tidy (in the Brief folder)
 
 - `CONTEXT.md` is the thin layer every chat reads: under about 80 lines; one or two lines per project, open decisions, cross-project facts (roles, people, priorities). Details, history and closed decisions go in `projects/`.
-- `me.md`: who the user is, people, how to work with them. `projects/<name>.md`: one per project, under about 150 lines, sections What it is, Status, Closed decisions, Open decisions, Links to other projects, Sources. `tools.md`: the tools added, what each does and where it runs.
+- `me.md`: who the user is, people, how to work with them. `projects/<name>.md`: one per project, under about 150 lines, sections What it is, Status, Closed decisions, Open decisions, Links to other projects, Sources. `tools.md`: the tools added, what each does and where it runs. Its "How they cooperate" part, between the `brief:generated` marker lines, is written from the installed tools' manifests: after installing or removing any Brief tool, run `python3 -I <the brief plugin folder>/scripts/tools_md.py update <Brief>/tools.md`, and never edit inside the markers.
 - **Date every item:** each bullet ends with `(YYYY-MM-DD)`, each file has `Updated: YYYY-MM-DD` at the top.
 - **Closed decisions leave CONTEXT.md:** remove the item and add one dated line under "Closed decisions" in the project's file.
 - **Change a fact everywhere:** when a fact changes, search the whole Brief for the old value in the same change and fix or point every copy, so no file keeps the stale one.

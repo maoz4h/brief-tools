@@ -73,7 +73,7 @@ In the folder:
 - `CONTEXT.md`: the thin layer, always read. Under about 80 lines: who, projects (one or two lines each), coming up, open decisions. Shape: `templates/CONTEXT.md`.
 - `me.md`: from groups 1, 4 and 5. Shape: `templates/me.md`.
 - `projects/<name>.md`: one per project, lowercase with dashes, under about 150 lines, with the fixed sections in `templates/project.md`.
-- `tools.md`: copy `templates/tools.md`. It starts empty; each Brief tool I add later fills in its own section.
+- `tools.md`: copy `templates/tools.md`, then run `python3 -I ${CLAUDE_PLUGIN_ROOT}/scripts/tools_md.py update <Brief>/tools.md`. It starts empty; each Brief tool I add later fills in its own section.
 - `README.md`: two lines: what this folder is, and "keep it private".
 - `AGENTS.md`: copy `templates/AGENTS.md` as is, so Codex, Gemini CLI, Cursor and other agents read the same rules.
 
