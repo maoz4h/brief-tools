@@ -582,6 +582,19 @@ BRIEF_LOG = """# Log
 
 
 class Log(unittest.TestCase):
+    def test_skill_always_passes_from_to_log(self):
+        # A log with no "Morning posted" line yet (the first plugin Morning) must count from the last Morning,
+        # not every dated line ever: the side-by-side counted 5 old auto facts as new.
+        skill = open(os.path.join(HERE, "..", "skills", "morning", "SKILL.md"), encoding="utf-8").read()
+        calls = re.findall(r"`morning\.py log [^`]*`", skill)
+        self.assertTrue(calls)
+        for call in calls:
+            self.assertIn("--from", call)
+
+    def test_with_no_marker_from_limits_the_count(self):
+        text = "- 2026-12-01 auto: old fact\n- 2026-12-17 auto: new fact\n"
+        self.assertEqual(len(m.log_lines(text, from_day=D(2026, 12, 16), word="auto")), 1)
+
     def test_shipped_lines_after_the_last_morning(self):
         self.assertEqual(m.log_lines(PUSHES), ["- 2026-12-16 kestrel#4 merged: trial banner",
                                                "- 2026-12-17 wren#9 merged: export"])

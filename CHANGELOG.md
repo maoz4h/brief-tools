@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- morning 1.1.1: the "Brief updated without you" count and the push-log lines start at the last Morning even when the log has no "Morning posted" line yet (before, the first plugin Morning counted every old fact).
 - morning 1.1.0: Morning now shows dated reminders that came due (from `queue.md`, `CONTEXT.md` or files you name) and your queue's proposed items when hq isn't installed; puts a section you mark `- First: yes`, or a pull request that waited too long, at the top; counts what shipped from the minute of the last Morning (plus your push log, if you keep one) and how many facts were written to your Brief without you; shows each tool's update line once; and lets a local section filter a tool's section (`- Filters: <tool>`). New optional settings: `Leave out`, `Log`, `Push log`, `Reminders from`, `State`, `Waiting PR`. Your `config/morning.md` keeps working as it is (still format 1); old state files are read as before.
 - inbox-zero 0.2.1: in Morning, both "Follow-up" and "Follow Up" headings work, and an item without a Gmail link gets a search link or says it has none.
 - newsletter 0.4.0: on the weekly Morning, the issue's Focus items go onto your worth-it to-do list (no duplicates), with "add N" and "drop N" replies, and ratings go to your feedback folder when your newsletter config names one.
