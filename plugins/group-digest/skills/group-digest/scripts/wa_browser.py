@@ -305,7 +305,7 @@ class WA:
         t = self.page.evaluate("""(() => {
             const s = document.querySelector('#main header [data-testid="conversation-info-header-chat-title"]');
             if (!s) return '';
-            // emoji are drawn as <img alt="🐥">: put their alt text back in place
+            // emoji are drawn as <img alt="(emoji)">: put their alt text back in place
             const walk = n => n.nodeType === 3 ? n.nodeValue
                 : (n.tagName === 'IMG' ? (n.getAttribute('alt') || '') : [...n.childNodes].map(walk).join(''));
             return walk(s); })()""")
