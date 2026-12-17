@@ -22,10 +22,12 @@
   hq.py queue <queue.md>
         prints "<section> <items>" per queue section, and a PROBLEM line for anything out of shape
   hq.py outbox-list --brief <Brief> --outbox <folder>
-        one line per cloud note in the outbox folder (done/ left out): "for-hq <file>" (no hq: done line yet),
+        one line per cloud note in the outbox folder (done/, README and files with no "## For Brief" or
+        "## For HQ" part left out): "for-hq <file>" (no hq: done line yet),
         "waiting <file>" (hq done, brief-learn not yet), "ready <file>" (both lines: check, then move)
   hq.py outbox-check <note> --brief <Brief> --outbox <folder> [--pr-body <file>]
-        one line per "For Brief" item: ok, missing (not in the file its line names), unaccounted (no line names
+        one line per "For Brief" item: ok, missing (no line of the file its line names, or of --pr-body, holds
+        the item's own words: subject and body, not the project's name), unaccounted (no line names
         it), bad (a destination that isn't a Brief file), skipped, or pr (not checked without --pr-body).
         Exits 1 when any item is missing, unaccounted or bad
   hq.py outbox-done <note> --brief <Brief> --outbox <folder> [--pr-body <file>]
@@ -291,15 +293,35 @@ HANDLED = "brief-learn: handled"
 HQ_DONE = "hq: done"
 FOR_BRIEF = re.compile(r"^##\s+For Brief\s*$", re.I)
 ITEM_FIELD = re.compile(r"^-?\s*(date|due|concerns|why|statement|type|subject|source)\s*:", re.I)
+NEW_ITEM = re.compile(r"^[-*+]\s+type\s*:", re.I)
+ID = re.compile(r"(?<!\S)[^\s#]+#\d+")
 DEST_FILE = re.compile(r"^(?:CONTEXT\.md|me\.md|tools\.md|actions\.md|projects/[a-z0-9][a-z0-9-]*\.md)$")
-STOP = {"the", "and", "for", "with", "from", "that", "this", "into", "about", "was", "are", "has", "have", "not"}
+STOP = {"the", "and", "for", "with", "from", "that", "this", "into", "about", "was", "are", "has", "have", "not",
+        "his", "her", "she", "him", "its", "they", "but", "will", "can", "now", "said", "who", "what", "when", "you"}
 WORD = re.compile(r"\w+(?:-\w+)*")
 
 
+def _fields(block):
+    """{key: value} of the item's 'key: value' parts: a line, or one ' · ' piece of its first line."""
+    out = {}
+    lines = block.strip().splitlines()
+    parts = [p for p in (lines[0].split(" · ") if lines else [])] + lines[1:]
+    for part in parts:
+        m = ITEM_FIELD.match(re.sub(r"^\s*[-*+]\s+", "", part.strip()))
+        if m:
+            out.setdefault(m.group(1).lower(), part.split(":", 1)[1].strip())
+    return out
+
+
 def subject(block):
+    """The item's subject: its 'subject:' field when it has one, else the part after " · " on its first line,
+    else the first line, without markup or a date."""
     first = block.strip().splitlines()[0] if block.strip() else ""
     first = re.sub(r"^\s*(?:[-*+]|\d+[.)])\s+", "", first)
-    if " · " in first:
+    fields = _fields(block)
+    if fields.get("subject"):
+        first = fields["subject"]
+    elif " · " in first:
         first = first.split(" · ", 1)[1]
     first = re.sub(r"[*_`#>]", "", first)
     first = re.sub(r"\(\d{4}-\d{2}-\d{2}\)\s*$", "", first)
@@ -308,6 +330,8 @@ def subject(block):
 
 
 def _item_blocks(lines):
+    """Blank-line separated blocks. A top-level '- ' line that isn't a field starts its own item, and so does
+    every '- type:' line (the one-line form cloud chats write: '- type: fact · subject: ... · statement: ...')."""
     out, cur = [], []
     for line in lines:
         if not line.strip():
@@ -315,13 +339,57 @@ def _item_blocks(lines):
                 out.append(cur)
             cur = []
             continue
-        if cur and re.match(r"^[-*+]\s+\S", line) and not ITEM_FIELD.match(line):
+        if cur and re.match(r"^[-*+]\s+\S", line) and (not ITEM_FIELD.match(line) or NEW_ITEM.match(line)):
             out.append(cur)
             cur = []
         cur.append(line)
     if cur:
         out.append(cur)
     return ["\n".join(b) for b in out]
+
+
+def item_words(block, also=""):
+    """The item's distinctive words: its subject and body, without field names, its type, dates and numbers,
+    short and common words, or the words of `also` (the file's own name, like the project in projects/kestrel.md)."""
+    lines = block.strip().splitlines()
+    if not lines:
+        return []
+    first = re.sub(r"^\s*(?:[-*+]|\d+[.)])\s+", "", lines[0])
+    pieces = first.split(" · ")
+    if len(pieces) > 1 and not ITEM_FIELD.match(pieces[0].strip()):
+        pieces = pieces[1:]  # 'decision made · <subject>': the type before ' · ' isn't the item's own words
+    text = []
+    for part in pieces + lines[1:]:
+        part = re.sub(r"^\s*[-*+]\s+", "", part.strip())
+        m = ITEM_FIELD.match(part)
+        if m:
+            if m.group(1).lower() in ("date", "due", "type", "source"):
+                continue
+            part = part.split(":", 1)[1]
+        text.append(part)
+    skip = set(_tokens(also))
+    skip |= {p for w in skip for p in w.split("-")}
+    words = []
+    for w in _tokens(" ".join(text)):
+        if len(w) < 3 or w in STOP or w in skip or re.fullmatch(r"[\d_-]+", w) or w in words:
+            continue
+        words.append(w)
+    return words
+
+
+def evidence(text, words):
+    """True when one line of text holds enough of the item's distinctive words: all of one or two, else a quarter
+    of them, at least 2 and at most 5. No distinctive words: nothing to find, so False. A cheap check that this
+    item was written there, not a judge of whether it was written well."""
+    if not words:
+        return False
+    need = min(len(words), max(2, -(-len(words) // 4)), 5)
+    for line in (text or "").splitlines():
+        have = set(_tokens(line))
+        have |= {p for w in have for p in w.split("-")}
+        if sum(w in have for w in words) >= need:
+            return True
+    return False
 
 
 def _mark_line(line):
@@ -357,18 +425,11 @@ def _tokens(text):
     return WORD.findall((text or "").lower())
 
 
-def mentions(text, subj, also=""):
-    """One line of text holds at least two thirds of the subject's significant words (all of one or two)."""
-    words = list(dict.fromkeys(w for w in _tokens(subj) if len(w) >= 3 and w not in STOP)) or _tokens(subj)
-    if not words:
+def is_note(name, text):
+    """A cloud note: a .md file other than a README, with a '## For Brief' or '## For HQ' part."""
+    if not name.endswith(".md") or name.lower().startswith("readme"):
         return False
-    need = -(-2 * len(words) // 3)
-    base = set(_tokens(also))
-    for line in (text or "").splitlines():
-        have = base | set(_tokens(line))
-        if sum(w in have for w in words) >= need:
-            return True
-    return False
+    return any(re.match(r"^##\s+For (?:Brief|HQ)\s*$", l, re.I) for l in (text or "").splitlines())
 
 
 def _line_dests(line, prefix):
@@ -419,7 +480,7 @@ def outbox_check(brief, note, pr_body=None):
             if pr_body is None:
                 rows.append(("pr", n, dest, subj))
             else:
-                rows.append(("ok" if mentions(pr_body, subj) else "missing", n, dest, subj))
+                rows.append(("ok" if evidence(ID.sub(" ", pr_body), item_words(block)) else "missing", n, dest, subj))
         elif dest.lower().startswith("skipped:"):
             reason = dest.split(":", 1)[1].strip()
             rows.append(("skipped" if reason else "bad", n, dest, subj))
@@ -431,7 +492,7 @@ def outbox_check(brief, note, pr_body=None):
                     status = "bad"
                     break
                 also = os.path.splitext(os.path.basename(rel))[0] if rel.startswith("projects/") else ""
-                if not mentions(_read(path), subj, also):
+                if not evidence(_read(path), item_words(block, also)):
                     status = "missing"
             rows.append((status, n, dest, subj))
     return rows
@@ -458,6 +519,8 @@ def outbox_list(brief, folder):
         if name.startswith(".") or not name.endswith(".md") or os.path.islink(path) or not os.path.isfile(path):
             continue
         text = _read(path)
+        if not is_note(name, text):
+            continue
         if not _has_line(text, HQ_DONE):
             out.append(("for-hq", name))
         elif not _has_line(text, HANDLED):

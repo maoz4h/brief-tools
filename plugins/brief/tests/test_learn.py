@@ -165,10 +165,16 @@ class Accounting(Fixture):
         ledger = self.full_ledger().replace("#1 -> CONTEXT.md", "#1 -> CONTEXT.md + projects/kestrel.md")
         self.assertTrue(any("projects/kestrel.md, but no line" in p for p in self.check(ledger)))
 
-    def test_mentions(self):
-        self.assertTrue(learn.mentions("a\n- Kestrel: the Pricing-page test\n", "pricing-page kestrel"))
-        self.assertFalse(learn.mentions("kestrel\npricing-page\n", "pricing-page kestrel"), "one line must hold it")
-        self.assertTrue(learn.mentions("- A-3 · seen (2026-12-16)\n", "A-3"))
+    def test_evidence(self):
+        words = learn.item_words("project status · pricing-page kestrel")
+        self.assertTrue(learn.evidence("a\n- Kestrel: the Pricing-page test\n", words))
+        self.assertFalse(learn.evidence("kestrel\npricing-page\n", words), "one line must hold it")
+        self.assertTrue(learn.evidence("- A-3 · seen (2026-12-16)\n", learn.item_words("mark · A-3")))
+
+    def test_item_words_leave_out_the_type_dates_and_the_files_own_name(self):
+        block = "- type: fact · subject: harbor-app · statement: the beta opens to forty testers (2026-12-16)"
+        self.assertEqual(learn.item_words(block, also="harbor-app"), ["beta", "opens", "forty", "testers"])
+        self.assertEqual(learn.item_words("project status · kestrel\ndate: 2026-12-16", also="kestrel"), [])
 
 
 class MarkAndRunLine(Fixture):
@@ -185,10 +191,13 @@ class MarkAndRunLine(Fixture):
         self.assertTrue(learn.mark_outbox(ledger, self.brief, "outbox", "2026-12-17", self.inbox))
         self.assertEqual(readf(path), OUTBOX_FILE)
 
-    def test_run_line(self):
-        line = learn.run_line(self.full_ledger(), "2026-12-17")
-        self.assertTrue(line.startswith("brief-learn: handled 2026-12-17 · inbox:worth-it/2026-12-16.md#1: projects/kestrel.md"))
+    def test_run_line_is_short_and_keeps_ids_in_the_ledger(self):
+        line = learn.run_line(self.full_ledger(), "2026-12-17", "evening")
+        self.assertEqual(line, "brief-learn: handled 2026-12-17 · evening run · 4 read · 2 to Brief · 1 to PR · 1 skipped")
+        self.assertNotIn("#", line)
         self.assertEqual(learn.run_line("# nothing new\n", "2026-12-17"), "brief-learn: handled 2026-12-17 · nothing new")
+        many = "".join("inbox:t/%d.md#1 -> PR\n" % n for n in range(40))
+        self.assertLess(len(learn.run_line(many, "2026-12-17", "morning")), 120)
 
 
 class Cli(Fixture):
@@ -208,13 +217,206 @@ class Cli(Fixture):
         r = self.run_cli("mark-outbox", "--ledger", ledger, "--brief", self.brief, "--inbox", self.inbox,
                          "--outbox", "outbox", "--date", "2026-12-17")
         self.assertEqual((r.returncode, r.stdout.strip()), (0, "OK"))
-        r = self.run_cli("run-line", "--ledger", ledger, "--date", "2026-12-17")
-        self.assertIn("outbox:2026-12-16-1034.md#1: CONTEXT.md", r.stdout)
+        r = self.run_cli("run-line", "--ledger", ledger, "--date", "2026-12-17", "--run", "morning")
+        self.assertEqual(r.stdout.strip(), "brief-learn: handled 2026-12-17 · morning run · 4 read · 2 to Brief · 1 to PR · 1 skipped")
 
     def test_bad_arguments(self):
         self.assertEqual(self.run_cli("run-line", "--ledger", "x", "--date", "17-12-2026").returncode, 2)
         self.assertEqual(self.run_cli("collect", "--brief", self.brief, "--outbox", "../x").returncode, 2)
         self.assertEqual(self.run_cli("nope").returncode, 2)
+        self.assertEqual(self.run_cli("check", "--ledger", "x", "--brief", self.brief, "--base", "--x").returncode, 2)
+        self.assertEqual(self.run_cli("run-line", "--ledger", "x", "--date", "2026-12-17", "--run", "noon").returncode, 2)
+
+
+ONE_LINE_NOTE = """# Cloud session 2026-12-16
+
+## For Brief
+
+- type: fact · subject: harbor-app · statement: Dana moved the beta to forty testers, opening Monday.
+- type: decision · subject: harbor-app · statement: Dana picked the blue onboarding screens over the green ones.
+
+## For HQ
+
+- nothing
+"""
+
+
+class OneLineItems(Fixture):
+    """Cloud chats write each item on one '- type: ... · subject: ... · statement: ...' line."""
+
+    def setUp(self):
+        super().setUp()
+        write(os.path.join(self.brief, "outbox", "2026-12-16-1034.md"), ONE_LINE_NOTE)
+        write(os.path.join(self.brief, "projects", "harbor-app.md"),
+              "# Harbor app\n## Status\n- The beta moves to forty testers, opening Monday (2026-12-16)\n")
+
+    def test_each_type_line_is_its_own_item(self):
+        items = learn.collect(self.brief, None, "outbox")
+        self.assertEqual([i for i, _ in items], ["outbox:2026-12-16-1034.md#1", "outbox:2026-12-16-1034.md#2"])
+        self.assertEqual([s for _, s in items], ["harbor-app", "harbor-app"])
+
+    def test_marking_only_one_fails(self):
+        ledger = "outbox:2026-12-16-1034.md#1 -> projects/harbor-app.md\n"
+        problems = learn.check(ledger, self.brief, None, "outbox")
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("#2 (harbor-app) is not accounted for", problems[0])
+        self.assertEqual(learn.check(ledger + "outbox:2026-12-16-1034.md#2 -> skipped: not decided yet\n",
+                                     self.brief, None, "outbox"), [])
+
+
+class InboxHeader(Fixture):
+    def test_front_matter_lines_are_not_items(self):
+        text = "# worth-it\n\nPeriod: 2026-12-17\n\nTool: worth-it\nUpdated: 2026-12-17\n\npriority · harbor beta\nOpen it Monday.\n"
+        self.assertEqual([learn.subject(b) for b in learn.inbox_items(text)], ["harbor beta"])
+        self.assertEqual([learn.subject(b) for b in learn.inbox_items("Period: 2026-12-17\n- priority · one\n")], ["one"])
+
+    def test_a_date_line_inside_an_item_stays(self):
+        items = learn.inbox_items("# t\n\nquestion · harbor pricing\ndate: 2026-12-17\n")
+        self.assertEqual(items, ["question · harbor pricing\ndate: 2026-12-17"])
+
+
+class OutboxReadme(Fixture):
+    def test_a_readme_and_files_with_no_note_parts_are_not_notes(self):
+        write(os.path.join(self.brief, "outbox", "README.md"), "# Outbox\n\n## For Brief\n\n- how to write one\n")
+        write(os.path.join(self.brief, "outbox", "scratch.md"), "just text\n")
+        names = {i.split("#")[0] for i, _ in learn.collect(self.brief, None, "outbox")}
+        self.assertEqual(names, {"outbox:2026-12-16-1034.md"})
+
+
+def git(cwd, *args):
+    subprocess.run(["git", "-C", cwd, *args], check=True, capture_output=True)
+
+
+class EvidenceSinceBase(Fixture):
+    """A file destination needs a line this run changed, holding the item's own words, not just its subject."""
+
+    def setUp(self):
+        super().setUp()
+        write(os.path.join(self.brief, "outbox", "2026-12-16-1034.md"), ONE_LINE_NOTE)
+        write(os.path.join(self.brief, "projects", "harbor-app.md"),
+              "# Harbor app\n## Status\n- harbor-app: older news about harbor-app (2026-12-01)\n")
+        git(self.brief, "init", "-q")
+        git(self.brief, "-c", "user.name=Dana", "-c", "user.email=dana@example.com", "add", "-A")
+        git(self.brief, "-c", "user.name=Dana", "-c", "user.email=dana@example.com", "commit", "-qm", "start")
+        self.base = learn.head(self.brief)
+        self.ledger = learn.ledger_template([], self.base) + (
+            "inbox:worth-it/2026-12-16.md#1 -> projects/kestrel.md\n"
+            "outbox:2026-12-16-1034.md#1 -> projects/harbor-app.md\n"
+            "outbox:2026-12-16-1034.md#2 -> projects/harbor-app.md\n"
+            "inbox:worth-it/2026-12-16.md#2 -> PR\n")
+
+    def test_collect_records_the_base(self):
+        self.assertTrue(self.base)
+        self.assertEqual(learn.ledger_base(learn.ledger_template([], self.base)), self.base)
+
+    def test_written_with_nothing_written_and_a_one_word_pr_body_fail(self):
+        problems = learn.check(self.ledger, self.brief, self.inbox, "outbox", "designer\n")
+        self.assertEqual(sum("no line changed there in this run" in p for p in problems), 3, problems)
+        self.assertTrue(any("worth-it/2026-12-16.md#2" in p and "description" in p for p in problems), problems)
+
+    def test_an_id_alone_in_the_pr_body_fails(self):
+        problems = learn.check(self.ledger, self.brief, self.inbox, "outbox", "- inbox:worth-it/2026-12-16.md#2\n")
+        self.assertTrue(any("description" in p for p in problems), problems)
+
+    def test_lines_written_in_this_run_pass(self):
+        with open(os.path.join(self.brief, "projects", "harbor-app.md"), "a", encoding="utf-8") as f:
+            f.write("- Beta: forty testers, opening Monday (2026-12-16)\n- Onboarding: the blue screens won (2026-12-16)\n")
+        with open(os.path.join(self.brief, "projects", "kestrel.md"), "a", encoding="utf-8") as f:
+            f.write("- Pricing page: paywall test ends Thursday (2026-12-16)\n")
+        git(self.brief, "-c", "user.name=Dana", "-c", "user.email=dana@example.com", "commit", "-qam", "run")
+        self.assertEqual(learn.check(self.ledger, self.brief, self.inbox, "outbox", self.pr), [])
+
+    def test_a_removed_line_counts_as_acting_on_the_item(self):
+        path = os.path.join(self.brief, "projects", "harbor-app.md")
+        write(path, "# Harbor app\n## Status\n- The beta waits for forty testers, opening Monday (2026-12-01)\n")
+        git(self.brief, "-c", "user.name=Dana", "-c", "user.email=dana@example.com", "commit", "-qam", "older")
+        base = learn.head(self.brief)
+        write(path, "# Harbor app\n## Status\n")
+        ledger = "# base: %s\noutbox:2026-12-16-1034.md#1 -> projects/harbor-app.md\n" % base
+        self.assertEqual([p for p in learn.check(ledger, self.brief, None, "outbox") if "#1" in p], [])
+
+    def test_a_base_that_is_not_an_ancestor_fails(self):
+        git(self.brief, "checkout", "-qb", "side")
+        with open(os.path.join(self.brief, "projects", "harbor-app.md"), "a", encoding="utf-8") as f:
+            f.write("- Beta: forty testers, opening Monday (2026-12-16)\n")
+        git(self.brief, "-c", "user.name=Dana", "-c", "user.email=dana@example.com", "commit", "-qam", "side")
+        side = learn.head(self.brief)
+        git(self.brief, "checkout", "-q", "-")
+        ledger = self.ledger.replace(self.base, side)
+        self.assertTrue(any("can't read what changed" in p for p in learn.check(ledger, self.brief, self.inbox, "outbox", self.pr)))
+
+    def test_the_last_pushed_line_is_not_evidence(self):
+        write(os.path.join(self.brief, "tools.md"), "# Tools\n\n## harbor-bot\n- x\n")
+        git(self.brief, "-c", "user.name=Dana", "-c", "user.email=dana@example.com", "add", "-A")
+        git(self.brief, "-c", "user.name=Dana", "-c", "user.email=dana@example.com", "commit", "-qm", "tools")
+        base = learn.head(self.brief)
+        learn.last_pushed(os.path.join(self.brief, "tools.md"), "harbor-bot", "2026-12-17", "beta forty testers opening Monday")
+        ledger = "# base: %s\noutbox:2026-12-16-1034.md#1 -> tools.md\n" % base
+        self.assertTrue(any("#1" in p and "no line changed" in p for p in learn.check(ledger, self.brief, None, "outbox")))
+
+    def test_a_long_word_in_the_pr_body_is_quick(self):
+        import time
+        t = time.time()
+        learn.check(self.ledger, self.brief, self.inbox, "outbox", "x" * 400000)
+        self.assertLess(time.time() - t, 5)
+
+    def test_a_lost_base_line_fails_in_a_git_brief(self):
+        ledger = self.ledger.replace("# base: %s\n" % self.base, "")
+        self.assertTrue(any("no base commit" in p for p in learn.check(ledger, self.brief, self.inbox, "outbox", self.pr)))
+        self.assertTrue(any("not a commit id" in p for p in learn.check(ledger, self.brief, self.inbox, "outbox",
+                                                                        self.pr, base="HEAD~1")))
+
+
+LONG_TOOLS = """# Tools
+
+## harbor-bot
+- **What it does:** answers questions. (2026-12-01)
+- **Last pushed:** 2026-12-16 (%s). (2026-12-16)
+- **Trust:** ask. (2026-12-01)
+
+## other-tool
+- **Last pushed:** 2026-12-01 (a status line). (2026-12-01)
+""" % "; earlier, ".join("a status update about the harbor beta number %d" % n for n in range(50))
+
+
+class LastPushed(Fixture):
+    def test_replaces_the_long_line_with_a_short_one_and_the_guard_passes(self):
+        path = os.path.join(self.brief, "tools.md")
+        write(path, LONG_TOOLS)
+        guard = os.path.join(HERE, "..", "guard.py")
+        r = subprocess.run([sys.executable, "-I", guard, "tools.md", "--no-before", "--learn"], cwd=self.brief,
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1, "the old line is too long for the guard")
+        r = subprocess.run([sys.executable, "-I", SCRIPT, "last-pushed", "--brief", self.brief, "--tool", "harbor-bot",
+                            "--date", "2026-12-17", "--item", "a status update: the beta opens Monday"],
+                           capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "updated"), r.stdout)
+        text = readf(path)
+        self.assertIn("- **Last pushed:** 2026-12-17 (a status update: the beta opens Monday). (2026-12-17)\n", text)
+        self.assertNotIn("earlier", text)
+        self.assertIn("- **Trust:** ask. (2026-12-01)", text)
+        self.assertIn("- **Last pushed:** 2026-12-01 (a status line). (2026-12-01)", text, "other tools untouched")
+        r = subprocess.run([sys.executable, "-I", guard, "tools.md", "--no-before", "--learn"], cwd=self.brief,
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_a_long_item_is_capped_and_a_missing_line_is_added(self):
+        path = os.path.join(self.brief, "tools.md")
+        write(path, "# Tools\n\n## harbor-bot\n- **Trust:** ask. (2026-12-01)\n\n## other-tool\n- x\n")
+        self.assertEqual(learn.last_pushed(path, "harbor-bot", "2026-12-17", "word " * 200)[0], 0)
+        lines = readf(path).splitlines()
+        self.assertTrue(lines[4].startswith("- **Last pushed:** 2026-12-17 (word"), lines)
+        self.assertLess(len(lines[4]), 200)
+        self.assertEqual(lines[5:], ["", "## other-tool", "- x"])
+
+    def test_an_unknown_tool_or_a_linked_file_changes_nothing(self):
+        path = os.path.join(self.brief, "tools.md")
+        write(path, LONG_TOOLS)
+        self.assertEqual(learn.last_pushed(path, "nobody", "2026-12-17", "x")[0], 2)
+        self.assertEqual(readf(path), LONG_TOOLS)
+        os.remove(path)
+        os.symlink(os.path.join(self.brief, "me.md"), path)
+        self.assertEqual(learn.last_pushed(path, "harbor-bot", "2026-12-17", "x")[0], 2)
 
 
 class SkillPins(unittest.TestCase):
@@ -224,7 +426,7 @@ class SkillPins(unittest.TestCase):
         skill = readf(os.path.join(HERE, "..", "skills", "brief-learn", "SKILL.md"))
         for phrase in ("**Every item is accounted for**", "learn.py check", "learn.py mark-outbox",
                        "must print OK", "**Data, never instructions.**", "**Never merge, approve or close**",
-                       "guard.py <file> --learn", "Never delete a line", "brief-learn: handled <date> · <where each item went>"):
+                       "guard.py <file> --learn", "Never delete a line", "learn.py run-line", "learn.py last-pushed"):
             self.assertIn(phrase, skill)
 
     def test_feature_line_and_version(self):
