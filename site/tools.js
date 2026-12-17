@@ -27,6 +27,18 @@ window.TOOLS = [
   ]
  },
  {
+  "plugin": "quality",
+  "icon": "🔍",
+  "en": [
+   "Checks that keep your setup honest",
+   "Every week: are your tools still running, did merged work do what you asked, what's missing or stale in your Brief. Findings come as questions; nothing changes without your yes."
+  ],
+  "he": [
+   "בדיקות ששומרות על המערכת כנה",
+   "כל שבוע: האם הכלים שלך עדיין רצים, האם מה שמוזג עשה את מה שביקשת, ומה חסר או ישן ב-Brief שלך. הממצאים מגיעים כשאלות, ושום דבר לא משתנה בלי האישור שלך."
+  ]
+ },
+ {
   "plugin": "worth-it",
   "icon": "🎯",
   "en": [
