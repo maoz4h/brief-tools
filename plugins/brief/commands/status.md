@@ -15,7 +15,7 @@ Use the folder named in the "read ... CONTEXT.md" line of my global CLAUDE.md (`
 
 ## 2. The tool list
 
-Read `tools.md`. Each section there is a tool, with where it runs, its schedule and its repo. If `$ARGUMENTS` names a tool, show only that one. If `tools.md` lists no tools, say so in one line and skip to step 4.
+Read `tools.md`. Each section there is a tool (except "How they cooperate", the generated summary), with where it runs, its schedule and its repo. If `$ARGUMENTS` names a tool, show only that one. If `tools.md` lists no tools, say so in one line and skip to step 4.
 
 ## 3. Check each tool, with whatever is available
 

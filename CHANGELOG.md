@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Brief plugin 0.8.3: the "How they cooperate" part of your tools.md is now written from your installed tools' manifests (what each reads and writes, when it runs, whether it's in Morning and the heartbeat), so a tool you install shows up without anyone editing it. Only the text between its two marker lines changes; your own notes stay as they are. It refreshes when you add or remove a tool.
 - hq plugin 1.0.0, new here: an hourly heartbeat for your Brief. It checks each installed tool's health, tells you when a session or a scheduled run is waiting on you, moves your work queue (`queue.md`) on your yes, can save each meeting into the right project from its full transcript and send a short note before work meetings, runs steps of your own, and stays silent when nothing changed. Optional Telegram alerts use a bot you make, with its token in your own keychain. Morning lists what HQ left waiting on you. Install with `/plugin install hq@brief-tools`, then `/hq:setup`.
 - morning: a file it opens for each tool is now closed right after reading. No change you'd see.
 - job-scout 0.5.0, inbox-zero 0.2.0, newsletter 0.3.0, events-scout 0.3.0, binge-scout 0.3.0: each now shows up in your Morning when you have the morning plugin (new leads daily, what needs you in your inbox daily, the newsletter and the week's events on your weekly day, binge picks the morning after they're ready). Nothing to do: Morning finds them by itself.
