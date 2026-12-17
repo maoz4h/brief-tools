@@ -199,3 +199,12 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: no Morning section for brief-learn's proposals yet: Morning's `Waiting PR` setting already shows that pull request, and a second section would show it twice for anyone who set that up.
 - `guard.py --learn` also allows `actions.md` (brief-learn writes marks and new actions); `/brief:remember` still can't write it.
 - Not done: a side-by-side run against an existing private brief-learn before anyone switches; the cloud routine's environment needs the brief plugin or a brief-tools checkout so the skill's files are there (setup says so).
+
+## 2026-12-17 · brief 0.9.1, hq 1.1.1: fixes from the brief-learn side-by-side run (branch brief-learn-fixes)
+- A side-by-side run on real cloud notes found: one-line items (`- type: ... · subject: ... · statement: ...`) folded into one, a weak file check (a project name as subject matched every line of its file), inbox `Period:` read as an item, hq listing outbox/README.md, ever-growing "Last pushed" lines failing the guard, and a run line made of item ids.
+- Decision: every `- type:` line starts an item; an item's subject is its `subject:` field when it has one. The parsing copy in hq.py stays identical (SameParsingAsBriefLearn now compares `item_words`, `evidence`, `is_note` too).
+- Decision: "written there" now means a line that changed since the run's base commit holds enough of the item's own words (subject + body, minus field names, type, dates, numbers, common words and the file's own name): all of 1-2 words, else a quarter, at least 2, at most 5. `collect` writes `# base: <commit>` as the ledger's first line; `check` takes `--base` or that line, and fails if a git Brief has neither. Removed lines count (removing a done line is acting on it). A Brief that isn't a git repo is searched whole. PR items: a line of the description with the item's words; ids are stripped first.
+- hq's outbox-check uses the same words rule on the whole file (it runs later and has no base).
+- Decision: `learn.py last-pushed` replaces a tool's Last pushed line in tools.md with one short line (cap 140 chars for the item); history stays in the log. `run-line` prints counts only (`--run morning|evening`); ids stay in the ledger.
+- Known limit: an item whose words are all short, numbers or the project's name can't be evidenced in a file; the run has to skip it or write it in more words.
+- Where it stopped: PR open, not merged.

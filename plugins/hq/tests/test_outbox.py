@@ -34,6 +34,19 @@ date: 2026-12-16
 """
 
 
+ONE_LINE_NOTE = """# Cloud session 2026-12-16
+
+## For Brief
+
+- type: fact · subject: harbor-app · statement: Dana moved the beta to forty testers, opening Monday.
+- type: decision · subject: harbor-app · statement: Dana picked the blue onboarding screens over the green ones.
+
+## For HQ
+
+- nothing
+"""
+
+
 def readf(path):
     with open(path, encoding="utf-8") as f:
         return f.read()
@@ -172,6 +185,30 @@ class Outbox(unittest.TestCase):
         self.assertEqual(run("outbox-list", "--brief", self.brief, "--outbox", "../x")[0], 2)
 
 
+class OneLineItemsAndReadme(unittest.TestCase):
+    setUp, tearDown = Outbox.setUp, Outbox.tearDown
+
+    def test_both_one_line_items_are_checked(self):
+        write(os.path.join(self.brief, "projects", "harbor-app.md"),
+              "# Harbor app\n- The beta moves to forty testers, opening Monday (2026-12-16)\n")
+        write(self.note, ONE_LINE_NOTE + "\nbrief-learn: handled 2026-12-16 · 1: projects/harbor-app.md\nhq: done 2026-12-16\n")
+        rows = hq.outbox_check(self.brief, self.note)
+        self.assertEqual([(r[0], r[1]) for r in rows], [("ok", 1), ("unaccounted", 2)])
+        self.assertEqual(run("outbox-check", self.note, "--brief", self.brief, "--outbox", "outbox")[0], 1)
+
+    def test_a_project_name_alone_is_not_the_item(self):
+        write(os.path.join(self.brief, "projects", "harbor-app.md"), "# Harbor app\n- harbor-app: older news (2026-12-01)\n")
+        write(self.note, ONE_LINE_NOTE + "\nbrief-learn: handled 2026-12-16 · 1: projects/harbor-app.md · 2: PR\nhq: done 2026-12-16\n")
+        rows = hq.outbox_check(self.brief, self.note, "harbor-app\n")
+        self.assertEqual([r[0] for r in rows], ["missing", "missing"])
+
+    def test_outbox_list_skips_the_readme_and_files_that_are_not_notes(self):
+        write(os.path.join(self.brief, "outbox", "README.md"), "# Outbox\n\nNotes left by cloud chats.\n\n## For Brief\n- how\n")
+        write(os.path.join(self.brief, "outbox", "scratch.md"), "just text\n")
+        code, out = run("outbox-list", "--brief", self.brief, "--outbox", "outbox")
+        self.assertEqual((code, out.splitlines()), (0, ["ready 2026-12-16-1034.md"]))
+
+
 class SkillPins(unittest.TestCase):
     def test_skill_files_a_note_only_through_outbox_done(self):
         skill = readf(os.path.join(os.path.dirname(HERE), "skills", "hq", "SKILL.md"))
@@ -193,14 +230,21 @@ class SameParsingAsBriefLearn(unittest.TestCase):
 
     def test_items_subjects_and_matching_agree(self):
         texts = [NOTE, "## For Brief\n- decision made · one\n- date: 2026-12-16\n- priority · two\n",
-                 "## For Brief\n\n**person** · studio recruiter (2026-12-16)\nRecruiter.\n\n## For HQ\n- x\n", ""]
+                 "## For Brief\n\n**person** · studio recruiter (2026-12-16)\nRecruiter.\n\n## For HQ\n- x\n", "",
+                 ONE_LINE_NOTE]
         for text in texts:
             self.assertEqual(hq.outbox_items(text), self.learn.outbox_items(text))
             self.assertEqual([hq.subject(b) for b in hq.outbox_items(text)],
                              [self.learn.subject(b) for b in self.learn.outbox_items(text)])
-        for body, subj in [("- kestrel: the Pricing-page test\n", "pricing-page kestrel"), ("a\nb\n", "a b"),
-                           ("- A-3 · seen\n", "A-3"), ("launch moves to January\n", "kestrel launch date")]:
-            self.assertEqual(hq.mentions(body, subj), self.learn.mentions(body, subj), subj)
+            for b in hq.outbox_items(text):
+                for also in ("", "kestrel", "harbor-app"):
+                    self.assertEqual(hq.item_words(b, also), self.learn.item_words(b, also))
+        for body, item in [("- kestrel: the Pricing-page test\n", "status · pricing-page kestrel"), ("a\nb\n", "x · a b"),
+                           ("- A-3 · seen\n", "mark · A-3"), ("launch moves to January\n", "decision · kestrel launch date"),
+                           ("harbor-app\n", ONE_LINE_NOTE.splitlines()[4])]:
+            self.assertEqual(hq.evidence(body, hq.item_words(item)), self.learn.evidence(body, self.learn.item_words(item)), item)
+        for name, text in [("README.md", NOTE), ("a.md", NOTE), ("b.md", "just text\n"), ("c.txt", NOTE)]:
+            self.assertEqual(hq.is_note(name, text), self.learn.is_note(name, text), name)
 
     def test_trailing_marks_agree(self):
         for text in [NOTE + "\nbrief-learn: handled 2026-12-17 · 1: PR\n\nhq: done 2026-12-17\n",

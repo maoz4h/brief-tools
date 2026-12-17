@@ -3,6 +3,10 @@
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
 ## 2026-12-17
+HQ no longer lists the outbox's README as a cloud note, and checks each note item by its own words, not just its project's name.
+- hq 1.1.1. `outbox-check` reads notes written one item per line (`- type: ... · subject: ...`) as separate items, like brief-learn 0.9.1.
+
+## 2026-12-17 (1.1.0)
 HQ now picks up the notes a cloud chat leaves while your computer is off, and files each one only after checking that everything in it reached your Brief.
 - hq 1.1.0. When the brief plugin's `Outbox folder` is set, each heartbeat does the "For HQ" items that need no decision, puts the rest in your queue, and moves a note to `outbox/done/` only once every "For Brief" item is really in the file brief-learn named; a missing one is written first.
 
