@@ -1,0 +1,58 @@
+---
+description: Set up quality - scheduled self-checks for your Brief and tools. Reads your Brief, asks only what it doesn't know, schedules a quiet daily run and runs the first due check. Run it again any time to change your answers.
+---
+
+# Set up quality
+
+Work with me one short question per message, and end each with the choices in words. Confirm what my Brief already answers in one line instead of asking it. Never write my answers into the plugin or any public repo. The skill's instructions are `${CLAUDE_PLUGIN_ROOT}/skills/quality/SKILL.md`; the helper is `${CLAUDE_PLUGIN_ROOT}/skills/quality/quality.py`.
+
+## 1. Read what you already know
+- Find my Brief the way the brief skill says. No Brief: quality needs one; offer `/brief:onboard` and stop.
+- Read `CONTEXT.md`, `config/brief.md`, `tools.md` and, if it exists, `config/quality.md`. If it exists, this is a re-run: show my current settings in a short list, ask which to change, and change only those.
+- On a Mac, run `quality.py tools` and show which installed tools the weekly check will look at.
+- Check that `gh` is signed in (`gh auth status`); the blind sample and the repo list need it. If not, say how (`gh auth login`, in my own terminal).
+
+## 2. Ask only what's missing, one at a time
+1. **Repos:** which of my GitHub repos the checks read (blind sample, alignment, notes for the coverage scan). Offer the repos my Brief's project files name, or none.
+2. **Repo owners:** which GitHub accounts to list for "every repo is read or skipped on purpose" (default: the owner of the repos above, or none).
+3. **Skip repos:** if the list shows repos that aren't in Repos, ask for each: read it, or skip it, and why? A skipped repo gets a reason, in a few words.
+4. **Blind sample size:** how many merged pull requests to sample a week (default 5, at most 20).
+5. **Schedules:** show the defaults and ask whether to change any. Weekly check, blind sample, coverage scan: `weekly sunday`. Alignment audit: `monthly first sunday`. What's new: `weekly monday`. Each can be `off`, `daily`, `weekly <day>`, `monthly first <day>` or `monthly <1-28>`.
+6. **Results:** where in my Brief the result files go (default `docs/quality`; it must be under `docs/`).
+7. **Local checks:** "Anything you want checked weekly or monthly that no tool covers yet?" For each one, write a `### <title>` block saying what to read, what counts as wrong, and when.
+
+## 3. Write it
+- Write `config/quality.md` in my Brief in this shape:
+
+      # quality config
+
+      Format: 1
+      Updated: <today>
+
+      - Results: docs/quality
+      - Repos: <owner/repo, owner/repo> or none
+      - Repo owners: <account, account> or none
+      - Blind sample size: 5
+      - Weekly check: weekly sunday
+      - Blind sample: weekly sunday
+      - Coverage: weekly sunday
+      - Alignment: monthly first sunday
+      - What's new: weekly monday
+
+      ## Skip repos
+      - <owner/repo>: <why> (<today>)
+
+      ## Local checks
+
+      ### <title>
+      - When: weekly <day>, monthly first <day>, monthly <1-28>, daily or off
+      - Read: ...
+      - Wrong: ...
+
+- Run `quality.py check-config` on it and fix it until it prints OK. Show it to me, and fix it until I say it's right. Commit it in my Brief ("quality: setup") and push.
+- **Schedule:** one daily run, before Morning (default 06:30, my time zone from `config/brief.md`), that says "run quality". Where it runs comes from `config/brief.md`: on a Mac, a scheduled task in the Claude desktop app in my Brief folder; in the cloud, a routine on my Brief repo with `gh` access to the repos above (say that the weekly check then reads `tools.md` instead of the installed list). Never two of them; update one from an earlier setup.
+- Add a "## quality" section to my Brief's `tools.md` the way the brief skill builds it.
+- Add one line to my Brief's `checks.md` for the day after the first weekly slot: "quality set up · did the first checks find real things, at most 3 per check in Morning · Worse = noise, or a finding that was wrong".
+
+## 4. First run
+Run `quality.py due` and say which checks are due now. Ask whether to run the first one now (it can take a few minutes). On yes, run it as the skill says and show its result file.
