@@ -120,3 +120,13 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Plugin discovery is copied a fourth time (`installed_tools`); `tests/test_quality.py` (`ThisRepo`) checks it agrees with hq's on this repo.
 - Left to each person's local checks (not generic): checks of their own brief-learn or inbox runs, auto-applied Brief facts, portability page checks and drills, per-tool expected cadences.
 - END-PRODUCT step 9 now says available (quality); the 7-day freshness list in Sunday's Morning is still coming.
+
+## 2026-12-17 · Morning fixes after the side-by-side dry run
+- A dry run of the plugin Morning next to a private one found six gaps; this branch (`morning-fixes`) closes them in morning 1.1.0, inbox-zero 0.2.1 and newsletter 0.4.0.
+- Decision: `config/morning.md` stays Format 1. Every new setting is optional (`Leave out`, `Log`, `Push log`, `Reminders from`, `State`, `Waiting PR`, `Waiting PR first after`; per local section `First`, `Filters`) and checked only when present, so no migration. Settings are read only above `## Local sections`, so a local section's own lines never act as settings.
+- Decision: the state file keeps the date as line 1 (other tools and older Morning read only that), then `at <ISO moment>` and `shown <plugin> <date>` lines. Shipped counts from that moment (`merged:>=<moment>`); a date-only file counts from its midnight.
+- Decision: a dated reminder is a date with a cue (a list line starting with a date, a sentence-start date before a colon, "<date> Morning", or after check/by/due/remind/renews/until/ends/ask...), never the trailing "(YYYY-MM-DD)" or a quote attribution "(<name> <date>: ...)". Daily runs use `--since SINCE`; the Weekly day shows every still-open one again. Found against a real queue: the quote-attribution case, now a test.
+- Decision: queue proposed items show in Morning only when hq isn't installed (hq's own section shows them otherwise).
+- Decision: a local section that changes a plugin's output says `- Filters: <plugin>` and runs right after it; that is the only way anything changes a plugin's section. It can't also go first.
+- Decision: the "auto facts" count is lines with the word `auto` (not `auto-merge`) after the last "Morning posted" line in the Brief's Log; the brief plugin writes none today, so it shows only for people whose own tools do.
+- Not done: checks that can't be checked yet are still re-listed every day (the dry run noted it); the brief plugin has no "Language" setting, so Morning defaults to English.

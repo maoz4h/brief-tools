@@ -16,6 +16,8 @@
   ],
   "writes": [
     "data repo: issues/<date>.md, seen.md, feedback.md, influencers.md",
+    "feedback folder named in config.md (from Morning only: the person's ratings, quoted, in <issue date>.md)",
+    "worth-it todo.md (from Morning only, when worth-it is installed: each Focus item's how-to-use line)",
     "tools.md (setup only)"
   ],
   "morning": "morning.md",

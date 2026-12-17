@@ -18,7 +18,9 @@ Work with me one short question per message, and end each with the choices in wo
 4. **Order:** show the list of sections and ask whether to reorder. New tools go last on their own.
 5. **Shipped from:** which of my GitHub repos to report merged pull requests from. Offer the repos my Brief's project files name.
 6. **Phone push:** on or off (default on).
-7. **Local sections:** "Anything you want every morning that no tool covers yet?" For each one, write a `### <title>` block saying what to read, what to show, when (daily or a day of the week), and what to say when there's nothing.
+7. **Local sections:** "Anything you want every morning that no tool covers yet?" For each one, write a `### <title>` block saying what to read, what to show, when (daily or a day of the week), and what to say when there's nothing. Ask whether it should go first (`- First: yes`), and whether it changes what a tool's section shows (`- Filters: <tool>`: it runs right after that tool's section and may drop or mark its items).
+8. **Leave out:** "Anything Morning should never show, in any section? A few words, comma separated." (optional)
+9. **Optional, only when my Brief has them:** a push log file Morning counts shipped lines from (`Push log`), a log file other than `log.md` (`Log`), other files with dated reminders besides `queue.md` and `CONTEXT.md` (`Reminders from`), and a pull request that waits for me (`Waiting PR: <owner/repo> <branch>`, first in Morning after `Waiting PR first after` days, default 3; a local section can then say `- First: late PR`). Offer what my Brief shows; skip the rest.
 
 ## 3. Write it
 - Write `config/morning.md` in my Brief in this shape:
@@ -34,14 +36,25 @@ Work with me one short question per message, and end each with the choices in wo
       - Order: <plugin or local section names, comma separated>
       - Shipped from: <owner/repo, owner/repo> or none
       - Phone push: on or off
+      - Leave out: <words, comma separated>                  (optional)
+      - Log: log.md                                          (optional, default log.md)
+      - Push log: <file in my Brief>                         (optional)
+      - Reminders from: queue.md, CONTEXT.md                 (optional, that default)
+      - State: ~/.local/state/brief-morning-date             (optional, that default)
+      - Waiting PR: <owner/repo> <branch>                    (optional)
+      - Waiting PR first after: 3 days                       (optional, default 3)
 
       ## Local sections
 
       ### <title>
       - When: daily or <day>
+      - First: yes, no or late PR                            (optional, default no)
+      - Filters: <tool name>                                 (optional)
       - Read: ...
       - Show: ...
       - Nothing: say nothing
+
+  Write only the optional lines that have an answer, without the "(optional ...)" notes. Format stays 1: every optional line is new in Morning 1.1, and a config without them works as before.
 
 - Run `morning.py check-config` on it and fix it until it prints OK. Show it to me, and fix it until I say it's right. Commit it in my Brief as its own commit ("morning: setup") and push.
 - **Schedule:**
