@@ -281,6 +281,11 @@ def stop(wa, state: str, step: str) -> int:
     """Stop the run. Log what was on screen (text only, 200 characters) and where.
     A warning about the account pauses every later run until the user resumes."""
     text = wa.screen_text() if hasattr(wa, "screen_text") else ""
+    try:
+        import settings
+        settings.secure_log()  # it is about to hold screen text: never readable by other users
+    except Exception:  # noqa: BLE001  (logging must not stop the stop)
+        pass
     if state in ACCOUNT_STATES:
         PAUSED.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         PAUSED.write_text(f"{datetime.now().isoformat(timespec='seconds')} at {step}: {text}\n")
@@ -381,6 +386,7 @@ def main() -> int:
     a = ap.parse_args()
     if a.cmd == "run":
         import settings
+        settings.secure_log()
         log(f"CONFIG: {settings.sync_if_changed(CONFIG.parent)}")  # the person may have changed config/group-digest.md
     cfg = load_json(CONFIG, {})
     if a.cmd == "resume":  # only on the user's word, after they have looked at the warning

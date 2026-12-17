@@ -130,12 +130,58 @@ class Schedule(unittest.TestCase):
         for args in (["plan"], ["install"]):  # install without --yes is only the plan
             code, out = cli("schedule.py", *args, "--config", self.cfgfile())
             self.assertEqual(code, 0, out)
-            self.assertIn("com.brief-tools.group-digest.albums", out)
-            self.assertIn("<integer>19</integer>", out)
+            self.assertIn("com.brief-tools.group-digest.whatsapp", out)
+            self.assertIn("<integer>23</integer>", out)
             self.assertIn("sudo pmset repeat wakeorpoweron MTWRFSU 22:58:00", out)
             self.assertIn("Nothing written", out)
             self.assertEqual(list((HOME / "Library").rglob("com.brief-tools.group-digest.*")), [])
             self.assertFalse((settings.data_folder() / "app").exists())
+
+    BOARD = CFG.replace("- Auto upload: no", "- Auto upload: yes").replace("- Photos: keep", "- Photos: both") \
+        .replace("- Learn deletions: no", "- Learn deletions: no\n- Board: https://board.example/gan\n"
+                 "- Board group: Sunflower Kindergarten")
+
+    def test_album_run_skipped_with_setup_defaults(self):
+        # setup's defaults (Album run 19:00, Auto upload no, no board): no job that fails every evening
+        code, out = cli("schedule.py", "plan", "--config", self.cfgfile())
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("com.brief-tools.group-digest.albums", out)
+        self.assertIn("Album run skipped", out)
+        cfg = settings.parse_config(CFG)
+        files, _, _ = schedule.plan(cfg, HOME / "d")
+        self.assertEqual([p.name for p in files], ["com.brief-tools.group-digest.whatsapp.plist"])
+        files, _, _ = schedule.plan({**cfg, "auto_upload": "yes"}, HOME / "d")   # still no board group
+        self.assertNotIn("com.brief-tools.group-digest.albums.plist", [p.name for p in files])
+
+    def test_album_run_planned_with_board_and_auto_upload(self):
+        code, out = cli("schedule.py", "plan", "--config", self.cfgfile(self.BOARD))
+        self.assertEqual(code, 0, out)
+        self.assertIn("com.brief-tools.group-digest.albums", out)
+        self.assertIn("<integer>19</integer>", out)
+
+    def test_install_and_uninstall_never_delete_a_foreign_app_folder(self):
+        data = settings.data_folder()
+        app = data / "app"
+        app.mkdir(parents=True, exist_ok=True)
+        (app / "my-project.txt").write_text("not group-digest's")
+        try:
+            code, out = cli("schedule.py", "install", "--config", self.cfgfile(), "--yes")
+            self.assertEqual(code, 1, out)
+            self.assertIn("not group-digest's copy", out)
+            self.assertTrue((app / "my-project.txt").exists())
+            code, out = cli("schedule.py", "uninstall", "--yes")
+            self.assertEqual(code, 1, out)
+            self.assertTrue((app / "my-project.txt").exists())
+        finally:
+            (app / "my-project.txt").unlink()
+            app.rmdir()
+
+    def test_install_writes_the_marker(self):
+        code, out = cli("schedule.py", "install", "--config", self.cfgfile(), "--yes")
+        self.assertEqual(code, 0, out)
+        self.assertTrue((settings.data_folder() / "app" / schedule.APP_MARKER).is_file())
+        cli("schedule.py", "uninstall", "--yes")
+        self.assertFalse((settings.data_folder() / "app").exists())
 
     def test_install_yes_copies_code_and_points_launchd_at_the_copy(self):
         code, out = cli("schedule.py", "install", "--config", self.cfgfile(), "--yes")
@@ -208,6 +254,32 @@ class CalendarRule(unittest.TestCase):
     def test_same_items_is_a_skip(self):
         d = calendar_rule.decide(self.notice(items=["כובע"], title="x"), self.EV)
         self.assertEqual(d["action"], "skip")
+
+    def test_tomorrows_reminder_on_the_evening_of_the_day_is_not_this_days(self):
+        # 21.12 (Monday) at 20:00 is the reminder for Tuesday 22.12, not Monday's
+        ev = [{"id": "tue", "summary": "older מחר (שלישי): כפכפים", "start": {"dateTime": "2026-12-21T20:00:00+02:00"}}]
+        self.assertEqual(calendar_rule.decide(self.notice(), ev), {"action": "add"})
+
+    def test_an_unrelated_event_with_the_childs_name_is_never_renamed(self):
+        ev = [{"id": "dent", "summary": "older רופא שיניים", "start": {"dateTime": "2026-12-21T10:00:00+02:00"}},
+              {"id": "dent2", "summary": "older חוג: ציוד", "start": {"dateTime": "2026-12-21T16:00:00+02:00"}},
+              {"id": "early", "summary": "older: בגדים להחלפה", "start": {"dateTime": "2026-12-20T09:00:00+02:00"}}]
+        self.assertEqual(calendar_rule.decide(self.notice(), ev), {"action": "add"})
+
+    def test_reminder_found_by_its_weekday_tag_or_its_time(self):
+        tagged = [{"id": "t", "summary": "older מחר (שני): כובע", "start": {"date": "2026-12-21"}}]
+        self.assertEqual(calendar_rule.decide(self.notice(), tagged)["event_id"], "t")
+        late = [{"id": "l", "summary": "older tomorrow: כובע", "start": {"dateTime": "2026-12-20T21:30:00+02:00"}}]
+        self.assertEqual(calendar_rule.decide(self.notice(), late)["event_id"], "l")
+        early = [{"id": "e", "summary": "older tomorrow: כובע", "start": {"dateTime": "2026-12-20T19:00:00+02:00"}}]
+        self.assertEqual(calendar_rule.decide(self.notice(), early), {"action": "add"})
+        self.assertEqual(calendar_rule.decide(self.notice(reminder_time="18:30"), early)["event_id"], "e")
+
+    def test_question_shows_the_old_title(self):
+        d = calendar_rule.decide(self.notice(), self.EV)
+        self.assertIn("older מחר (שני): כובע, בקבוק מים", d["question"])
+        self.assertIn("older מחר (שני): כובע, בקבוק מים, חולצה לבנה", d["question"])
+        self.assertEqual(d["old_title"], "older מחר (שני): כובע, בקבוק מים")
 
     def test_cli(self):
         t = HOME / "cal"

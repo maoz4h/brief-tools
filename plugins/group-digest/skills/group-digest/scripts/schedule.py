@@ -9,9 +9,12 @@
         the launchd files; --load also (re)loads them with launchctl.
   schedule.py uninstall [--yes] [--unload]
         without --yes, lists what it would remove. Keeps the data folder, the log and the faces.
+        Both install and uninstall replace or remove <data>/app only when it holds the .group-digest-app
+        marker that install writes, so a folder of the person's own named app/ is never deleted.
 
 Jobs (each "off" in the config skips it):
   Album run (HH:MM)     com.brief-tools.group-digest.albums     scripts/auto.py
+                        (only with a Board group and Auto upload: yes; otherwise there is nothing to run)
   Night read (HH:MM)    com.brief-tools.group-digest.whatsapp   scripts/wa_run.py after a random wait
                         of up to Night window hours
   Wake time (HH:MM)     not a launchd job: waking a sleeping Mac needs sudo, so the person runs the
@@ -59,6 +62,11 @@ def wake_line(cfg: dict) -> str | None:
     return f"sudo pmset repeat wakeorpoweron MTWRFSU {wake}:00"
 
 
+def album_run_ready(cfg: dict) -> bool:
+    """The album run uploads without review, so it runs only with a board group and Auto upload: yes."""
+    return bool(cfg.get("board_group")) and cfg.get("auto_upload") == "yes"
+
+
 def plan(cfg: dict, data: Path) -> tuple[dict[Path, bytes], list[list[str]], str | None]:
     app = data / "app"
     files: dict[Path, bytes] = {}
@@ -66,7 +74,7 @@ def plan(cfg: dict, data: Path) -> tuple[dict[Path, bytes], list[list[str]], str
     uid = os.getuid()
     for job, (key, _) in JOBS.items():
         at = cfg.get(key) or "off"
-        if at == "off":
+        if at == "off" or (job == "albums" and not album_run_ready(cfg)):
             continue
         p = agents_dir() / f"{PREFIX}{job}.plist"
         files[p] = plist_for(job, at, app, cfg.get("night_window") or "7")
@@ -75,13 +83,15 @@ def plan(cfg: dict, data: Path) -> tuple[dict[Path, bytes], list[list[str]], str
     return files, cmds, wake_line(cfg)
 
 
-def show(files, cmds, wake, data: Path) -> str:
+def show(files, cmds, wake, data: Path, cfg: dict | None = None) -> str:
     lines = [f"Will copy the scripts (code only) to {data / 'app'}", "Will write:"]
     for p, b in files.items():
         lines.append(f"- {p}:")
         lines += ["    " + x for x in b.decode("utf-8").splitlines()]
     if not files:
-        lines.append("- nothing: Album run and Night read are both off")
+        lines.append("- nothing: no night job is on")
+    if cfg is not None and (cfg.get("album_run") or "off") != "off" and not album_run_ready(cfg):
+        lines.append("Album run skipped: it needs 'Board group' and 'Auto upload: yes' in the config")
     lines.append("Will run (with --load):")
     lines += ["- " + " ".join(c) for c in cmds]
     if wake:
@@ -90,13 +100,35 @@ def show(files, cmds, wake, data: Path) -> str:
     return "\n".join(lines)
 
 
+APP_MARKER = ".group-digest-app"   # in <data>/app: proof that this folder is our copy, safe to replace
+
+
+def ours(folder: Path) -> bool:
+    return folder.is_dir() and not folder.is_symlink() and (folder / APP_MARKER).is_file()
+
+
+def remove_app(folder: Path) -> None:
+    """Delete our copy of the scripts; refuse any app/ folder this script didn't write."""
+    if not folder.exists() and not folder.is_symlink():
+        return
+    if not ours(folder):
+        raise settings.SettingsError(f"{folder} is not group-digest's copy of the scripts (no {APP_MARKER}); "
+                                     "left alone. Move it away or pick another data folder.")
+    shutil.rmtree(folder)
+
+
 def copy_app(data: Path) -> None:
     app = data / "app"
     tmp = data / "app.new"
-    shutil.rmtree(tmp, ignore_errors=True)
+    if (app.exists() or app.is_symlink()) and not ours(app):
+        remove_app(app)  # raises: never replace a folder we didn't write
+    remove_app(tmp)      # a leftover from a broken install (ours), or raises
+    tmp.mkdir()
+    (tmp / APP_MARKER).write_text("written by group-digest schedule.py install; this folder is replaced on "
+                                  "every install\n", "utf-8")   # first, so a broken copy is still ours
     shutil.copytree(SOURCE / "scripts", tmp / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(SOURCE / "launchd", tmp / "launchd")
-    shutil.rmtree(app, ignore_errors=True)
+    remove_app(app)
     tmp.rename(app)
 
 
@@ -123,6 +155,9 @@ def main(argv=None) -> int:
     try:
         data = settings.data_folder()
         if a.cmd == "uninstall":
+            if (data / "app").exists() and not ours(data / "app"):
+                raise settings.SettingsError(f"{data / 'app'} is not group-digest's copy of the scripts; "
+                                             "nothing removed")
             targets = [agents_dir() / f"{PREFIX}{j}.plist" for j in JOBS] + [data / "app"]
             print("Will remove:\n" + "\n".join(f"- {t}" for t in targets if t.exists()))
             if not a.yes:
@@ -133,12 +168,12 @@ def main(argv=None) -> int:
                 if a.unload:
                     subprocess.run(["launchctl", "bootout", f"gui/{os.getuid()}/{PREFIX}{j}"], capture_output=True)
                 p.unlink(missing_ok=True)
-            shutil.rmtree(data / "app", ignore_errors=True)
+            remove_app(data / "app")
             print("REMOVED")
             return 0
         cfg = load_cfg(a.config)
         files, cmds, wake = plan(cfg, data)
-        print(show(files, cmds, wake, data))
+        print(show(files, cmds, wake, data, cfg))
         if a.cmd == "plan" or not a.yes:
             print("Nothing written (install needs --yes, after the person's yes).")
             return 0

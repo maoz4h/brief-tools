@@ -3,7 +3,6 @@
 Format: 1
 Updated: 2026-12-17
 
-- Data folder: ~/.local/share/brief-group-digest
 - Time zone: Europe/Helsinki
 - Calendar: primary
 - Reminder time: 20:00
@@ -13,6 +12,7 @@ Updated: 2026-12-17
 - Wake time: 22:58
 - Auto upload: no
 - Learn deletions: no
+- Photos: keep
 
 ## Groups
 - Sunflower Kindergarten | child: younger | whatsapp: Sunflower Kindergarten Parents | mode: photos | album: Sunflower 2026-27

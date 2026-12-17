@@ -8,7 +8,7 @@ Your kids' WhatsApp groups, summed up. Mac only.
 - **Two ways in.** Drop an exported chat (.zip), or let it read up to 10 groups each night in WhatsApp Web on your Mac. The reader can't type or send: it stops and pauses at the first WhatsApp warning, and never relinks on its own.
 - **Morning.** New notices and uploads wait on your Mac and show up in your Morning; your Brief only ever gets a count.
 
-Everything about you lives in two private places: `config/group-digest.md` in your Brief (groups, which child, albums, calendar, times) and your data folder on the Mac (default `~/.local/share/brief-group-digest`: reference faces, state, the WhatsApp Web profile). The scripts refuse a data folder inside the plugin or outside your home folder.
+Everything about you lives in two private places: `config/group-digest.md` in your Brief (groups, which child, albums, calendar, times) and your data folder on the Mac (default `~/.local/share/brief-group-digest`: reference faces, state, the WhatsApp Web profile). The scripts refuse a data folder inside the plugin, outside your home folder, in a cloud-synced folder, or one that already holds other things. Setup asks where your matched photos should live: uploaded to Google Photos and then deleted from the Mac after 12 hours, kept in a folder on your Mac (default `~/Pictures/group-digest`), or both; without an answer nothing is ever deleted.
 
 The risk to know: WhatsApp may treat a linked WhatsApp Web session that reads on its own as automation. Exports work without it.
 

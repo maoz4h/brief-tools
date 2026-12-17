@@ -74,10 +74,17 @@ def load_json(p: Path, default):
 
 
 def save_json(p: Path, data):
+    """Write atomically through a temp file of its own (two writers never share one), mode 600."""
+    import tempfile
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), "utf-8")
-    tmp.replace(p)
+    fd, tmp = tempfile.mkstemp(prefix=f".{p.name}.", suffix=".tmp", dir=p.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps(data, ensure_ascii=False, indent=2))
+        os.replace(tmp, p)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
     os.chmod(p, 0o600)
 
 
@@ -565,13 +572,19 @@ def cmd_gphotos_login(a):
 
 def cmd_upload(a):
     """Upload this run's sure and "maybe" photos to the group's Google Photos
-    album in one batch, then delete each local copy Google confirmed."""
+    album in one batch. The Mac copies stay in the outbox: housekeeping deletes the ones Google confirmed
+    12 hours later (Photos: upload-then-delete) or moves them to the photos folder (both). Photos: keep
+    uploads nothing."""
     work = Path(a.work).expanduser()
     meta = load_json(work / "meta.json", None)
     res = load_json(work / "photos.json", None)
     if not meta or res is None:
         die("run prepare and photos first")
     cfg = load_json(CONFIG, {})
+    if settings.photos_mode(cfg) == "keep":
+        print("NOT_UPLOADED: Photos is keep (config/group-digest.md); the photos stay on this Mac and move to "
+              f"{settings.photos_folder(cfg)} after 12 hours")
+        return
     # "maybe" stays on the Mac for the user to check, unless they chose to send it too.
     with_maybe = a.with_maybe or cfg.get("upload_maybe") == "yes"
     files = [Path(f) for f in res.get("matched_files", []) + (res.get("maybe_files", []) if with_maybe else [])
@@ -589,8 +602,7 @@ def cmd_upload(a):
     for f in files:
         h = _sha(f)
         if h in done:
-            skipped += 1
-            f.unlink()  # already in Google Photos from an earlier run or group
+            skipped += 1  # already in Google Photos from an earlier run or group
         else:
             todo.append((f, h))
     print(f"ALBUM: {title}")
@@ -612,20 +624,22 @@ def cmd_upload(a):
         media = [getattr(ph, "last_ids", {}).get(t, "") for t, _ in tokens]
     except gphotos.PhotosError as e:
         die(f"{e}. Nothing was deleted from the Mac.")
-    deleted = 0
+    sent_ok = 0
     faceinfo = res.get("faces", {})
     for (f, h), good, mid in zip(todo, ok, media):
         if good:
-            # what learning from the user's deletions needs later (no image is kept)
+            # what learning from the user's deletions needs later (no image is kept), and the mark that
+            # lets housekeeping delete the Mac copy later (upload-then-delete)
             done[h] = {"album": title, "at": datetime.now().isoformat(timespec="seconds"),
                        "media_id": mid, "name": f.name, **faceinfo.get(str(f), {})}
-            f.unlink()
-            deleted += 1
+            sent_ok += 1
     private_dirs()
     save_json(uploaded_p, done)
-    failed = len(todo) - deleted
-    print(f"UPLOADED: {deleted}, FAILED: {failed} (kept on the Mac), ALREADY_UPLOADED: {skipped}")
-    print(f"DELETED_LOCAL: {deleted + skipped}")
+    failed = len(todo) - sent_ok
+    print(f"UPLOADED: {sent_ok}, FAILED: {failed} (kept on the Mac), ALREADY_UPLOADED: {skipped}")
+    after = "deleted from the Mac" if settings.photos_mode(cfg) == "upload-then-delete" else \
+        f"moved to {settings.photos_folder(cfg)}"
+    print(f"LOCAL_COPIES: {sent_ok + skipped} uploaded copies stay in the outbox for 12 hours, then are {after}")
     if url:
         print(f"ALBUM_URL: {url}")
 
@@ -882,6 +896,8 @@ def cmd_status(a):
         print(f"CHILD: group {g} is {c}'s class")
     for f in sorted(STATE.glob("*.json")) if STATE.exists() else []:
         s = load_json(f, {})
+        if not isinstance(s, dict) or not s.get("last") or not s.get("group"):
+            continue  # other state (calendar.json, labels, albums.json): not a group's read mark
         print(f"GROUP: {s.get('group')} read up to {str(s.get('last'))[:16].replace('T', ' ')}")
 
 

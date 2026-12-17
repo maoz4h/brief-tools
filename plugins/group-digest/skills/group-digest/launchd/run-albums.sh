@@ -6,6 +6,8 @@ APP="${0:A:h:h}"
 DATA="${APP:h}"
 export GROUP_DIGEST_DATA="$DATA"
 LOG="$HOME/Library/Logs/brief-group-digest.log"
+umask 077                      # the log and anything the job writes: this user only
+/usr/bin/touch "$LOG" && /bin/chmod 600 "$LOG"
 "$DATA/venv/bin/python" -I "$APP/scripts/auto.py" >> "$LOG" 2>&1
 code=$?
 if [ $code -ne 0 ]; then

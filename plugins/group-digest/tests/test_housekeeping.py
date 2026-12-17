@@ -54,17 +54,67 @@ class TestHousekeeping(unittest.TestCase):
         (self.t / "a").write_bytes(b"x" * 2_000_000)
         self.assertAlmostEqual(hk.size_mb(self.t), 2.0)
 
-    def test_outbox_keeps_recent(self):
+    def outbox(self):
         box = self.t / "outbox"
-        (box / "old").mkdir(parents=True)
-        (box / "old" / "a.jpg").write_text("x")
-        (box / "new").mkdir()
-        (box / "new" / "b.jpg").write_text("x")
-        past = time.time() - 13 * 3600
-        for p in (box / "old", box / "old" / "a.jpg"):
-            os.utime(p, (past, past))
-        hk.clean_outbox(box)
-        self.assertEqual(sorted(p.name for p in box.iterdir()), ["new"])
+        (box / "גן החמניות" / "maybe").mkdir(parents=True, exist_ok=True)
+        (box / "גן החמניות" / "up.jpg").write_bytes(b"uploaded")
+        (box / "גן החמניות" / "never.jpg").write_bytes(b"never uploaded")
+        (box / "גן החמניות" / "maybe" / "m.jpg").write_bytes(b"maybe")
+        return box
+
+    LATER = 13 * 3600
+
+    def test_outbox_recent_stays_under_every_setting(self):
+        for mode in ("upload-then-delete", "keep", "both"):
+            box = self.outbox()
+            r = hk.clean_outbox(box, now=time.time(), cfg={"photos": mode},
+                                uploaded={hk._sha(box / "גן החמניות" / "up.jpg")}, keep_root=self.t / "Pictures")
+            self.assertEqual(r, {"deleted": 0, "moved": 0}, mode)
+            self.assertTrue((box / "גן החמניות" / "never.jpg").exists())
+
+    def test_outbox_upload_then_delete_removes_only_uploaded(self):
+        box = self.outbox()
+        up = hk._sha(box / "גן החמניות" / "up.jpg")
+        r = hk.clean_outbox(box, now=time.time() + self.LATER, cfg={"photos": "upload-then-delete"},
+                            uploaded={up}, keep_root=self.t / "Pictures")
+        self.assertEqual(r, {"deleted": 1, "moved": 0})
+        self.assertFalse((box / "גן החמניות" / "up.jpg").exists())
+        self.assertTrue((box / "גן החמניות" / "never.jpg").exists())       # never uploaded: never deleted
+        self.assertTrue((box / "גן החמניות" / "maybe" / "m.jpg").exists())
+        self.assertFalse((self.t / "Pictures").exists())
+
+    def _moved(self, cfg):
+        box = self.outbox()
+        keep = self.t / "Pictures" / "group-digest"
+        r = hk.clean_outbox(box, now=time.time() + self.LATER, cfg=cfg,
+                            uploaded={hk._sha(box / "גן החמניות" / "up.jpg")}, keep_root=keep)
+        self.assertEqual(r, {"deleted": 0, "moved": 3})
+        self.assertEqual(list(box.iterdir()), [])
+        for f in ("up.jpg", "never.jpg", "maybe/m.jpg"):
+            self.assertTrue((keep / "גן החמניות" / f).is_file(), f)
+        return keep
+
+    def test_outbox_keep_moves_everything_to_the_photos_folder(self):
+        self._moved({"photos": "keep"})
+
+    def test_outbox_both_moves_everything_to_the_photos_folder(self):
+        self._moved({"photos": "both"})
+
+    def test_outbox_no_setting_means_keep(self):
+        self._moved({})
+
+    def test_outbox_move_never_overwrites(self):
+        keep = self.t / "Pictures" / "group-digest"
+        (keep / "גן החמניות").mkdir(parents=True)
+        (keep / "גן החמניות" / "never.jpg").write_bytes(b"older photo")
+        box = self.outbox()
+        hk.clean_outbox(box, now=time.time() + self.LATER, cfg={"photos": "keep"}, keep_root=keep)
+        self.assertEqual((keep / "גן החמניות" / "never.jpg").read_bytes(), b"older photo")
+        self.assertEqual((keep / "גן החמניות" / "never~1.jpg").read_bytes(), b"never uploaded")
+
+    def test_outbox_default_folder_is_in_pictures(self):
+        import settings
+        self.assertEqual(settings.photos_folder({}), settings.home() / "Pictures" / "group-digest")
 
     def test_log_keeps_30_days(self):
         log = self.t / "g.log"

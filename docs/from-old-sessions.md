@@ -156,3 +156,12 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Open: the plugin's name is itself on the hashed personal word list (it is the name of a private project), so the pre-commit gate blocks every file in the plugin. Only the owner can clear that (their word-list builder); no allow-list change was made here.
 - Open: the source rule "children's names never go to Brief" now meets "child per group in the Brief config"; setup asks for a label (a nickname is enough). The owner should confirm this.
 - Open: the model-review and side-by-side run against the private copy (plan, "side by side before the switch") are still to do before the owner's Mac switches.
+
+## 2026-12-17: group-digest review fixes (branch group-digest, local only)
+- Twelve review findings fixed, each with a test that failed before the fix (tests/test_review_fixes.py plus tests in the existing files).
+- Decision (the owner's call): setup asks where matched photos go; nothing is chosen for everyone. The config line is `Photos:` with upload-then-delete, keep or both, and a missing line means keep, so nothing is deleted. The upload command no longer removes local copies. The daily cleanup removes, after 12 hours, only copies Google confirmed (upload-then-delete), or moves all of them to the `Photos folder` (default ~/Pictures/group-digest) for keep and both. Keep never uploads, so `Auto upload: yes` together with keep is flagged as a config problem.
+- Decision: the `Data folder` line left config/group-digest.md (it was checked but never applied); a config that still has it gets a problem line. The folder is set on the Mac with `settings.py set-data`, which now marks it (`.group-digest-data`); setup.sh runs `settings.py mark-data`.
+- Decision: the data folder must be new, empty, marked, or only hold known parts; never under ~/Library/Mobile Documents or ~/Library/CloudStorage. `<data>/app` is replaced or removed only with its `.group-digest-app` marker. Open: an app/ copy installed before this change has no marker, so the first install on the owner's Mac refuses until that old app/ is moved away by hand.
+- Decision: the album run is planned only with a Board group and Auto upload yes; auto.py logs SKIPPED and exits 0 otherwise.
+- Decision: calendar_rule only matches the skill's own reminders (title `<child> ...: <items>`, D-1 at or after the reminder time, or the weekday tag of D); the notice may pass `reminder_time`.
+- Where it stopped: committed on the local branch, not pushed, no PR.

@@ -119,8 +119,45 @@ class TestAuto(unittest.TestCase):
         return self.auto.main()
 
     def test_needs_auto_upload_on(self):
-        self.assertEqual(self.go({"board_group": "g"}), 1)
+        self.assertEqual(self.go({"board_group": "g"}), 0)  # SKIPPED, not an error
         self.assertEqual(self.calls, [])
+
+    def test_setup_defaults_skip_quietly(self):
+        # setup's defaults: Album run on, Auto upload no, no board -> not an error every night
+        import contextlib
+        import io
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.assertEqual(self.go({"auto_upload": "no"}), 0)
+        self.assertIn("SKIPPED", buf.getvalue())
+        self.assertNotIn("ERROR", buf.getvalue())
+        self.assertEqual(self.calls, [])
+
+    def test_unattended_run_deletes_only_its_own_maybe_photos(self):
+        # an interactive run left photos in maybe/ and background/, still waiting for review
+        out = self.t / "outbox" / "g"
+        for sub in ("maybe", "background", "no-faces"):
+            (out / sub).mkdir(parents=True)
+            (out / sub / "waiting.jpg").write_bytes(b"review me")
+        mine = [out / "maybe" / "night.jpg", out / "background" / "night-bg.jpg"]
+        for f in mine:
+            f.write_bytes(b"night")
+        res = {"out": str(out), "maybe_files": [str(mine[0])], "background_files": [str(mine[1])]}
+        real = self.auto.run
+
+        def run_and_stage(*args):
+            r = real(*args)
+            if args[0] == "photos":
+                w = Path(args[args.index("--work") + 1])
+                w.mkdir(parents=True, exist_ok=True)
+                (w / "photos.json").write_text(json.dumps(res))
+            return r
+        self.auto.run = run_and_stage
+        self.assertEqual(self.go({"board_group": "g", "auto_upload": "yes"}), 0)
+        for sub in ("maybe", "background", "no-faces"):
+            self.assertTrue((out / sub / "waiting.jpg").exists(), sub)
+        for f in mine:
+            self.assertFalse(f.exists(), f.name)
 
     def test_full_run_records_upload_for_morning(self):
         self.assertEqual(self.go({"board_group": "g", "auto_upload": "yes"}, ["https://photos.google.com/share/b"]), 0)

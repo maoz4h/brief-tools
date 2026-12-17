@@ -133,11 +133,16 @@ def parse(raw: str, known_files: set[str] | None = None) -> list[Message]:
     bodies: list[tuple[datetime, str]] = []
     for line in lines:
         h = _header(line)
+        dt = None
         if h:
+            try:
+                dt = _to_datetime(h[1], day_first)
+            except ValueError:
+                dt = None  # looks like a header but isn't a real date (31.02, 13/45): part of the message
+        if dt is not None:
             if cur:
                 bodies.append(cur)
-            g = h[1]
-            cur = (_to_datetime(g, day_first), g[7])
+            cur = (dt, h[1][7])
         elif cur is not None:
             cur = (cur[0], cur[1] + "\n" + line)
         # lines before the first header are ignored

@@ -6,8 +6,7 @@ set -euo pipefail
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 DATA="$(/usr/bin/python3 -I "$SRC/scripts/settings.py" where | sed -n 's/^DATA=//p')"
 [ -n "$DATA" ] || { echo "ERROR: no data folder (see settings.py where)"; exit 1; }
-mkdir -p "$DATA"
-chmod 700 "$DATA"
+/usr/bin/python3 -I "$SRC/scripts/settings.py" mark-data || exit 1   # makes it (mode 700) and marks it as ours
 cd "$DATA"
 
 if [ ! -x venv/bin/python ]; then

@@ -6,7 +6,8 @@ the Album run time in config/group-digest.md, and the evening board routine with
   -> one "uploaded N photos" item for Morning.
 
 No browser and no model: only Google hosts are fetched. Prints counts only.
-Exit code 0 when all went well (also when there was nothing new), 1 on error.
+Exit code 0 when all went well (also when there was nothing new, and SKIPPED when no board group is set or
+Auto upload is no), 1 on error.
 """
 from __future__ import annotations
 
@@ -42,20 +43,38 @@ def grab(pattern: str, text: str, default=None):
     return m.group(1) if m else default
 
 
+def drop_own(res: dict) -> int:
+    """Delete the maybe and background photos listed in this run's photos.json, and nothing else."""
+    out = Path(res.get("out") or "/nonexistent").resolve()
+    n = 0
+    for f in res.get("maybe_files", []) + res.get("background_files", []):
+        p = Path(f)
+        if p.resolve().is_relative_to(out) and p.is_file() and not p.is_symlink():
+            p.unlink()
+            n += 1
+    for sub in ("maybe", "background"):
+        try:
+            (out / sub).rmdir()  # only when nothing else is waiting there
+        except OSError:
+            pass
+    return n
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="unattended run on the board's photo albums")
     ap.add_argument("--link", nargs="*", default=[], help="new album links found on the board")
     a = ap.parse_args()
     import settings
+    settings.secure_log()
     log(f"CONFIG: {settings.sync_if_changed(CONFIG.parent)}")  # the person may have changed config/group-digest.md
     cfg = load_json(CONFIG, {})
     group = cfg.get("board_group")
     if not group:
-        log("ERROR: board_group is not set (digest.py config --board-group ...)")
-        return 1
+        log("SKIPPED: no board group set (Board group in config/group-digest.md); nothing to do")
+        return 0
     if cfg.get("auto_upload") != "yes":
-        log("ERROR: auto_upload is off; this job uploads without review only when it is on")
-        return 1
+        log("SKIPPED: Auto upload is no; this job uploads without review only when it is yes")
+        return 0
     if cfg.get("learn_deletions") == "yes":
         try:
             import learn
@@ -80,10 +99,10 @@ def main() -> int:
         out = run("photos", "--work", str(work))
         log(grab(r"(PHOTOS: [^\n]*)", out, "PHOTOS: ?"))
         sure = int(grab(r"PHOTOS: sure=(\d+)", out, "0"))
-        # unattended: "maybe" and background photos are never kept (no one reviews them)
+        # unattended: the "maybe" and background photos this run wrote are not kept (no one reviews them).
+        # Only those files: the same folders may hold photos from an interactive run, still waiting for review.
         res = load_json(work / "photos.json", {})
-        for sub in ("maybe", "background", "no-faces"):
-            shutil.rmtree(Path(res.get("out", "/nonexistent")) / sub, ignore_errors=True)
+        drop_own(res)
         uploaded = 0
         if sure:
             out = run("upload", "--work", str(work))

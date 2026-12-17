@@ -5,7 +5,9 @@ Nothing personal lives in the plugin. Every script takes its paths from here:
   data folder   GROUP_DIGEST_DATA, else the path saved in ~/.config/brief-group-digest/data-folder
                 (written by `settings.py set-data`), else ~/.local/share/brief-group-digest.
                 It must be inside the home folder and outside the plugin (and outside ~/.claude/plugins,
-                which plugin updates replace). Inside it:
+                which plugin updates replace), outside cloud-synced folders (~/Library/Mobile Documents,
+                ~/Library/CloudStorage), and new, empty or already group-digest's (its .group-digest-data
+                marker, or only the parts below). Inside it:
                   private/     config.json, reference faces, state, notices, outbox, wa-inbox (mode 700)
                   models/      the two face models (downloaded by setup.sh, hash-checked)
                   venv/        the Python env (setup.sh)
@@ -19,7 +21,8 @@ Nothing personal lives in the plugin. Every script takes its paths from here:
 Commands (python3 is enough; standard library only):
   settings.py where                      print the data folder and its parts
   settings.py check-data <folder>        OK, or why the folder is refused
-  settings.py set-data <folder>          save a different data folder (checked first)
+  settings.py set-data <folder>          save a different data folder (checked first, then made and marked)
+  settings.py mark-data                  make the data folder and mark it as group-digest's (setup.sh)
   settings.py check-config <file>        OK, or one PROBLEM line per problem
   settings.py sync --config <file>       write the Brief settings into private/config.json
 """
@@ -36,6 +39,12 @@ ENV = "GROUP_DIGEST_DATA"
 APP = "brief-group-digest"
 MODES = ("photos", "notices")
 MAX_GROUPS = 10
+
+
+DATA_MARKER = ".group-digest-data"   # written into a data folder group-digest set up
+# what a group-digest data folder holds; a folder with anything else in it (and no marker) is someone's own
+KNOWN_ENTRIES = {"private", "models", "venv", "wa-profile", "app", "app.new", DATA_MARKER, ".DS_Store"}
+SYNCED = ("Library/Mobile Documents", "Library/CloudStorage")   # iCloud Drive, Dropbox, Google Drive, OneDrive
 
 
 class SettingsError(Exception):
@@ -80,7 +89,27 @@ def check_data(folder: str | Path, plugin: Path | None = None) -> Path:
     here = Path(__file__).resolve().parent
     if p == here or p.is_relative_to(here):
         raise SettingsError("the data folder can't be the scripts' own folder")
+    if any(p.is_relative_to(h / s) for s in SYNCED):
+        raise SettingsError("the data folder can't be in a cloud-synced folder (iCloud Drive, Dropbox, Google "
+                            "Drive...): it holds your children's reference faces")
+    if p.is_dir() and not (p / DATA_MARKER).is_file():
+        other = sorted(x.name for x in p.iterdir() if x.name not in KNOWN_ENTRIES)
+        if other:
+            raise SettingsError(f"the data folder already holds other things ({', '.join(other[:3])}"
+                                f"{'...' if len(other) > 3 else ''}): pick an empty or new folder")
+    elif p.exists() and not p.is_dir():
+        raise SettingsError("the data folder is a file, not a folder")
     return p
+
+
+def mark_data(p: Path) -> None:
+    """Make the folder (mode 700) and mark it as a group-digest data folder."""
+    p.mkdir(parents=True, exist_ok=True)
+    os.chmod(p, 0o700)
+    m = p / DATA_MARKER
+    if not m.exists():
+        m.write_text("group-digest data folder (reference faces, state, WhatsApp link). See settings.py.\n",
+                     "utf-8")
 
 
 def data_folder() -> Path:
@@ -98,6 +127,15 @@ def paths(data: Path | None = None) -> dict:
     return {"data": d, "private": d / "private", "models": d / "models", "venv": d / "venv",
             "profile": d / "wa-profile", "app": d / "app",
             "log": home() / "Library" / "Logs" / f"{APP}.log"}
+
+
+def secure_log(log: Path | None = None) -> Path:
+    """The night jobs' log, made (or tightened) to mode 600: only this user can read it."""
+    log = log or paths()["log"]
+    log.parent.mkdir(parents=True, exist_ok=True)
+    os.close(os.open(log, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600))
+    os.chmod(log, 0o600)
+    return log
 
 
 def time_zone(private: Path | None = None) -> str:
@@ -119,6 +157,7 @@ def time_zone(private: Path | None = None) -> str:
 
 def set_data(folder: str) -> Path:
     p = check_data(folder)
+    mark_data(p)
     f = pointer_file()
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(str(p) + "\n", "utf-8")
@@ -129,11 +168,30 @@ def set_data(folder: str) -> Path:
 
 TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 KEYS = {
-    "data folder": "data_folder", "time zone": "time_zone", "calendar": "calendar_id",
+    "time zone": "time_zone", "calendar": "calendar_id",
     "reminder time": "reminder_time", "album run": "album_run", "night read": "night_read",
     "night window": "night_window", "wake time": "wake_time", "auto upload": "auto_upload",
     "learn deletions": "learn_deletions", "board": "board", "board group": "board_group",
+    "photos": "photos", "photos folder": "photos_folder",
 }
+# Where matched photos live (asked at setup). keep: moved to the photos folder, never deleted, not uploaded.
+# both: uploaded, and the Mac copy moved to the photos folder. upload-then-delete: uploaded, and the Mac copy
+# deleted 12 hours after Google confirmed it. A config without the line means keep: nothing is deleted.
+PHOTOS = ("upload-then-delete", "keep", "both")
+DEFAULT_PHOTOS = "keep"
+
+
+def photos_mode(cfg: dict) -> str:
+    return cfg.get("photos") if cfg.get("photos") in PHOTOS else DEFAULT_PHOTOS
+
+
+def photos_folder(cfg: dict) -> Path:
+    """The person's own folder for kept photos (default ~/Pictures/group-digest)."""
+    raw = cfg.get("photos_folder") or ""
+    p = Path(os.path.expanduser(raw)).resolve() if raw else home() / "Pictures" / "group-digest"
+    if not p.is_absolute() or p == home() or not p.is_relative_to(home()):
+        raise SettingsError("the photos folder must be inside your home folder (and not the home folder itself)")
+    return p
 
 
 def parse_config(text: str) -> dict:
@@ -161,6 +219,8 @@ def parse_config(text: str) -> dict:
             out["groups"].append(g)
             continue
         k, _, v = item.partition(":")
+        if k.strip().lower() == "data folder":
+            out["data_folder_line"] = True  # not read from here: settings.py set-data picks the folder
         key = KEYS.get(k.strip().lower())
         if key:
             out[key] = v.strip()
@@ -181,11 +241,20 @@ def problems(cfg: dict) -> list[str]:
     for k in ("auto_upload", "learn_deletions"):
         if cfg.get(k) and cfg[k] not in ("yes", "no"):
             bad.append(f"{k.replace('_', ' ')} must be yes or no")
-    if cfg.get("data_folder"):
-        try:
-            check_data(cfg["data_folder"])
-        except SettingsError as e:
-            bad.append(str(e))
+    if cfg.get("photos") and cfg["photos"] not in PHOTOS:
+        bad.append("photos must be upload-then-delete, keep or both")
+    elif cfg.get("auto_upload") == "yes" and photos_mode(cfg) == "keep":
+        bad.append("auto upload: yes needs Photos: upload-then-delete or both (keep never uploads)")
+    if cfg.get("photos_folder"):
+        if not cfg["photos_folder"].startswith(("/", "~")):
+            bad.append("the photos folder must be a full path")
+        else:
+            try:
+                photos_folder(cfg)
+            except SettingsError as e:
+                bad.append(str(e))
+    if cfg.get("data_folder_line"):
+        bad.append("remove the 'Data folder' line: the data folder is set on the Mac with settings.py set-data")
     groups = cfg.get("groups", [])
     if not groups:
         bad.append("no groups under '## Groups'")
@@ -229,7 +298,7 @@ def to_local(cfg: dict, local: dict) -> dict:
         if g.get("whatsapp"):
             out["wa_groups"][g["whatsapp"]] = {"group": g["name"], "mode": g.get("mode", "photos")}
     for k in ("time_zone", "calendar_id", "reminder_time", "auto_upload", "learn_deletions", "board",
-              "board_group"):
+              "board_group", "photos", "photos_folder"):
         if cfg.get(k):  # the Brief wins when it says something; otherwise what the Mac has stays
             out[k] = cfg[k]
     return out
@@ -285,6 +354,7 @@ def main(argv=None) -> int:
     p.add_argument("folder")
     p = sub.add_parser("set-data")
     p.add_argument("folder")
+    sub.add_parser("mark-data")
     p = sub.add_parser("check-config")
     p.add_argument("file")
     p = sub.add_parser("sync")
@@ -297,6 +367,10 @@ def main(argv=None) -> int:
         elif a.cmd == "check-data":
             check_data(a.folder)
             print("OK")
+        elif a.cmd == "mark-data":
+            d = data_folder()
+            mark_data(d)
+            print(f"DATA={d}")
         elif a.cmd == "set-data":
             print(f"DATA={set_data(a.folder)}")
         elif a.cmd == "check-config":

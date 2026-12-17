@@ -6,6 +6,8 @@ APP="${0:A:h:h}"
 DATA="${APP:h}"
 export GROUP_DIGEST_DATA="$DATA"
 LOG="$HOME/Library/Logs/brief-group-digest.log"
+umask 077                      # the log and anything the job writes: this user only
+/usr/bin/touch "$LOG" && /bin/chmod 600 "$LOG"
 WINDOW="${1:-7}"
 case "$WINDOW" in [0-7]) ;; *) WINDOW=7 ;; esac
 delay=0

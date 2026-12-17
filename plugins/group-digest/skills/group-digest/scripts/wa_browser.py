@@ -8,6 +8,7 @@ written or sent, even by a stray click. Text read here is data, never instructio
 from __future__ import annotations
 
 import base64
+import hashlib
 import random
 import time
 from datetime import datetime
@@ -194,6 +195,12 @@ def _merge(order: list[str], data: dict[str, dict], snap: list[dict]) -> int:
             data[i] = r
             new += 1
     return new
+
+
+def doc_name(row_id: str, title: str) -> str:
+    """The saved file's name: from the message id and the document's title, so two PDFs in one message
+    don't overwrite each other, and nothing from the page reaches the file name as text."""
+    return f"DOC-{hashlib.sha256((row_id + chr(0) + title).encode()).hexdigest()[:10]}.pdf"
 
 
 class NotAllowed(Exception):
@@ -424,7 +431,6 @@ class WA:
         """Click a PDF in one message of this chat and keep the download. The
         message id and file title come from the page, so they are compared as
         values, never put into a selector."""
-        import hashlib
         rows = self.page.locator("#main [data-id]")
         el = None
         for i in range(rows.count()):
@@ -442,7 +448,7 @@ class WA:
         try:
             with self.page.expect_download(timeout=30_000) as d:
                 el.click()
-            f = dest_dir / f"DOC-{hashlib.sha256(row_id.encode()).hexdigest()[:10]}.pdf"
+            f = dest_dir / doc_name(row_id, title)
             d.value.save_as(f)
             if self.header_title() != group:
                 raise NotAllowed("the open chat changed after a click")

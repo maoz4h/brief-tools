@@ -32,6 +32,8 @@ class TestUpload(unittest.TestCase):
     def setUp(self):
         t = Path(tempfile.mkdtemp())
         digest.PRIVATE, digest.CONFIG = t / "private", t / "private/config.json"
+        digest.CONFIG.parent.mkdir(parents=True)
+        digest.CONFIG.write_text(json.dumps({"photos": "upload-then-delete"}))
         self.out = t / "pics"
         (self.out / "maybe").mkdir(parents=True)
         (self.out / "maybe" / "m.jpg").write_bytes(b"maybe")
@@ -49,13 +51,14 @@ class TestUpload(unittest.TestCase):
         sys.modules["gphotos"] = mod
         FakePhotos.calls = []
 
-    def test_one_batch_with_maybe_delete_only_confirmed(self):
+    def test_one_batch_with_maybe_marks_only_confirmed(self):
         digest.cmd_upload(Namespace(work=str(self.work), album=None, with_maybe=True))
         self.assertEqual([c for c in FakePhotos.calls if c[0] == "batch"], [("batch", "ALBUM1", 4)])
-        self.assertFalse((self.out / "a.jpg").exists())
-        self.assertFalse((self.out / "c.jpg").exists())
-        self.assertTrue((self.out / "bad.jpg").exists())        # not confirmed: kept
-        self.assertFalse((self.out / "maybe" / "m.jpg").exists())  # maybe uploaded too, then deleted
+        # the Mac copies stay for 12 hours (housekeeping deletes the confirmed ones later)
+        for f in ("a.jpg", "c.jpg", "bad.jpg", "maybe/m.jpg"):
+            self.assertTrue((self.out / f).exists(), f)
+        done = json.loads((digest.PRIVATE / "uploaded.json").read_text())
+        self.assertEqual(sorted(v["name"] for v in done.values()), ["a.jpg", "c.jpg", "m.jpg"])  # not bad.jpg
         self.assertEqual(json.loads(digest.CONFIG.read_text())["album_ids"], {"pics": "ALBUM1"})
 
     def test_second_run_skips_already_uploaded(self):
@@ -65,7 +68,24 @@ class TestUpload(unittest.TestCase):
         FakePhotos.calls = []
         digest.cmd_upload(Namespace(work=str(self.work), album=None, with_maybe=True))
         self.assertEqual(FakePhotos.calls, [])
-        self.assertFalse((self.out / "a2.jpg").exists())
+        self.assertTrue((self.out / "a2.jpg").exists())  # left for housekeeping, never deleted here
+
+    def test_keep_uploads_nothing(self):
+        digest.CONFIG.write_text(json.dumps({"photos": "keep"}))
+        digest.cmd_upload(Namespace(work=str(self.work), album=None, with_maybe=True))
+        self.assertEqual(FakePhotos.calls, [])
+        self.assertFalse((digest.PRIVATE / "uploaded.json").exists())
+
+    def test_no_photos_setting_means_keep(self):
+        digest.CONFIG.write_text(json.dumps({}))
+        digest.cmd_upload(Namespace(work=str(self.work), album=None, with_maybe=True))
+        self.assertEqual(FakePhotos.calls, [])
+
+    def test_both_uploads(self):
+        digest.CONFIG.write_text(json.dumps({"photos": "both"}))
+        digest.cmd_upload(Namespace(work=str(self.work), album=None, with_maybe=False))
+        self.assertEqual([c for c in FakePhotos.calls if c[0] == "batch"], [("batch", "ALBUM1", 3)])
+        self.assertTrue((self.out / "a.jpg").exists())
 
 
 if __name__ == "__main__":

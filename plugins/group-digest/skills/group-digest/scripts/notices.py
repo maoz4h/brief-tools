@@ -15,6 +15,8 @@ ever gets a count.
 from __future__ import annotations
 
 import argparse
+import contextlib
+import fcntl
 import hashlib
 import json
 import shutil
@@ -78,8 +80,30 @@ def _id(*parts: str) -> str:
     return hashlib.sha256("|".join(parts).encode()).hexdigest()[:10]
 
 
+@contextlib.contextmanager
+def locked():
+    """One writer at a time: an exclusive lock on private/.notices.lock around each read-modify-write
+    (the night jobs, Morning and housekeeping can run at once)."""
+    FILE.parent.mkdir(parents=True, exist_ok=True)
+    with open(FILE.parent / ".notices.lock", "a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(f, fcntl.LOCK_UN)
+
+
 def load() -> list[dict]:
-    return load_json(FILE, {"items": []})["items"]
+    """The items. A file that can't be read as JSON stops everything: treating it as empty would make the
+    next save wipe every waiting notice."""
+    try:
+        raw = FILE.read_text("utf-8")
+    except FileNotFoundError:
+        return []
+    try:
+        return json.loads(raw)["items"]
+    except (ValueError, KeyError, TypeError):
+        die(f"{FILE.name} is damaged; nothing was changed. Fix or move it away, then run again")
 
 
 def save(items: list[dict]) -> None:
@@ -89,6 +113,11 @@ def save(items: list[dict]) -> None:
 
 
 def add_notices(new: list[dict], today: date | None = None) -> int:
+    with locked():
+        return _add_notices(new, today)
+
+
+def _add_notices(new: list[dict], today: date | None = None) -> int:
     """Each notice: date (YYYY-MM-DD), text (short Hebrew), child, group, source,
     and optionally remind (true: a 20:00 reminder the evening before)."""
     today = today or date.today()
@@ -123,49 +152,52 @@ def add_notices(new: list[dict], today: date | None = None) -> int:
     return added
 
 
+def _append(item: dict, *id_parts: str) -> None:
+    with locked():
+        items = load()
+        stamp = datetime.now().isoformat(timespec="seconds")
+        items.append({"id": _id(*id_parts, stamp), **item, "status": "new", "found": stamp})
+        save(items)
+
+
 def add_upload(count: int, album: str, url: str) -> None:
-    items = load()
-    stamp = datetime.now().isoformat(timespec="seconds")
-    items.append({"id": _id("upload", stamp), "type": "upload", "count": count, "album": album,
-                  "url": url, "status": "new", "found": stamp})
-    save(items)
+    _append({"type": "upload", "count": count, "album": album, "url": url}, "upload")
 
 
 def add_messages(group: str, count: int, folder: Path, mode: str = "photos") -> None:
     """New WhatsApp messages (text + PDFs) waiting in private/wa-inbox for Morning."""
-    items = load()
-    stamp = datetime.now().isoformat(timespec="seconds")
-    items.append({"id": _id("messages", group, stamp), "type": "messages", "group": group[:80],
-                  "count": count, "folder": str(folder), "mode": mode, "status": "new", "found": stamp})
-    save(items)
+    _append({"type": "messages", "group": group[:80], "count": count, "folder": str(folder), "mode": mode},
+            "messages", group)
 
 
 def add_status(text: str) -> None:
-    items = load()
-    stamp = datetime.now().isoformat(timespec="seconds")
-    items.append({"id": _id("status", stamp), "type": "status", "text": text[:300],
-                  "status": "new", "found": stamp})
-    save(items)
+    _append({"type": "status", "text": text[:300]}, "status")
 
 
 def inbox_done(nid: str) -> bool:
     """Morning has read a messages item: delete its folder (only inside private/wa-inbox)."""
     inbox = (PRIVATE / "wa-inbox").resolve()
-    items = load()
-    for it in items:
-        if it["id"] == nid and it["type"] == "messages" and it["status"] == "new":
-            f = Path(it["folder"]).resolve()
-            if f.parent != inbox:
-                die("refusing: that folder is not in private/wa-inbox")
-            shutil.rmtree(f, ignore_errors=True)
-            it["status"] = "shown"
-            it["answered"] = datetime.now().isoformat(timespec="seconds")
-            save(items)
-            return True
+    with locked():
+        items = load()
+        for it in items:
+            if it["id"] == nid and it["type"] == "messages" and it["status"] == "new":
+                f = Path(it["folder"]).resolve()
+                if f.parent != inbox:
+                    die("refusing: that folder is not in private/wa-inbox")
+                shutil.rmtree(f, ignore_errors=True)
+                it["status"] = "shown"
+                it["answered"] = datetime.now().isoformat(timespec="seconds")
+                save(items)
+                return True
     return False
 
 
 def done(ids: list[str], status: str) -> int:
+    with locked():
+        return _done(ids, status)
+
+
+def _done(ids: list[str], status: str) -> int:
     if status not in STATUSES:
         die(f"status is one of {', '.join(STATUSES)}")
     items = load()
