@@ -46,7 +46,7 @@ body{font-family:-apple-system,Arial,sans-serif;margin:16px;background:#fafafa}
 </style></head><body>
 <h2>מי בתמונה? (נשאר במחשב הזה בלבד)</h2>
 <p>בכל שורה: מימין הפנים שזוהו, בגדול; בתמונה הן מסומנות במסגרת צהובה. לחיצה על התמונה פותחת אותה בגודל מלא.
-בוחרים לכל תמונה: "כן" (תעלה לאלבום), "אבל לא בפוקוס" (זו היא, אבל קטנה או מטושטשת: לא תעלה, ומזה אלמד מה נחשב "לא בפוקוס"), או "לא" (זו לא היא). הבחירות נשמרות תוך כדי, וגם אם הדף נסגר הן לא הולכות לאיבוד. בסוף לוחצים "סיום, לשמור" למטה.</p>
+בוחרים לכל תמונה: "כן" (תעלה לאלבום), "אבל לא בפוקוס" (זה הילד או הילדה, אבל קטן או מטושטש: לא תעלה, ומזה אלמד מה נחשב "לא בפוקוס"), או "לא" (זה לא הילד או הילדה). הבחירות נשמרות תוך כדי, וגם אם הדף נסגר הן לא הולכות לאיבוד. בסוף לוחצים "סיום, לשמור" למטה.</p>
 <div id="g"></div>
 <div class="bar"><button class="btn" onclick="save()">סיום, לשמור</button> <span id="msg"></span> <span id="cnt"></span></div>
 <div id="lb" onclick="this.style.display='none'"><img id="lbi"></div>
@@ -243,7 +243,7 @@ def apply(items: list[dict], keep: dict[int, bool], private: Path = PRIVATE, mat
                 pass  # it is the child: neither a reference (blurred) nor a negative
             elif k:
                 new_refs.setdefault(person, []).append(scored[0][1].feature)
-            elif not (it.get("background") or it.get("bg_now")):  # a background photo rejected is still her
+            elif not (it.get("background") or it.get("bg_now")):  # a background photo rejected is still the child
                 new_negs.setdefault(person, []).extend(f.feature for s, f in scored if s >= 0.3)
         if k:
             kept_by_work.setdefault(it["work"], []).append(it["file"])
@@ -305,7 +305,7 @@ def main():
           + (f" (precision {100 * s['kept_sure'] / sure:.0f}%)" if sure else "")
           + f", maybe kept {s['kept_maybe']} of {s['kept_maybe'] + s['rejected_maybe']}"
           + f", background kept {s['kept_background']} of {s['kept_background'] + s['rejected_background']}"
-          + f", her but not in focus {s['not_in_focus']}; "
+          + f", the child but not in focus {s['not_in_focus']}; "
           f"references +{s['references_added']}, not-this-child faces +{s['negatives_added']}")
     print("NEXT: upload sends only the kept photos")
 

@@ -1,5 +1,5 @@
 """A day with several lesson blocks: every block must come out under that day
-(bug 2026-12-14: a Tuesday with four blocks came out as only one item)."""
+(a busy day with several blocks must keep every item)."""
 import _isolate  # noqa: F401  (fake home and data folder; first, before any script)
 import ctypes
 import sys
@@ -39,8 +39,8 @@ class TestDayColumns(unittest.TestCase):
         cells = [(100, 540, "Sunday"), (100, 528, "13/12"), (350, 540, "Monday"), (350, 528, "14/12"),
                  (600, 540, "Tuesday"), (600, 528, "15/12"),
                  (100, 480, "Sunday lesson bring library bag")]
-        tuesday = ["Hebrew: Kesem 2, folder", "homework questions 77-78",
-                   "Hebrew Dana red notebook", "Creative thinking", "Road safety yellow notebook"]
+        tuesday = ["Reading: book A, folder", "worksheet page 3",
+                   "Language green notebook", "Art lesson", "Music orange notebook"]
         for k, t in enumerate(tuesday):
             cells.append((580, 480 - 60 * k, t))
         cells.append((350, 300, "Monday math blue notebook"))

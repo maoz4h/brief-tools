@@ -157,12 +157,10 @@ def scores_by_person(faces: list[Face], refs: dict[str, np.ndarray], negs: dict 
             for p in refs}
 
 
-# Upload only photos where the child is a main subject (the focus rule, 2026-12-14,
-# set from a first real round of 50 uploads where the parent kept 5; it replaced
-# "if not sure, upload"). On those photos it kept all 5 kept ones and would have
-# dropped 29 of the 42 deleted ones. Re-measure with evaluate.py for a new family.
+# Upload only photos where the child is a main subject of the photo (the focus rule).
+# These are starting values; tune them per family with evaluate.py.
 MIN_FACE_FRAC = 0.015  # narrower than this share of the photo width: clearly background
-SIZE_MIN = 0.60        # her face at least 60% the size (area) of the biggest face ...
+SIZE_MIN = 0.60        # the child's face at least 60% the size (area) of the biggest face ...
 SHARP_MIN = 0.55       # ... and at least 55% as sharp as the sharpest face
 
 

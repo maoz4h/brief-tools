@@ -56,10 +56,10 @@ class TestHousekeeping(unittest.TestCase):
 
     def outbox(self):
         box = self.t / "outbox"
-        (box / "גן החמניות" / "maybe").mkdir(parents=True, exist_ok=True)
-        (box / "גן החמניות" / "up.jpg").write_bytes(b"uploaded")
-        (box / "גן החמניות" / "never.jpg").write_bytes(b"never uploaded")
-        (box / "גן החמניות" / "maybe" / "m.jpg").write_bytes(b"maybe")
+        (box / "גן א" / "maybe").mkdir(parents=True, exist_ok=True)
+        (box / "גן א" / "up.jpg").write_bytes(b"uploaded")
+        (box / "גן א" / "never.jpg").write_bytes(b"never uploaded")
+        (box / "גן א" / "maybe" / "m.jpg").write_bytes(b"maybe")
         return box
 
     LATER = 13 * 3600
@@ -68,30 +68,30 @@ class TestHousekeeping(unittest.TestCase):
         for mode in ("upload-then-delete", "keep", "both"):
             box = self.outbox()
             r = hk.clean_outbox(box, now=time.time(), cfg={"photos": mode},
-                                uploaded={hk._sha(box / "גן החמניות" / "up.jpg")}, keep_root=self.t / "Pictures")
+                                uploaded={hk._sha(box / "גן א" / "up.jpg")}, keep_root=self.t / "Pictures")
             self.assertEqual(r, {"deleted": 0, "moved": 0}, mode)
-            self.assertTrue((box / "גן החמניות" / "never.jpg").exists())
+            self.assertTrue((box / "גן א" / "never.jpg").exists())
 
     def test_outbox_upload_then_delete_removes_only_uploaded(self):
         box = self.outbox()
-        up = hk._sha(box / "גן החמניות" / "up.jpg")
+        up = hk._sha(box / "גן א" / "up.jpg")
         r = hk.clean_outbox(box, now=time.time() + self.LATER, cfg={"photos": "upload-then-delete"},
                             uploaded={up}, keep_root=self.t / "Pictures")
         self.assertEqual(r, {"deleted": 1, "moved": 0})
-        self.assertFalse((box / "גן החמניות" / "up.jpg").exists())
-        self.assertTrue((box / "גן החמניות" / "never.jpg").exists())       # never uploaded: never deleted
-        self.assertTrue((box / "גן החמניות" / "maybe" / "m.jpg").exists())
+        self.assertFalse((box / "גן א" / "up.jpg").exists())
+        self.assertTrue((box / "גן א" / "never.jpg").exists())       # never uploaded: never deleted
+        self.assertTrue((box / "גן א" / "maybe" / "m.jpg").exists())
         self.assertFalse((self.t / "Pictures").exists())
 
     def _moved(self, cfg):
         box = self.outbox()
         keep = self.t / "Pictures" / "group-digest"
         r = hk.clean_outbox(box, now=time.time() + self.LATER, cfg=cfg,
-                            uploaded={hk._sha(box / "גן החמניות" / "up.jpg")}, keep_root=keep)
+                            uploaded={hk._sha(box / "גן א" / "up.jpg")}, keep_root=keep)
         self.assertEqual(r, {"deleted": 0, "moved": 3})
         self.assertEqual(list(box.iterdir()), [])
         for f in ("up.jpg", "never.jpg", "maybe/m.jpg"):
-            self.assertTrue((keep / "גן החמניות" / f).is_file(), f)
+            self.assertTrue((keep / "גן א" / f).is_file(), f)
         return keep
 
     def test_outbox_keep_moves_everything_to_the_photos_folder(self):
@@ -105,12 +105,12 @@ class TestHousekeeping(unittest.TestCase):
 
     def test_outbox_move_never_overwrites(self):
         keep = self.t / "Pictures" / "group-digest"
-        (keep / "גן החמניות").mkdir(parents=True)
-        (keep / "גן החמניות" / "never.jpg").write_bytes(b"older photo")
+        (keep / "גן א").mkdir(parents=True)
+        (keep / "גן א" / "never.jpg").write_bytes(b"older photo")
         box = self.outbox()
         hk.clean_outbox(box, now=time.time() + self.LATER, cfg={"photos": "keep"}, keep_root=keep)
-        self.assertEqual((keep / "גן החמניות" / "never.jpg").read_bytes(), b"older photo")
-        self.assertEqual((keep / "גן החמניות" / "never~1.jpg").read_bytes(), b"never uploaded")
+        self.assertEqual((keep / "גן א" / "never.jpg").read_bytes(), b"older photo")
+        self.assertEqual((keep / "גן א" / "never~1.jpg").read_bytes(), b"never uploaded")
 
     def test_outbox_default_folder_is_in_pictures(self):
         import settings

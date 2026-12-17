@@ -80,7 +80,7 @@ class TestFormats(unittest.TestCase):
 class TestMacDesktop(unittest.TestCase):
     """WhatsApp for Mac "Export chat": iPhone style, slashes, seconds, _chat.txt."""
     RAW = (
-        "[14/12/2026, 08:01:33] גן החמניות: \u200eההודעות והשיחות מוצפנות מקצה לקצה.\n"
+        "[14/12/2026, 08:01:33] גן א: \u200eההודעות והשיחות מוצפנות מקצה לקצה.\n"
         "[14/12/2026, 08:02:10] הגננת: ביום ראשון 21/12 אין גן\n"
         "נא לאסוף ב-12:00 ביום שישי\n"
         "\u200e[14/12/2026, 12:10:05] הגננת: \u200e<attached: 00000005-PHOTO-2026-12-14-12-10-05.jpg>\n"

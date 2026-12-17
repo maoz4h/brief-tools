@@ -72,7 +72,7 @@ class TestApply(unittest.TestCase):
         self.assertEqual(res["maybe_files"], [])
         self.assertEqual(len(np.load(t / "refs-extra" / "older.npy")), 3)
         negs = np.load(t / "negatives" / "older.npy")
-        self.assertEqual(len(negs), 1)  # only b's face that resembled her, not the unrelated one
+        self.assertEqual(len(negs), 1)  # only b's face that resembled the child, not the unrelated one
 
     def test_negative_vetoes_a_lookalike(self):
         refs = {"older": np.stack([unit([1, 0, 0])])}

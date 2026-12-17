@@ -106,7 +106,7 @@ class TestNightly(unittest.TestCase):
 
     def test_full_group(self):
         wa = FakeWA(groups={"גן": ROWS})
-        rc = wa_run.nightly(wa, {"wa_groups": {"גן": "גן החמניות", "missing": "M"}, "auto_upload": "yes"})
+        rc = wa_run.nightly(wa, {"wa_groups": {"גן": "גן א", "missing": "M"}, "auto_upload": "yes"})
         self.assertEqual(rc, 0)
         self.assertEqual(self.calls, ["prepare", "photos", "upload", "finish"])
         kinds = sorted(it["type"] for it in notices.load())

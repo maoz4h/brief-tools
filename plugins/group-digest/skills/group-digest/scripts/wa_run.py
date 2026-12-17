@@ -1,4 +1,4 @@
-"""Nightly WhatsApp Web run (design: Brief docs/plans/2026-12-14-whatsapp-groups-reader-design.md).
+"""Nightly WhatsApp Web run.
 
   wa_run.py link        once: opens WhatsApp Web visibly so the user scans the QR himself
   wa_run.py [--dry]     read the listed groups since the last run and feed group-digest

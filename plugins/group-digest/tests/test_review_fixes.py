@@ -126,12 +126,12 @@ class StatusOnOtherState(unittest.TestCase):
         (st / "notice-labels.json").write_text(json.dumps([{"group": "g"}]))
         (st / "deletion-labels.json").write_text("[]")
         (st / "albums.json").write_text(json.dumps({"https://photos.google.com/share/a": {"ids": []}}))
-        (st / "gan-hachamaniyot.json").write_text(json.dumps({"group": "גן החמניות", "last": "2026-12-16T08:30:00"}))
+        (st / "gan-a.json").write_text(json.dumps({"group": "גן א", "last": "2026-12-16T08:30:00"}))
         code, out = cli("digest.py", "status", env={"GROUP_DIGEST_DATA": str(data)})
         self.assertEqual(code, 0, out)
         self.assertNotIn("Traceback", out)
         groups = [l for l in out.splitlines() if l.startswith("GROUP:")]
-        self.assertEqual(groups, ["GROUP: גן החמניות read up to 2026-12-16 08:30"])
+        self.assertEqual(groups, ["GROUP: גן א read up to 2026-12-16 08:30"])
 
 
 class MorningClosesWhatItShowed(unittest.TestCase):
