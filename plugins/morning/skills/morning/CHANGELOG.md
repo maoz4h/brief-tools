@@ -2,6 +2,9 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-17 (1.1.1)
+The "Brief updated without you" count now covers only the time since your last Morning, also on your first one.
+
 ## 2026-12-17
 Morning now shows your dated reminders and queue items, puts urgent things first, counts what shipped since the last Morning to the minute, and shows each update line only once.
 - New optional settings in `config/morning.md` (your file still works without them): `Leave out` words no section shows, a `Push log` and `Log` file, `Reminders from` files, a `State` path, and a `Waiting PR` that goes first once it has waited a few days. A local section can say `- First: yes` or `- Filters: <tool>`. Run `/morning:setup` to add any of them.
