@@ -2,6 +2,10 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-17 (1.1.2)
+A reminder written as "<date> ... in that Morning, remind me" now comes due on that date, a tool's second update on the same day still shows once, and you can choose to see every inbox follow-up in Morning.
+- Optional: add `- Inbox follow-ups: all` to `config/morning.md` to see follow-ups marked waiting too (default: only those to nudge or answered). Still format 1.
+
 ## 2026-12-17 (1.1.1)
 The "Brief updated without you" count now covers only the time since your last Morning, also on your first one.
 

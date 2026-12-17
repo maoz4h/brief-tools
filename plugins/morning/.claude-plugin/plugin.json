@@ -1,6 +1,6 @@
 {
   "name": "morning",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Your daily brief in one chat message: what shipped, what each of your Brief tools found, checks that came due, and what is waiting on you. Each installed tool brings its own section; your settings stay in your Brief.",
   "license": "MIT",
   "author": { "name": "brief-tools" },

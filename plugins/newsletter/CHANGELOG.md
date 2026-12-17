@@ -2,6 +2,10 @@
 
 Newest first. The first line under each date is what Morning shows after an update, so keep it to one plain sentence.
 
+## 2026-12-17 (0.4.1)
+On your weekly Morning, ratings go to your feedback folder however your newsletter config words that line.
+- Nothing to do.
+
 ## 2026-12-17
 On your weekly Morning, the issue's Focus items now go straight onto your worth-it to-do list (no duplicates), "add N" and "drop N" change that list, and your ratings land in your feedback folder when you have one.
 - Nothing to do. Without worth-it installed, nothing changes.

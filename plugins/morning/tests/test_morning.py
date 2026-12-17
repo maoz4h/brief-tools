@@ -293,6 +293,13 @@ class OptionalSettings(unittest.TestCase):
             problems = m.check(base.replace(good, bad))
             self.assertTrue(any(p.startswith(key) for p in problems), (key, problems))
 
+    def test_inbox_follow_ups_must_be_all_or_marked(self):
+        base = read("format-1.md")
+        for good in ("all", "marked", "All"):
+            self.assertEqual(m.check(base.replace("## Local sections", "- Inbox follow-ups: %s\n\n## Local sections" % good, 1)), [])
+        bad = m.check(base.replace("## Local sections", "- Inbox follow-ups: some\n\n## Local sections", 1))
+        self.assertTrue(any("Inbox follow-ups" in p for p in bad))
+
     def test_first_must_be_a_known_value(self):
         problems = m.check(read("format-1-optional.md").replace("- First: yes", "- First: always"))
         self.assertTrue(any("Repo checks" in p and "First" in p for p in problems))
@@ -421,6 +428,24 @@ class Updates(unittest.TestCase):
             self.assertIn("shown kestrel 2026-12-17", text)
             self.assertEqual(run(["updates", "--state", state, "--plugins", plugins]), "")
 
+    def test_a_second_release_on_the_same_day_shows_once(self):
+        # Two releases on one day: a Morning between them recorded the date, and the second never showed.
+        state = m.write_state(at(D(2026, 12, 17)), m.newest_shown("", self.installed))
+        self.assertIn("shown kestrel 2026-12-17 1", state)
+        root = os.path.join(self.tmp.name, "k")
+        with open(os.path.join(root, "CHANGELOG.md"), "w", encoding="utf-8") as f:
+            f.write(LOG.replace("## 2026-12-17\n", "## 2026-12-17 (1.0.1)\nKestrel now does C.\n\n## 2026-12-17\n", 1))
+        self.assertEqual(m.updates(state, self.installed), [("kestrel", D(2026, 12, 17), "Kestrel now does C.")])
+        state = m.write_state(at(D(2026, 12, 18)), m.newest_shown(state, self.installed))
+        self.assertIn("shown kestrel 2026-12-17 2", state)
+        self.assertEqual(m.updates(state, self.installed), [])
+
+    def test_an_old_shown_line_without_a_count_still_hides_that_day(self):
+        root = os.path.join(self.tmp.name, "k")
+        with open(os.path.join(root, "CHANGELOG.md"), "w", encoding="utf-8") as f:
+            f.write(LOG.replace("## 2026-12-17\n", "## 2026-12-17 (1.0.1)\nKestrel now does C.\n\n## 2026-12-17\n", 1))
+        self.assertEqual(m.updates("2026-12-17\nshown kestrel 2026-12-17\nshown wren 2026-12-17\n", self.installed), [])
+
     def test_a_changelog_symlinked_outside_is_ignored(self):
         t = self.tmp.name
         outside = os.path.join(t, "outside.md")
@@ -514,6 +539,16 @@ class Due(unittest.TestCase):
         self.assertEqual(r("garden note, reminder Sunday 2026-12-27"), ["2026-12-27"])
         self.assertEqual(r("Kestrel: check again 2026-12-23, then decide"), ["2026-12-23"])
         self.assertEqual(r("send the form by 2027-01-04"), ["2027-01-04"])
+        self.assertEqual(r("keys rotated 2026-12-01 by Dana (2026-12-02)"), [])
+
+    def test_a_date_the_line_calls_that_morning_counts(self):
+        # Found on a real queue: '<thing> is <date> (...): in that Morning, remind ...' never came due.
+        r = m._reminder_dates
+        self.assertEqual(r("- Wren review is 2026-12-20 (see projects/wren/): in that Morning, remind Dana"),
+                         ["2026-12-20"])
+        self.assertEqual(r("Kestrel demo 2026-12-21; on that day ask about the slides"), ["2026-12-21"])
+        # A sentence between them breaks the link, and past facts stay history.
+        self.assertEqual(r("Wren signed 2026-12-01. Next week, in that Morning, ask again"), [])
         self.assertEqual(r("keys rotated 2026-12-01 by Dana (2026-12-02)"), [])
 
     def test_a_quoted_date_before_a_colon_is_history(self):
@@ -633,6 +668,29 @@ class ThisRepo(unittest.TestCase):
         self.assertIn("job-scout", expected)  # the walk really sees this repo's plugins
         found = m.installed_sections(json.dumps({"version": 2, "plugins": installed}))
         self.assertEqual(found, expected)
+
+
+class SectionFiles(unittest.TestCase):
+    """The sections other plugins bring keep the settings Morning's config gives them."""
+
+    def section(self, name):
+        path = os.path.join(HERE, "..", "..", name, "morning.md")
+        return open(path, encoding="utf-8").read()
+
+    def test_inbox_zero_reads_the_follow_ups_setting(self):
+        text = self.section("inbox-zero")
+        self.assertIn("Inbox follow-ups", text)
+        self.assertIn("waiting", text)
+        self.assertIn("Leave out", text)
+
+    def test_newsletter_writes_ratings_only_where_its_config_says(self):
+        text = self.section("newsletter")
+        self.assertIn("feedback folder", text)
+        self.assertIn("Ratings arrive", text)
+
+    def test_setup_offers_the_follow_ups_setting(self):
+        text = open(os.path.join(HERE, "..", "commands", "setup.md"), encoding="utf-8").read()
+        self.assertIn("Inbox follow-ups", text)
 
 
 if __name__ == "__main__":

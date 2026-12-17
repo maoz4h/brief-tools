@@ -2,6 +2,10 @@
 
 Newest first. The first line under each date is what Morning shows after an update, so keep it to one plain sentence.
 
+## 2026-12-17 (0.2.2)
+In Morning, you can see every follow-up, the ones still waiting too, with `- Inbox follow-ups: all` in your Morning settings.
+- Nothing to do unless you want them all.
+
 ## 2026-12-17
 In Morning, follow-ups show whether your memory file's heading is "Follow-up" or "Follow Up", items without a Gmail link get a search link or say they have none, and your Morning's "Leave out" words are honored.
 - Nothing to do.

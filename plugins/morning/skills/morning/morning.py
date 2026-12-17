@@ -6,7 +6,8 @@
         <date> is the day of the last Morning, <ISO time> the moment it ran (count what shipped from then);
         --force (the person asked for Morning again) never skips
   morning.py done [--state <file>] [--config ...] [--plugins <installed_plugins.json>] [--now <ISO time>]
-        records now as the last Morning, and every installed plugin's newest CHANGELOG date as shown
+        records now as the last Morning, and every installed plugin's newest CHANGELOG date (and how many
+        entries it has) as shown
   morning.py updates [--state <file>] [--config ...] [--plugins <installed_plugins.json>]
         prints "update <plugin> <date> <line>" for each CHANGELOG entry not shown in an earlier Morning
   morning.py check-config <config/morning.md>
@@ -44,6 +45,7 @@ DEFAULT_STATE = "~/.local/state/brief-morning-date"
 DEFAULT_LOG = "log.md"
 DEFAULT_REMINDERS = ["queue.md", "CONTEXT.md"]
 DEFAULT_PR_DAYS = 3
+FOLLOW_UPS = ("all", "marked")  # inbox-zero's section: every follow-up, or only those marked nudge or answered
 
 
 def _date(s):
@@ -59,9 +61,11 @@ def _midnight(day, like):
 
 
 def read_state(text):
-    """(last date or None, last moment or None, {plugin: last shown CHANGELOG date}).
+    """(last date or None, last moment or None, {plugin: (last shown CHANGELOG date, entries on that date or None)}).
     Line 1 is the date (the first Morning versions wrote only that, and other tools may read it), an
-    "at <ISO time>" line the moment it ran, and "shown <plugin> <date>" lines the updates already shown."""
+    "at <ISO time>" line the moment it ran, and "shown <plugin> <date> [<n>]" lines the updates already shown:
+    n is how many entries that date had then, so a second release on the same day still shows once. A line
+    without n (written by 1.1.0 and 1.1.1) counts every entry on that date as shown."""
     lines = (text or "").splitlines()
     last, moment, shown = None, None, {}
     if lines and lines[0].strip():
@@ -76,9 +80,10 @@ def read_state(text):
                 moment = dt.datetime.fromisoformat(parts[1])
             except ValueError:
                 moment = None
-        elif len(parts) == 3 and parts[0] == "shown" and re.fullmatch(r"[\w.-]+", parts[1]):
+        elif len(parts) in (3, 4) and parts[0] == "shown" and re.fullmatch(r"[\w.-]+", parts[1]):
             try:
-                shown[parts[1]] = _date(parts[2])
+                n = int(parts[3]) if len(parts) == 4 else None
+                shown[parts[1]] = (_date(parts[2]), n)
             except ValueError:
                 pass
     if moment is not None and (moment.tzinfo is None or last is None or moment.date() != last):
@@ -121,7 +126,9 @@ def looks_like_state(path):
 def write_state(now, shown):
     now = _local(now)
     out = [now.date().isoformat(), "at " + now.isoformat(timespec="seconds")]
-    out += ["shown %s %s" % (k, shown[k].isoformat()) for k in sorted(shown)]
+    for k in sorted(shown):
+        d, n = shown[k]
+        out.append("shown %s %s" % (k, d.isoformat()) + ("" if n is None else " %d" % n))
     return "\n".join(out) + "\n"
 
 
@@ -192,6 +199,9 @@ def check(text):
     v = field(text, "Reminders from")
     if v is not None and not all(_brief_path(p.strip()) for p in v.split(",") if p.strip()):
         problems.append("Reminders from must list files inside your Brief, comma separated")
+    v = field(text, "Inbox follow-ups")
+    if v is not None and v.strip().lower() not in FOLLOW_UPS:
+        problems.append("Inbox follow-ups must be all or marked")
     v = field(text, "State")
     if v is not None and not v.startswith(("~/", "/")):
         problems.append("State must be a full path, like " + DEFAULT_STATE)
@@ -357,11 +367,17 @@ def _changelogs(plugins_text):
 
 def updates(state_text, plugins_text):
     """[(plugin, date, line)] not shown yet: entries newer than the last one shown for that plugin; for a plugin
-    never shown before, only its newest entry. Several entries on one date show only the first."""
+    never shown before, only its newest entry. Several entries on one date show only the first; a date already
+    shown shows again when it has more entries than it had then (a second release that day)."""
     _, _, shown = read_state(state_text)
     out = []
     for name, entries in sorted(_changelogs(plugins_text).items()):
-        new = [e for e in entries if e[0] > shown[name]] if name in shown else entries[:1]
+        if name in shown:
+            last, n = shown[name]
+            same_day = [e for e in entries if e[0] == last]
+            new = [e for e in entries if e[0] > last or (e[0] == last and n is not None and len(same_day) > n)]
+        else:
+            new = entries[:1]
         firsts = {}
         for d, line in new:
             firsts.setdefault(d, line)
@@ -372,7 +388,9 @@ def updates(state_text, plugins_text):
 def newest_shown(state_text, plugins_text):
     _, _, shown = read_state(state_text)
     for name, entries in _changelogs(plugins_text).items():
-        shown[name] = max(entries[0][0], shown.get(name, entries[0][0]))
+        newest = entries[0][0]
+        if name not in shown or newest >= shown[name][0]:
+            shown[name] = (newest, sum(1 for e in entries if e[0] == newest))
     return shown
 
 
@@ -437,6 +455,7 @@ _DATE = re.compile(r"(?<![\d-])(\d{4}-\d{1,2}-\d{1,2})(?!\d)")
 _FILLER = r"(?:\s+(?:on|the|at|about|around|again|mon|tue|wed|thu|fri|sat|sun)[a-z]*)*"
 _CUE = re.compile(r"\b(?:remind(?:er|ers|s)?|check(?:\s+again)?|due|by|until|follow[- ]?ups?|deadline|"
                   r"renew(?:s|al)?|expires?|ends?|ask)" + _FILLER + r"[\s:,]+$", re.I)
+_THAT_DAY = re.compile(r"[^.!?]{0,100}?\b(?:in|on)\s+that\s+(?:morning|day)\b", re.I)
 _SKIP_HEADING = re.compile(r"^#{1,6}\s*(done|closed)\b", re.I)
 
 
@@ -444,7 +463,8 @@ def _reminder_dates(line):
     """The dates in a line that are reminders, not history: a list line that starts with a date
     ('- 2026-12-27: ...'), a date that starts a sentence before a colon ('. 2026-12-30: ...', but not a
     quote's '(Dana 2026-12-01: ...'), a date followed by 'Morning'
-    ('in the 2027-01-03 Morning'), or a date right after a cue word ('check 2026-12-23', 'by 2027-01-04',
+    ('in the 2027-01-03 Morning'), a date the same sentence then calls "that Morning" or "that day"
+    ('review is 2026-12-20 (...): in that Morning, remind ...'), or a date right after a cue word ('check 2026-12-23', 'by 2027-01-04',
     'renews on 2026-12-30', 'reminder Sunday 2026-12-27'). The '(YYYY-MM-DD)' every Brief line ends with,
     and dates in plain past facts ('rotated 2026-12-01'), are not reminders."""
     found = []
@@ -452,7 +472,8 @@ def _reminder_dates(line):
         before, after = line[:m.start()], line[m.end():]
         starts = re.fullmatch(r"\s*[-*]\s*(?:\*\*)?", before) is not None
         clause = starts or re.search(r"[.;!?]\s+$", before) is not None
-        if starts or (clause and re.match(r"\s*:", after)) or re.match(r"\s+morning\b", after, re.I) or _CUE.search(before[-60:]):
+        if starts or (clause and re.match(r"\s*:", after)) or re.match(r"\s+morning\b", after, re.I) or _THAT_DAY.match(after) \
+                or _CUE.search(before[-60:]):
             found.append(m.group(1))
     return found
 
