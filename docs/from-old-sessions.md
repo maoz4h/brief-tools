@@ -181,3 +181,10 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Setup now says to unload the old job before writing `Also forget tags`.
 - quality: a bare `repo#N` no longer matches when another owner precedes it (`other/repo#N`).
 - Decision (coordinator, 2026-12-17): while the old backup still runs, `check` prints it as a `NOTE:` after `OK` (exit 0) for the first 14 days after safety-net's oldest snapshot (status key `old-since`), then as a PROBLEM. A failed listing (`old-backup=unchecked`) stays a PROBLEM.
+
+## 2026-12-17: safety-net 1.1.1, old backup looked stopped on the first run
+- Found on the first real 1.1.0 run: the only safety-net snapshot was the one just made, so every old-tag snapshot (last night's too) was older than "our oldest" and the old job looked stopped while it still ran nightly. The merged `--group-by host` forget with keep-daily then removed the old backup's same-day snapshot.
+- Decision: the old backup counts as stopped only when safety-net has at least 2 snapshots and the newest old-tag snapshot is at least 3 days older than both safety-net's newest snapshot and now. The coordinator's brief said "older than the oldest safety-net snapshot by 3 days"; that was read as the newest one, because with the oldest a normal switch (old job unloaded the day safety-net starts) would never merge and the 14-day note would turn into a problem for a backup that did stop. Its own explanation ("skipped at least 3 nights while safety-net was running") matches the newest.
+- No old-tag snapshots at all still merges (once there are 2 of ours): there is nothing of the old backup to lose.
+- Known limit: an old job that runs less often than every 3 days (weekly) would look stopped between its runs. Not handled; nobody has one.
+- Where it stopped: PR open, not merged.

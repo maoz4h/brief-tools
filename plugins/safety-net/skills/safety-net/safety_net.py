@@ -476,9 +476,15 @@ def oldest_ours(snapshots_json):
     return min(times).date().isoformat() if times else None
 
 
-def old_job_stopped(snapshots_json, others):
-    """True only when there is a snapshot of ours and no snapshot with one of the other tags is newer than our
-    oldest one: the old backup has stopped. Anything unreadable counts as still running (nothing is merged)."""
+STOPPED_AFTER = dt.timedelta(days=3)  # nights the old job must skip while safety-net runs
+
+
+def old_job_stopped(snapshots_json, others, now):
+    """True only when the old backup has clearly stopped: we have at least 2 snapshots of our own, and the
+    newest snapshot with one of the other tags is at least 3 days older than both our newest snapshot and now,
+    so safety-net kept running for 3 nights the old job skipped. Comparing with our oldest snapshot is not
+    enough: on the first run that is the snapshot just made, and every old snapshot (last night's too) is
+    older. Anything unreadable counts as still running (nothing is merged)."""
     try:
         snaps = json.loads(snapshots_json)
     except (TypeError, ValueError):
@@ -497,9 +503,14 @@ def old_job_stopped(snapshots_json, others):
         if when is None:
             return False
         (ours if mine else theirs).append(when)
-    if not ours:
+    if len(ours) < 2:
         return False
-    return all(t <= min(ours) for t in theirs)
+    if not theirs:
+        return True
+    if now.tzinfo is None:
+        now = now.astimezone()
+    newest_old = max(theirs)
+    return newest_old <= max(ours) - STOPPED_AFTER and newest_old <= now - STOPPED_AFTER
 
 
 # ---------- settings copy ----------
@@ -872,7 +883,7 @@ def run_backup(text, home, dirs, restic="restic", now=None, base_env=None):
                 scode, listing = _capture(snapshots_command(text, restic), env, log)
                 if scode != 0:
                     extra["old-backup"] = "unchecked"
-                elif old_job_stopped(listing, others):
+                elif old_job_stopped(listing, others, now):
                     merge = True
                 else:
                     extra["old-backup"] = "running"

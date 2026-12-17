@@ -449,6 +449,20 @@ class Backup(Home):
         self.assertEqual(cmd[cmd.index("nightly") - 1], "--tag")
         self.assertNotIn("old-backup", self.status())
 
+    def test_first_run_never_merges_though_the_old_job_ran_before_it(self):
+        # Seen live: the only safety-net snapshot was the one just made (12:50), the old job ran at 02:37 the
+        # same night and every night before, so every old snapshot was older than ours and it looked stopped.
+        self.with_old_tag()
+        snap = lambda tag, when: {"time": when, "tags": [tag], "hostname": "dana-mac"}
+        nightly = [snap("nightly", "2026-12-%02dT02:37:00+02:00" % d) for d in range(1, 18)]
+        self.fake_restic(0, snapshots=json.dumps(nightly + [snap("safety-net", "2026-12-17T12:50:00+02:00")]))
+        self.cli("backup", "--config", self.config)
+        cmd = self.forget_call()
+        self.assertNotIn("--group-by", cmd)
+        self.assertNotIn("nightly", cmd)
+        self.assertIn("old-backup=running", self.status())
+        self.assertIn("old-since=2026-12-17", self.status())
+
     def test_snapshots_failing_takes_the_safe_path(self):
         self.with_old_tag()
         self.fake_restic(0, snapshots="", snapshots_code=1)
@@ -897,16 +911,56 @@ class ForgetTags(unittest.TestCase):
     def snap(self, tag, when):
         return {"time": when, "tags": [tag], "hostname": "dana-mac"}
 
+    NOW = dt.datetime(2026, 12, 17, 12, 55, tzinfo=dt.timezone(dt.timedelta(hours=2)))
+
     def test_old_job_stopped_only_when_no_newer_old_snapshot(self):
         ours = [self.snap("safety-net", "2026-12-10T02:30:01.123456789+02:00"),
                 self.snap("safety-net", "2026-12-17T02:30:00+02:00")]
         stopped = json.dumps(ours + [self.snap("nightly", "2026-12-01T02:30:05.5Z")])
         running = json.dumps(ours + [self.snap("nightly", "2026-12-17T00:31:00Z")])
-        self.assertTrue(s.old_job_stopped(stopped, ["nightly"]))
-        self.assertFalse(s.old_job_stopped(running, ["nightly"]))
+        self.assertTrue(s.old_job_stopped(stopped, ["nightly"], self.NOW))
+        self.assertFalse(s.old_job_stopped(running, ["nightly"], self.NOW))
         for bad in ("", "not json", "{}", json.dumps([self.snap("nightly", "2026-12-01T00:00:00Z")]),
                     json.dumps(ours + [self.snap("nightly", "someday")])):
-            self.assertFalse(s.old_job_stopped(bad, ["nightly"]), bad)
+            self.assertFalse(s.old_job_stopped(bad, ["nightly"], self.NOW), bad)
+
+    def nightly(self, tag, first, last, hour="02:37"):
+        return [self.snap(tag, "2026-12-%02dT%s:00+02:00" % (d, hour)) for d in range(first, last + 1)]
+
+    def test_first_run_is_never_a_stop(self):
+        # The live case: one safety-net snapshot (just made), the old job ran every night including today.
+        listing = self.nightly("nightly", 1, 17) + [self.snap("safety-net", "2026-12-17T12:50:00+02:00")]
+        self.assertFalse(s.old_job_stopped(json.dumps(listing), ["nightly"], self.NOW))
+
+    def test_one_snapshot_of_ours_never_merges_even_if_the_old_job_stopped_long_ago(self):
+        listing = self.nightly("nightly", 1, 3) + [self.snap("safety-net", "2026-12-17T12:50:00+02:00")]
+        self.assertFalse(s.old_job_stopped(json.dumps(listing), ["nightly"], self.NOW))
+
+    def test_old_job_ran_last_night_is_running(self):
+        listing = self.nightly("nightly", 1, 17) + self.nightly("safety-net", 12, 17, "03:30")
+        self.assertFalse(s.old_job_stopped(json.dumps(listing), ["nightly"], self.NOW))
+
+    def test_two_silent_nights_are_not_enough(self):
+        listing = self.nightly("nightly", 1, 15) + self.nightly("safety-net", 12, 17, "03:30")
+        self.assertFalse(s.old_job_stopped(json.dumps(listing), ["nightly"], self.NOW))
+
+    def test_old_job_silent_four_nights_while_safety_net_ran_is_stopped(self):
+        listing = self.nightly("nightly", 1, 13) + self.nightly("safety-net", 10, 17, "03:30")
+        self.assertTrue(s.old_job_stopped(json.dumps(listing), ["nightly"], self.NOW))
+
+    def test_silent_but_safety_net_did_not_run_since_is_not_a_stop(self):
+        # Neither job ran for days (the Mac was off): nothing shows the old job stopped.
+        listing = self.nightly("nightly", 1, 10) + self.nightly("safety-net", 8, 10, "03:30")
+        self.assertFalse(s.old_job_stopped(json.dumps(listing), ["nightly"], self.NOW))
+
+    def test_an_old_snapshot_in_the_future_is_running(self):
+        listing = self.nightly("nightly", 1, 5) + self.nightly("safety-net", 8, 17, "03:30") + \
+            [self.snap("nightly", "2026-12-20T02:37:00+02:00")]
+        self.assertFalse(s.old_job_stopped(json.dumps(listing), ["nightly"], self.NOW))
+
+    def test_a_naive_now_is_read_as_local_time(self):
+        listing = self.nightly("nightly", 1, 13) + self.nightly("safety-net", 10, 17, "03:30")
+        self.assertTrue(s.old_job_stopped(json.dumps(listing), ["nightly"], dt.datetime(2026, 12, 18, 12, 0)))
 
     def test_bad_tags_are_named(self):
         for bad in ("--prune", "night ly", "a;b"):
