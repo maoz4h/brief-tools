@@ -603,11 +603,20 @@ def main(argv):
         if blocking:
             print("NOT MOVED: write each missing item first, and name any item you wrote on the hq: done line")
             return 1
-        target = os.path.join(os.path.dirname(note), "done", os.path.basename(note))
+        done_dir = os.path.join(os.path.dirname(note), "done")
+        if os.path.islink(done_dir) or (os.path.lexists(done_dir) and not os.path.isdir(done_dir)):
+            print("NOT MOVED: done/ is a link or not a folder")
+            return 2
+        target = os.path.join(done_dir, os.path.basename(note))
         if os.path.lexists(target):
             print("NOT MOVED: done/%s already exists" % os.path.basename(note))
             return 1
-        os.makedirs(os.path.dirname(target), exist_ok=True)
+        if not os.path.isdir(done_dir):
+            os.mkdir(done_dir)
+        expected = os.path.realpath(os.path.join(brief, _opt(argv, "--outbox"), "done"))
+        if os.path.islink(done_dir) or os.path.realpath(done_dir) != expected or not _inside(brief, done_dir):
+            print("NOT MOVED: done/ is not inside the Brief's outbox")
+            return 2
         os.rename(note, target)
         print("moved done/%s" % os.path.basename(note))
         return 0

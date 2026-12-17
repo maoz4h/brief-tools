@@ -146,6 +146,16 @@ class Outbox(unittest.TestCase):
         self.assertEqual(run("outbox-done", os.path.join(self.brief, "CONTEXT.md"), "--brief", self.brief, "--outbox", "outbox")[0], 2)
         self.assertEqual(run("outbox-done", self.note, "--brief", self.brief, "--outbox", "../outbox")[0], 2)
 
+    def test_a_symlinked_done_folder_is_refused(self):
+        with open(os.path.join(self.brief, "projects", "kestrel.md"), "a", encoding="utf-8") as f:
+            f.write("- Pricing page: the paywall test ends Thursday (2026-12-16)\n")
+        elsewhere = os.path.join(self.tmp.name, "elsewhere")
+        os.makedirs(elsewhere)
+        os.symlink(elsewhere, os.path.join(self.brief, "outbox", "done"))
+        self.assertEqual(run("outbox-done", self.note, "--brief", self.brief, "--outbox", "outbox")[0], 2)
+        self.assertTrue(os.path.isfile(self.note))
+        self.assertEqual(os.listdir(elsewhere), [])
+
     def test_an_existing_done_file_is_never_overwritten(self):
         with open(os.path.join(self.brief, "projects", "kestrel.md"), "a", encoding="utf-8") as f:
             f.write("- Pricing page: the paywall test ends Thursday (2026-12-16)\n")
