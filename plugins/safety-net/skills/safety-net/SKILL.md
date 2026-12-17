@@ -18,7 +18,7 @@ The helper is `${CLAUDE_PLUGIN_ROOT}/skills/safety-net/safety_net.py` (run it wi
 - **Quiet.** A check that finds the backup fine says nothing.
 
 ## 1. Is the backup OK?
-Run `safety_net.py check --config <config/safety-net.md>`. With `Alert after: <n>` in the config and `hq` installed, the nightly run itself sends one line to the person's phone through hq's notify script after n failed nights in a row (the token stays in their keychain; the status line records `alert=sent`, `no-token`, `failed` or `no-hq`). `OK`: say it in one line ("Last backup <time>, fine.") only when the person asked; otherwise nothing. Each `PROBLEM:` line: say it with its fix (see `heartbeat.md` in this plugin). "Back up now" runs `safety_net.py backup --config <config>` (it can take a while; show the status line it prints).
+Run `safety_net.py check --config <config/safety-net.md>`. With `Alert after: <n>` in the config and `hq` installed, the nightly run itself sends one line to the person's phone through hq's notify script after n failed nights in a row (the token stays in their keychain; the status line records `alert=sent`, `no-token`, `failed` or `no-hq`). `OK` (with any `NOTE:` lines after it, which are not problems): say it in one line ("Last backup <time>, fine.") only when the person asked; otherwise nothing. Each `PROBLEM:` line: say it with its fix (see `heartbeat.md` in this plugin). "Back up now" runs `safety_net.py backup --config <config>` (it can take a while; show the status line it prints).
 
 ## 2. The portability drill (`Drill` in the config, monthly, or only in the months it names)
 Run `safety_net.py drill-due --config <config> --brief <Brief folder>`. Run the drill when it prints `due ...`, or when the person asks.

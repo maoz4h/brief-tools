@@ -464,6 +464,18 @@ def _snapshot_time(raw):
         return None
 
 
+def oldest_ours(snapshots_json):
+    """The date (YYYY-MM-DD, in the snapshot's own time zone) of our oldest snapshot, or None."""
+    try:
+        snaps = json.loads(snapshots_json)
+    except (TypeError, ValueError):
+        return None
+    times = [_snapshot_time(x.get("time")) for x in snaps if isinstance(x, dict)
+             and isinstance(x.get("tags"), list) and TAG in x["tags"]] if isinstance(snaps, list) else []
+    times = [t for t in times if t is not None]
+    return min(times).date().isoformat() if times else None
+
+
 def old_job_stopped(snapshots_json, others):
     """True only when there is a snapshot of ours and no snapshot with one of the other tags is newer than our
     oldest one: the old backup has stopped. Anything unreadable counts as still running (nothing is merged)."""
@@ -645,6 +657,30 @@ def _file_hash(path):
         return None
 
 
+OVERLAP_DAYS = 14  # the old backup may keep running this long after our first snapshot, as a planned overlap
+
+
+def overlap_day(st, now):
+    """Which day of the planned overlap this is (1 = the day of our oldest snapshot), or None when it is over or
+    the start date is missing or unreadable."""
+    try:
+        since = dt.date.fromisoformat(st.get("old-since", ""))
+    except ValueError:
+        return None
+    day = (now.date() - since).days + 1
+    return day if 1 <= day <= OVERLAP_DAYS else None
+
+
+def notes(status_text, now):
+    """[plain notes] from the last status line: things to know that aren't problems."""
+    st = parse_status(((status_text or "").strip().splitlines() or [""])[-1])
+    day = overlap_day(st, now) if st and st.get("old-backup") == "running" else None
+    if day:
+        return ["old backup still running (day %d of a %d-day overlap); its snapshots are kept until it stops"
+                % (day, OVERLAP_DAYS)]
+    return []
+
+
 def health(text, status_text, now, plist_exists=True, copy_hash=None, own_hash=None):
     """[problem lines] for the backup; [] means OK."""
     out = []
@@ -680,8 +716,8 @@ def health(text, status_text, now, plist_exists=True, copy_hash=None, own_hash=N
         out.append("%s folders were refused: they lead outside your home folder" % st["refused"])
     if st.get("missing", "0") != "0":
         out.append("%s folders in your config don't exist" % st["missing"])
-    if st.get("old-backup") == "running":
-        out.append("old backup still running; its snapshots are kept until it stops (unload its nightly job)")
+    if st.get("old-backup") == "running" and overlap_day(st, now) is None:
+        out.append("old backup still running after %d days; unload it so old snapshots get managed" % OVERLAP_DAYS)
     elif st.get("old-backup") == "unchecked":
         out.append("couldn't list the snapshots to see whether the old backup stopped; its snapshots are kept")
     if st.get("prune") == "failed":
@@ -840,6 +876,7 @@ def run_backup(text, home, dirs, restic="restic", now=None, base_env=None):
                     merge = True
                 else:
                     extra["old-backup"] = "running"
+                    extra["old-since"] = oldest_ours(listing)
                     log.write("old backup still running; its snapshots are kept until it stops\n")
             pcode, _ = _run(forget_command(text, restic, merge), env, log)
             if pcode != 0:
@@ -1009,7 +1046,11 @@ def main(argv, home=None, dirs=None, restic="restic"):
             problems.append("the nightly script is missing, so the backup can't start: run /safety-net:setup")
         problems += health(text, _read(os.path.join(dirs["state"], "status")), now, scheduled,
                            _file_hash(copy), _file_hash(os.path.abspath(__file__)))
-        print("OK" if not problems else "\n".join("PROBLEM: " + p for p in problems))
+        if problems:
+            print("\n".join("PROBLEM: " + p for p in problems))
+        else:
+            print("\n".join(["OK"] + ["NOTE: " + n for n in
+                                       notes(_read(os.path.join(dirs["state"], "status")), now)]))
         return 1 if problems else 0
     if cmd in ("drill-due", "drill-record") and config and _opt(argv, "--brief"):
         try:

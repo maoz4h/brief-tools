@@ -438,9 +438,7 @@ class Backup(Home):
         self.assertEqual(cmd[cmd.index("--tag") + 1], "safety-net")
         self.assertIn("old-backup=running", self.status())
         self.assertIn(" OK ", self.status())
-        now = dt.datetime.strptime(self.status().split()[0], "%Y-%m-%dT%H:%M")
-        self.assertTrue(any("old backup still running; its snapshots are kept until it stops" in p
-                            for p in s.health(CFG, self.status(), now)))
+        self.assertIn("old-since=2026-12-10", self.status())
 
     def test_old_backup_stopped_merges_the_groups(self):
         self.with_old_tag()
@@ -488,6 +486,36 @@ class Health(unittest.TestCase):
 
     def line(self, state="OK", code=0, ok=T(2026, 12, 17, 2, 30), **extra):
         return s.status_line(T(2026, 12, 17, 2, 30), state, code, ok, **extra)
+
+    def old_running(self, today):
+        line = s.status_line(T(2026, 12, today, 2, 30), "OK", 0, T(2026, 12, today, 2, 30),
+                             **{"old-backup": "running", "old-since": "2026-12-11"})
+        now = T(2026, 12, today, 9, 0)
+        return s.health(CFG, line, now), s.notes(line, now)
+
+    def test_old_backup_running_is_a_note_in_the_first_14_days(self):
+        problems, notes = self.old_running(13)  # day 3 of the overlap
+        self.assertEqual(problems, [])
+        self.assertEqual(len(notes), 1)
+        self.assertIn("old backup still running", notes[0])
+        self.assertIn("its snapshots are kept until it stops", notes[0])
+
+    def test_old_backup_running_is_a_problem_from_day_15(self):
+        problems, notes = self.old_running(25)  # day 15
+        self.assertIn("old backup still running after 14 days; unload it so old snapshots get managed", problems)
+        self.assertEqual(notes, [])
+        problems, _ = self.old_running(24)  # day 14: still a note
+        self.assertEqual(problems, [])
+
+    def test_old_backup_running_without_a_start_date_is_a_problem(self):
+        line = self.line(**{"old-backup": "running"})
+        self.assertTrue(any(p.startswith("old backup still running after 14 days") for p in
+                            s.health(CFG, line, self.NOW)))
+
+    def test_unchecked_old_backup_stays_a_problem(self):
+        line = self.line(**{"old-backup": "unchecked"})
+        self.assertTrue(any("old backup" in p for p in s.health(CFG, line, self.NOW)))
+        self.assertEqual(s.notes(line, self.NOW), [])
 
     def test_round_trip(self):
         st = s.parse_status(self.line(denied=2, missing=0))
@@ -633,6 +661,13 @@ class Install(Home):
         self.assertEqual((code, out), (1, "PROBLEM: no backup has run yet\n"))
         self.cli("backup", "--config", self.config)
         self.assertEqual(self.cli("check", "--config", self.config), (0, "OK\n"))
+        status = os.path.join(self.dirs["state"], "status")
+        with open(status, encoding="utf-8") as f:
+            line = f.read().strip()
+        write(status, line + " old-backup=running old-since=%s\n" % line[:10])
+        code, out = self.cli("check", "--config", self.config)
+        self.assertEqual(code, 0)
+        self.assertTrue(out.startswith("OK\nNOTE: old backup still running"), out)
         write(self.copy, "# an older copy\n")
         code, out = self.cli("check", "--config", self.config)
         self.assertIn("older copy", out)
