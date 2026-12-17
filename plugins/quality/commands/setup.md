@@ -55,4 +55,4 @@ Work with me one short question per message, and end each with the choices in wo
 - Add one line to my Brief's `checks.md` for the day after the first weekly slot: "quality set up · did the first checks find real things, at most 3 per check in Morning · Worse = noise, or a finding that was wrong".
 
 ## 4. First run
-Run `quality.py due` and say which checks are due now. Ask whether to run the first one now (it can take a few minutes). On yes, run it as the skill says and show its result file.
+Run `quality.py due` and say which checks are due now. Ask whether to run them now (each can take a few minutes). On yes, run them as the skill says and show the result files. Each one I decline is marked done for this slot (`quality.py ran --state <Results>/last-runs.json --id <check>`), so it starts at its next slot and the heartbeat doesn't call it late. Commit and push `last-runs.json`.

@@ -34,7 +34,7 @@ The helper is `${CLAUDE_PLUGIN_ROOT}/skills/quality/quality.py` (run it with `py
 - **Result:** first line "healthy" or what's wrong in a few words; then one line per tool with a problem, and the one most useful next step. Healthy tools get no line.
 
 ## 2. Blind sample: does merged work match what was asked (`blind-sample`, config `Blind sample`)
-- **List:** pull requests merged in the 7 days up to the slot date in each repo on the config's `Repos` line: `gh pr list --repo <repo> --state merged --search "merged:>=<slot minus 7 days>" --json number,url` (read only). Drop pull requests that only change a roadmap or notes file. One line each as `owner/repo#number`.
+- **List:** pull requests merged in the 7 days up to the slot date in each repo on the config's `Repos` line: `gh pr list --repo <repo> --state merged --limit 200 --search "merged:<slot minus 6 days>..<slot date>" --json number,url` (read only). Drop pull requests that only change a roadmap or notes file. One line each as `owner/repo#number`.
 - **Pick:** pipe the lines into `quality.py sample --n <Blind sample size> --seed <slot date as YYYYMMDD>`. The same week gives the same pick, so anyone can re-run it.
 - **Ask:** for each pick, the pull request body's `Ask:` line. No Ask line: record "no ask found" as a finding and skip the passes for it.
 - **Blind pass:** a fresh reader gets only the Ask text: no title, body, diff or repo name. It writes what the change must do, what it must not do, and what would make it wrong to merge.
