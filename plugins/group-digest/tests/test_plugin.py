@@ -108,7 +108,7 @@ class BriefConfig(unittest.TestCase):
         self.assertNotIn("Old group", out["wa_groups"])
         self.assertEqual(out["wa_groups"]["Neighbourhood Updates"], {"group": "Neighbourhood Updates", "mode": "notices"})
         self.assertEqual(out["children"][settings.slug("Class 2B")], "kid1")
-        self.assertEqual(out["albums"][settings.slug("Sunflower Kindergarten")], "Sunflower 2026-27")
+        self.assertEqual(out["albums"][settings.slug("Example Kindergarten")], "Example album")
         self.assertEqual(out["time_zone"], "Europe/Helsinki")
         self.assertEqual(oct((priv / "config.json").stat().st_mode & 0o777), "0o600")
         self.assertEqual(settings.sync_if_changed(priv), "unchanged")
@@ -139,7 +139,7 @@ class Schedule(unittest.TestCase):
 
     BOARD = CFG.replace("- Auto upload: no", "- Auto upload: yes").replace("- Photos: keep", "- Photos: both") \
         .replace("- Learn deletions: no", "- Learn deletions: no\n- Board: https://board.example/gan\n"
-                 "- Board group: Sunflower Kindergarten")
+                 "- Board group: Example Kindergarten")
 
     def test_album_run_skipped_with_setup_defaults(self):
         # setup's defaults (Album run 19:00, Auto upload no, no board): no job that fails every evening
@@ -214,7 +214,7 @@ class Schedule(unittest.TestCase):
 class CalendarRule(unittest.TestCase):
     EV = [{"id": "ev1", "summary": "kid1 מחר (שני): כובע, בקבוק מים",
            "description": "שני 21.12: להביא כובע, בקבוק מים", "start": {"dateTime": "2026-12-20T20:00:00+02:00"}},
-          {"id": "ev2", "summary": "younger מחר (שני): נעלי בית", "start": {"dateTime": "2026-12-20T20:00:00+02:00"}}]
+          {"id": "ev2", "summary": "kid2 מחר (שני): נעלי בית", "start": {"dateTime": "2026-12-20T20:00:00+02:00"}}]
 
     def notice(self, **kw):
         n = {"day": "2026-12-21", "child": "kid1", "title": "kid1 מחר (שני): כובע, בקבוק מים, חולצה לבנה",

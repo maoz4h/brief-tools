@@ -10,7 +10,7 @@ import albums  # noqa: E402
 
 
 def page(items, token=""):
-    data = [None, items, token, ["AF1QipALBUMID", "שבוע שכולו חנוכה", []]]
+    data = [None, items, token, ["AF1QipALBUMID", "אלבום לדוגמה", []]]
     return ("<script>AF_initDataCallback({key: 'ds:0', hash: '1', data:[], sideChannel: {}});</script>"
             "<script>AF_initDataCallback({key: 'ds:1', hash: '2', data:" + json.dumps(data, ensure_ascii=False)
             + ", sideChannel: {}});</script>")
@@ -28,7 +28,7 @@ class TestParse(unittest.TestCase):
             ["AF1Qip3", ["https://evil.example/pw/x", 1, 1], 0, "x", 0, 0, [], [], 0, {}],
         ]
         a = albums.parse_album(page(items))
-        self.assertEqual(a["title"], "שבוע שכולו חנוכה")
+        self.assertEqual(a["title"], "אלבום לדוגמה")
         self.assertEqual([i["id"] for i in a["items"]], ["AF1Qip1"])
         self.assertFalse(a["partial"])
 

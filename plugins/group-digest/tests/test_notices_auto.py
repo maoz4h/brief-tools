@@ -50,7 +50,7 @@ class TestLabels(unittest.TestCase):
         (t / "state").mkdir()
         notices.FILE, notices.PRIVATE, notices.STATE = t / "notices.json", t, t / "state"
         notices.LABELS = t / "state" / "notice-labels.json"
-        (t / "config.json").write_text(json.dumps({"children": {"g": "הגדולה"}}))
+        (t / "config.json").write_text(json.dumps({"children": {"g": "ילד1"}}))
         self.today = date(2026, 12, 14)
 
     def answer(self, text, status, group="Town"):
@@ -59,7 +59,7 @@ class TestLabels(unittest.TestCase):
         notices.done([nid], status)
 
     def test_answers_become_labels_without_child_names(self):
-        self.answer("הגדולה: הצגה לילדים", "seen")
+        self.answer("ילד1: הצגה לילדים", "seen")
         self.answer("ריצת ערב לבוגרים", "irrelevant")
         labels = json.loads(notices.LABELS.read_text())
         self.assertEqual([(l["text"], l["answer"]) for l in labels],
