@@ -1,6 +1,6 @@
 {
   "name": "inbox-zero",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A twice-daily inbox and calendar adviser: reads your Gmail and calendars (read only) and tells you what needs you, what to archive, filter or unsubscribe, and what to prep for. It recommends; you act. Runs in a locked cloud environment, and your mail memory stays in your own private repo.",
   "license": "MIT",
   "author": { "name": "brief-tools" },

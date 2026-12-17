@@ -10,15 +10,18 @@
     "config/morning.md",
     "checks.md",
     "actions.md",
+    "queue.md (proposed items and dated reminders)",
     "projects/*.md",
-    "installed plugins and their Morning sections",
+    "me.md (the person's name, for actions.md)",
+    "the Brief's log and push log (lines since the last Morning)",
+    "installed plugins, their Morning sections and CHANGELOGs",
     "merged pull requests in the repos config/morning.md names"
   ],
   "writes": [
     "checks.md (checked lines move to Done)",
-    "the Brief's log (a dated 'Morning posted' line)",
+    "the Brief's log, and push log when set (a dated 'Morning posted' line)",
     "config/morning.md (setup, remove, upgrade only)",
-    "local: ~/.local/state/brief-morning-date"
+    "local: the state file (config's State line, default ~/.local/state/brief-morning-date)"
   ],
   "morning": "none",
   "heartbeat": "heartbeat.md",
@@ -27,7 +30,7 @@
   ],
   "secrets": [],
   "local_data": [
-    "the date of the last Morning"
+    "the date and time of the last Morning, and which update lines it showed"
   ],
   "config_format": 1,
   "sample": "sample.md"

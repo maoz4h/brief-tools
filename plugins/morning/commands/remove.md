@@ -8,5 +8,5 @@ description: Turn Morning off - stops its schedule and removes it from your Brie
 2. Remove the "## morning" section from my Brief's `tools.md`. Commit and push the Brief.
 3. Say what stays, each with the one command to delete it if I want:
    - `config/morning.md` in my Brief
-   - `~/.local/state/brief-morning-date`
+   - the state file (the `State` line of `config/morning.md`, default `~/.local/state/brief-morning-date`)
 4. Other tools keep their Morning sections. If I install Morning again, they come back with no edit.
