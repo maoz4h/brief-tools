@@ -5,8 +5,8 @@ Usage:
   tools_md.py render [--plugins <installed_plugins.json>] [--today YYYY-MM-DD]
         prints the generated block: one line per installed Brief tool
   tools_md.py update <tools.md> [--plugins <installed_plugins.json>] [--today YYYY-MM-DD]
-        replaces only the text between the two marker lines; adds the markers (and a "## How they cooperate"
-        heading if there is none) at the end of the file when they are missing. Prints "updated" or "unchanged".
+        replaces only the text between the two marker lines. Missing markers go at the end of the
+        "## How they cooperate" section, or at the end of the file with that heading if there is none. Prints "updated" or "unchanged".
         Unbalanced or repeated markers: prints a PROBLEM line, exits 2 and changes nothing.
 
 A Brief tool is an installed plugin with `.claude-plugin/brief.json` (interface v2). Discovery follows Morning
@@ -71,10 +71,13 @@ def _items(value):
 
 def _inside(root, target):
     """The real path of target if it resolves to a file inside root (symlinks resolved), else None."""
-    real_root = os.path.realpath(root)
-    path = os.path.realpath(os.path.join(root, target))
-    if os.path.commonpath([path, real_root]) == real_root and path != real_root and os.path.isfile(path):
-        return path
+    try:
+        real_root = os.path.realpath(root)
+        path = os.path.realpath(os.path.join(root, target))
+        if os.path.commonpath([path, real_root]) == real_root and path != real_root and os.path.isfile(path):
+            return path
+    except (ValueError, TypeError, OSError):  # a NUL byte, mixed path kinds: not inside
+        pass
     return None
 
 
@@ -183,9 +186,14 @@ def splice(text, block):
     if not marked:
         nl = "\r\n" if text.endswith("\r\n") else "\n"  # match the file's last line ending
         body = block.replace("\n", nl)
+        heads = [i for i, l in enumerate(lines) if l.rstrip("\r").strip() == HEADING]
+        if heads:  # an existing heading: insert at the end of its section, before the next heading
+            nxt = [i for i, l in enumerate(lines) if i > heads[0] and re.match(r"#{1,2} ", l)]
+            if nxt:
+                at = sum(len(l) + 1 for l in lines[:nxt[0]])
+                return text[:at] + START + nl + body + END + nl + nl + text[at:]
         prefix = text if not text or text.endswith("\n") else text + nl
-        has_heading = any(l.rstrip("\r").strip() == HEADING for l in lines)
-        add = ("" if has_heading else (nl if prefix else "") + HEADING + nl) + nl + START + nl + body + END + nl
+        add = ("" if heads else (nl if prefix else "") + HEADING + nl) + nl + START + nl + body + END + nl
         return prefix + add
     if len(marked) != 2:
         raise ValueError("tools.md has %d lines with the marker text; it needs exactly two (start, then end)"

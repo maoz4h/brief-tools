@@ -151,6 +151,13 @@ class Render(Base):
         self.assertNotIn("`", block)
         self.assertNotIn("|", block)
 
+    def test_nul_bytes_in_paths_do_not_crash(self):
+        self.add("nul", manifest(morning="a\u0000b", heartbeat="\u0000"))
+        self.plugins["ghost@x"] = [{"installPath": "/tmp/\u0000"}]
+        block, notes = self.render()
+        self.assertIn("- **nul**:", block)
+        self.assertIn("Morning: no. Heartbeat: no.", block)
+
     def test_caps_keep_lines_short(self):
         self.add("long", manifest(summary="word " * 500, schedule="s" * 500, reads=["r" * 300] * 50,
                                   writes=["w" * 300] * 50, needs=["n" * 300] * 50))
@@ -183,6 +190,17 @@ class Splice(Base):
         out = open(path).read()
         self.assertEqual(out.count("## How they cooperate"), 1)
         self.assertTrue(out.startswith("# Brief tools\n\n## How they cooperate\nHand notes.\n\n" + tools_md.START))
+
+    def test_existing_heading_mid_file_gets_the_block_in_its_section(self):
+        content = "# Brief tools\n\n## How they cooperate\nHand notes.\n\n## worth-it\nNotes.\n"
+        path = self.tools_file(content)
+        self.add("worth-it", manifest())
+        self.assertEqual(tools_md.update(path, self.text(), TODAY), (0, "updated"))
+        out = open(path).read()
+        head, rest = out.split(tools_md.START + "\n")
+        self.assertEqual(head, "# Brief tools\n\n## How they cooperate\nHand notes.\n\n")
+        self.assertTrue(rest.endswith(tools_md.END + "\n\n## worth-it\nNotes.\n"))
+        self.assertEqual(tools_md.update(path, self.text(), TODAY), (0, "unchanged"))
 
     def test_replace_keeps_outside_text_byte_identical(self):
         before = DANA + "\n## How they cooperate\n\n" + tools_md.START + "\nold generated\n" + tools_md.END
