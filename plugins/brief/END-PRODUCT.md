@@ -10,10 +10,10 @@ Dana is made up. She's Head of Product at Kestrel, a 40-person analytics startup
 
 ## Dana's Tuesday
 
-### 02:37 · The laptop backs itself up
-`Step 10 · safety net · coming`
+### 02:30 · The laptop backs itself up
+`Step 10 · safety net · available (safety-net)`
 
-A nightly encrypted backup of the whole laptop goes to her cloud drive. At the first check after 08:00, her main chat reads the backup log and says nothing if it worked. If it failed, or lost permission to read a folder, she gets one line.
+A nightly encrypted backup of the folders she chose goes to her cloud drive, with a copy of her Claude settings (secrets left out). At the first check after 08:30, her main chat reads the backup's status line and says nothing if it worked. If it failed, is too old, or lost permission to read a folder, she gets one line.
 
 ### 06:40 · The job scout's daily run
 `Step 3 · scouts · available`
@@ -179,7 +179,7 @@ On the first Sunday of the month, binge-scout picks 5 to 8 titles on the service
 
 - **Alignment audit** `Step 9 · available (quality)`, first Sunday of the month: her rules, CLAUDE.md files and tools' settings checked against each other and against her Brief's priorities. It catches a time changed in one file but not the others, a question closed but still listed as open, a "planned" thing that's already live. Each finding is a question; nothing is fixed on its own.
 - **What's new** `Step 9 · available (quality)`, weekly: what Anthropic shipped, from its own pages only, held against how her setup works, and at most 3 proposals.
-- **Portability drill** `Step 10 · coming`, every June and December: one tool really runs without Anthropic for half a day, to prove the plan in her portability page works.
+- **Portability drill** `Step 10 · monthly walk available (safety-net); the twice-a-year run without Anthropic is coming`, monthly: her portability page walked row by row, one file restored from the backup as a test, and questions about anything out of date. Every June and December, one tool really runs without Anthropic for half a day, to prove the plan works.
 
 ## Underneath all of it
 
@@ -187,7 +187,7 @@ On the first Sunday of the month, binge-scout picks 5 to 8 titles on the service
 - **Tools never write her Brief directly.** Each one reads her Brief, sends what it learned to an inbox, marks the items tagged for it (seen, done, dismissed), and talks to her through one channel. `Step 5 · coming`
 - **One voice.** Every tool talks to her the same way: short, the main point first, one question at a time, no secrets or account numbers, never pushing something she said no to. `Step 7 · coming`
 - **No secrets in chat or files.** She types them into her own terminal or keychain. `Step 1 · available`
-- **Lost laptop.** A page that says what to revoke and what to restore, and the settings repo plus the nightly backup to restore from. `Step 10 · the settings repo is offered in onboarding; the rest is coming`
+- **Lost laptop.** A page that says what to revoke and what to restore, and the settings repo plus the nightly backup to restore from. `Step 10 · available (safety-net): a lost-laptop template she fills in her own Brief, and the settings copy in the nightly backup`
 - **Not locked in.** Her Brief is plain files in Git with an AGENTS.md for other coding agents, and a guide says what moves where if she leaves Claude Code. `Step 1 · available`
 
 ## The roadmap
@@ -202,12 +202,12 @@ The order is the one Brief's own setup grew in. Each step works without the ones
 | 4. Inbox | Twice a day: what needs you, what to archive, filter or unsubscribe, and meeting prep. Read only. | about 45 minutes, including a locked cloud environment and a trick-email test you can't skip | `inbox-zero` | available |
 | 5. Brief learns | Your Brief keeps up with your work: at the end of a chat today; on its own twice a day once it's public. | none: it's on | `brief` (`/brief:remember`, the `brief` skill) | available; tools can already write to an inbox in the `brief` skill's format; the run on its own that reads it is coming |
 | 6. Checks | Every change to something that runs for you gets a date. On that date you hear "worse" or "same or better", and worse gets undone first. | none: it's on | `brief` | available |
-| 7. Main chat loop | An hourly heartbeat: tool health, sessions and runs waiting on you, pull requests ready for your yes, the work queue, steps of your own, Telegram only for gates. Silent when nothing changed. | about 10 minutes: hours, repos, meetings, alerts | `hq` | available; the settings backup moves to the safety net |
+| 7. Main chat loop | An hourly heartbeat: tool health, sessions and runs waiting on you, pull requests ready for your yes, the work queue, steps of your own, Telegram only for gates. Silent when nothing changed. | about 10 minutes: hours, repos, meetings, alerts | `hq` | available; the settings backup is in `safety-net` |
 | 8. Meetings | Every recorded call read from its full transcript, never the summary, into the right project file, with your tasks in Morning. After a call, up to three private tips on how you came across, only when they'd help. | part of `hq` setup | `hq` (optional: meetings, coaching, prep) | available with a meeting-notes connector |
 | 9. Quality loop | Weekly blind sample of merged pull requests, Brief freshness, coverage scan and health check; monthly alignment audit; "what's new". | about 10 minutes: repos, schedules | `quality` | available; the 7-day freshness list is coming |
-| 10. Safety net | Nightly encrypted backup with a daily check, a lost-laptop page, a portability page and a twice-a-year drill. | not known yet | lesson 7 of onboarding teaches it | mostly coming |
+| 10. Safety net | Nightly encrypted backup with a daily check, your Claude settings in it, a lost-laptop page, a portability page and a monthly drill. | about 20 minutes: a cloud drive sign-in, a backup password, folders, Full Disk Access | `safety-net` (Mac only) | available; the twice-a-year run without Anthropic is coming |
 
-Today a friend can install steps 1, 3, 4, 6, 7 and 8 in full, and parts of steps 2, 5 and 9. The safety net is still to come.
+Today a friend can install steps 1, 3, 4, 6, 7 and 8 in full, all of step 10 but the twice-a-year run without Anthropic, and parts of steps 2, 5 and 9.
 
 ## It's your roadmap
 `coming`
