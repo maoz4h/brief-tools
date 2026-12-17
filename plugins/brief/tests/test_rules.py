@@ -25,7 +25,9 @@ class KeepMovingRule(unittest.TestCase):
         version = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["version"]
         lines = [l for l in (ROOT / "features.md").read_text().splitlines() if l.startswith("- keep-moving ·")]
         self.assertEqual(len(lines), 1)
-        self.assertEqual(lines[0].split(" · ")[1], version)
+        shipped = lines[0].split(" · ")[1]
+        self.assertEqual(shipped, "0.8.4", "a feature line keeps the version it shipped in")
+        self.assertLessEqual(tuple(map(int, shipped.split("."))), tuple(map(int, version.split("."))))
 
 
 if __name__ == "__main__":

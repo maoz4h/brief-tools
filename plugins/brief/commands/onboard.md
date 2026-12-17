@@ -93,7 +93,7 @@ Use the real folder path. If the line (or one pointing at the same folder) is al
 
 ## 4b. Settings
 
-Follow sections 2 to 4 of `${CLAUDE_PLUGIN_ROOT}/commands/setup.md` (where tools run by default, the update channel, the inbox repo): one question at a time, as everywhere here. Note "Settings: done" in the progress file.
+Follow sections 2 to 5 of `${CLAUDE_PLUGIN_ROOT}/commands/setup.md` (where tools run by default, the update channel, the inbox repo, brief-learn and its schedule): one question at a time, as everywhere here. Note "Settings: done" in the progress file.
 
 ## 5. Lessons
 

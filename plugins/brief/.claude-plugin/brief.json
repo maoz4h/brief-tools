@@ -1,9 +1,9 @@
 {
   "name": "brief",
   "interface": 2,
-  "summary": "Your context layer: one private repo every Claude Code session reads first, the house rules every session follows, and the inbox every tool writes to.",
+  "summary": "Your context layer: one private repo every Claude Code session reads first, the house rules every session follows, the inbox every tool writes to, and brief-learn, the run that keeps it current from that inbox.",
   "runs": "both",
-  "schedule": "on demand",
+  "schedule": "on demand; brief-learn at the times on the Learn line of config/brief.md",
   "sample": "sample.md",
   "reads": [
     "brief:profile",
@@ -13,7 +13,10 @@
     "checks.md",
     "config/brief.md",
     ".brief-tools.md",
-    ".onboarding.md"
+    ".onboarding.md",
+    "the Brief inbox folder (brief-learn)",
+    "the Brief's outbox folder (brief-learn)",
+    "repos named under Sources in projects/*.md (brief-learn, read only)"
   ],
   "writes": [
     "brief:profile",
@@ -23,12 +26,13 @@
     "the inbox repo named in config/brief.md: one update file per tool per push (the brief skill, used by other tools)",
     "tools.md, checks.md, .brief-tools.md, .onboarding.md, brief-rules.md",
     "config/brief.md (setup, remove, upgrade only)",
-    "the global CLAUDE.md: one read line (onboard, on a yes)"
+    "the global CLAUDE.md: one read line (onboard, on a yes)",
+    "brief-learn: checked facts and marks straight into the Brief (CONTEXT.md, tools.md, actions.md, projects/*.md), everything else in one proposals pull request, a run line in the log, a handled line at the end of each outbox file, and deletes the inbox files it processed"
   ],
   "morning": "none",
-  "heartbeat": "none",
+  "heartbeat": "heartbeat.md",
   "needs": [],
   "secrets": [],
   "local_data": [],
-  "config_format": 1
+  "config_format": 2
 }

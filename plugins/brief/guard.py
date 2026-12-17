@@ -4,6 +4,7 @@
    python3 guard.py CONTEXT.md                 check only the lines that are new since the committed version
    python3 guard.py CONTEXT.md --before OLD    check only the lines that are new compared with the file OLD
    python3 guard.py CONTEXT.md --no-before     check every line of the file
+   add --learn when brief-learn runs it: it also writes actions.md (marks and new actions)
 
 Run it in the Brief folder. Exit 0 when clean, 1 when something is flagged. It prints line numbers and
 reasons only, never the line itself. A flagged line isn't written unless the user, shown the line and the
@@ -24,6 +25,7 @@ import sys
 
 # The only Brief files /brief:remember may write (paths relative to the Brief folder).
 ALLOWED_FILE = re.compile(r"^(?:CONTEXT\.md|me\.md|tools\.md|projects/[a-z0-9-]+\.md)$")
+ALLOWED_LEARN = re.compile(r"^actions\.md$")  # brief-learn only (--learn)
 
 ALLOWED_HOSTS = ("mail.google.com", "calendar.google.com", "www.google.com/calendar", "github.com")
 URL = re.compile(r"(?:https?://|www\.)[^\s)>\]]+", re.I)
@@ -118,7 +120,8 @@ def main(argv):
         return 2
     path, rest = argv[0], argv[1:]
     rel = os.path.normpath(path).replace(os.sep, "/")
-    if not ALLOWED_FILE.match(rel) or os.path.islink(path):
+    ok = ALLOWED_FILE.match(rel) or ("--learn" in rest and ALLOWED_LEARN.match(rel))
+    if not ok or os.path.islink(path):
         print(f"guard: {rel} is not a file /brief:remember may write. Refused.")
         return 1
     new = open(path, encoding="utf-8").read()

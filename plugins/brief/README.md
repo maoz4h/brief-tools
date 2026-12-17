@@ -55,6 +55,8 @@ Your Brief is plain markdown in Git, and an AGENTS.md points other agents (Codex
 ## Keeping it fresh
 Tell any session "update my Brief: ...". Every line carries a date; lines older than 30 days get checked before they're trusted.
 
+brief-learn keeps it current on its own (`/brief:setup` turns it on; `/brief:learn` runs it now). Twice a day it reads what your tools sent to your inbox repo and the notes a cloud chat left in your Brief's outbox folder. A project fact it checked in that project's repo goes straight in; everything else waits in one pull request for your yes. Every item it reads says where it went (a file, the pull request, or skipped with the reason), and a check refuses to finish the run if one went nowhere. guides/cloud-outbox.md says how a cloud chat leaves its notes.
+
 ## Getting updates
 
 Brief checks for you, so you don't need a GitHub account. When you ask your main chat "what's happening?", and once a week on its own, it looks for a Brief update or a new tool and tells you in one line ("Update: brief adds X. Update now?"). Nothing installs without your yes. Brief's own rules (how sessions, notes and approvals work) live in the plugin, so they improve with each update too; your Brief's CLAUDE.md holds only your own preferences, and those win. Optional: if you have a GitHub account, watch [maoz4h/brief-tools](https://github.com/maoz4h/brief-tools) (Watch → Custom → Releases) to also get an email for each release.

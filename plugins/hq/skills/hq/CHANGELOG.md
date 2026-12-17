@@ -2,6 +2,10 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-17
+HQ now picks up the notes a cloud chat leaves while your computer is off, and files each one only after checking that everything in it reached your Brief.
+- hq 1.1.0. When the brief plugin's `Outbox folder` is set, each heartbeat does the "For HQ" items that need no decision, puts the rest in your queue, and moves a note to `outbox/done/` only once every "For Brief" item is really in the file brief-learn named; a missing one is written first.
+
 ## 2026-12-16
 HQ is now a plugin: an hourly heartbeat that checks your tools, tells you what waits on you, moves your queue and saves your meetings, and stays silent when nothing changed.
 - Run `/hq:setup` to pick the hours, the repos, meetings and prep, and steps of your own.

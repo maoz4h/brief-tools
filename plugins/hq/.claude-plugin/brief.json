@@ -1,7 +1,7 @@
 {
   "name": "hq",
   "interface": 2,
-  "summary": "An hourly heartbeat: tool health, sessions and runs waiting on you, the work queue, meeting notes and prep, your own steps. Silent when nothing changed.",
+  "summary": "An hourly heartbeat: tool health, sessions and runs waiting on you, the work queue, notes from cloud chats, meeting notes and prep, your own steps. Silent when nothing changed.",
   "runs": "mac",
   "schedule": "hourly, inside the Hours in config/hq.md",
   "reads": [
@@ -10,6 +10,7 @@
     "config/brief.md",
     "config/hq.md",
     "queue.md",
+    "the Brief's outbox folder (notes a cloud chat left) and its claude/* branches",
     "projects/*.md",
     "coaching.md (only when coaching or meeting prep is on)",
     "installed plugins and their heartbeat files",
@@ -20,6 +21,7 @@
   ],
   "writes": [
     "queue.md (items move only on the person's typed yes, or when a session reports done or stuck)",
+    "the outbox: an 'hq: done' line on each note, any item brief-learn named but didn't write, and handled notes moved to done/ once every item checks out",
     "projects/*.md and CONTEXT.md (a dated Status line, owners, open questions and '<name> to:' lines from meetings)",
     "coaching.md (private tips, only when coaching is on)",
     "the Brief's log (a dated line per meeting saved)",
