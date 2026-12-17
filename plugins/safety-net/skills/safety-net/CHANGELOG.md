@@ -2,6 +2,10 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-17 (1.1.1)
+safety-net 1.1.1: an older backup that still runs is no longer cleaned up with yours on the first run.
+- `Also forget tags` treats the old backup as stopped only once safety-net has 2 or more snapshots and the old one skipped at least 3 nights while safety-net ran. Until then its snapshots are all kept.
+
 ## 2026-12-17 (1.1.0)
 safety-net 1.1.0: options for setups that need more, each off until you set it.
 - `Remote options`: bigger packs and fewer requests for remotes with limits, like Google Drive.
