@@ -1,0 +1,35 @@
+{
+  "name": "quality",
+  "interface": 2,
+  "summary": "Scheduled self-checks: tool health, a blind sample of merged pull requests against their Ask line, Brief coverage and stale items, an alignment audit of your rules, and what's new in Claude. Findings are questions for you; nothing is changed on its own.",
+  "runs": "both",
+  "schedule": "daily, quiet unless a check is due; each check's own schedule (weekly or monthly) is in config/quality.md",
+  "reads": [
+    "CONTEXT.md",
+    "me.md",
+    "CLAUDE.md",
+    "config/brief.md",
+    "config/quality.md",
+    "tools.md",
+    "projects/*.md",
+    "every file in the Brief (coverage scan and alignment audit, read only)",
+    "installed plugins, their brief.json and heartbeat files (on a Mac)",
+    "merged pull requests' Ask line and diff in the repos config/quality.md names (read only)",
+    "CLAUDE.md, AGENTS.md and notes files in those repos (read only)",
+    "Anthropic's own release notes and news pages (what's new)"
+  ],
+  "writes": [
+    "result files under the Results folder in config/quality.md (default docs/quality/<check>/<date>.md)",
+    "the last-runs file in that folder (last-runs.json)",
+    "config/quality.md (setup and remove only)"
+  ],
+  "morning": "sections/morning.md",
+  "heartbeat": "heartbeat.md",
+  "needs": [
+    "brief"
+  ],
+  "secrets": [],
+  "local_data": [],
+  "config_format": 1,
+  "sample": "sample.md"
+}

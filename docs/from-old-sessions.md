@@ -110,3 +110,13 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: a plugin with no brief.json (another marketplace's) is a stderr note only; a broken, wrong-interface or escaping manifest also gets a "skipped" line in the block, so a broken Brief tool doesn't disappear silently.
 - The template tools.md now ships with the heading and markers; add-tool, setup, onboard, remove, status, rules.md and tools-map.md say when to run `update`.
 - Not done: other plugins' setup and remove commands don't run `update` themselves (they can't know the brief plugin's folder); rules.md Part C tells every session to run it after an install or removal.
+
+## 2026-12-17 · quality plugin (the quality loop, step 9)
+- `plugins/quality` (1.0.0): a quiet daily run that does only the checks that are due: weekly check (tools running and still used), blind sample (Ask line vs diff, two fresh readers), coverage scan (structure, gaps, `stale` items, repos read or skipped on purpose), alignment audit (monthly; rules that disagree), what's new (official Anthropic pages only, topic-word searches). Plus the person's own `## Local checks`.
+- Decision: results and the last-runs record live in the person's Brief (`<Results>/<check>/<slot date>.md`, `<Results>/last-runs.json`, Results default `docs/quality`, must be under `docs/`), not in `~/.local/state`, so a cloud run and a Mac run see the same state. `quality.py path` refuses a result file that a symlink would move anywhere else.
+- Decision: a check is due when its last run is before its latest slot (the scheduled day on or before today), so a run that missed Sunday catches up during the week; the file is named by the slot, not the run day. Schedules: off, daily, weekly <day>, monthly first <day>, monthly <1-28> (28 so every month has the day).
+- Decision: unlike the private loop it came from, nothing is auto-fixed (coverage and alignment fixes are proposals), and findings never go straight into a queue or Brief facts; answers are appended to the result file and a "fix it" goes through the brief skill or the work queue.
+- Decision: the blind sample's seed is the slot date (YYYYMMDD) and `sample` sorts and de-duplicates before picking, so the same week gives the same pick whatever order `gh` returns.
+- Plugin discovery is copied a fourth time (`installed_tools`); `tests/test_quality.py` (`ThisRepo`) checks it agrees with hq's on this repo.
+- Left to each person's local checks (not generic): checks of their own brief-learn or inbox runs, auto-applied Brief facts, portability page checks and drills, per-tool expected cadences.
+- END-PRODUCT step 9 now says available (quality); the 7-day freshness list in Sunday's Morning is still coming.

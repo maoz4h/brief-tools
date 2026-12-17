@@ -21,6 +21,11 @@
       "description": "The hourly heartbeat of your Brief: checks your tools are healthy, tells you when a session or a scheduled run waits on you, moves your work queue, saves your meetings from their full transcript and preps you before meetings. Silent when nothing changed; nothing merges or sends without your yes. Start with /hq:setup."
     },
     {
+      "name": "quality",
+      "source": "./plugins/quality",
+      "description": "Scheduled self-checks that keep your Brief and tools honest: are your tools still running, does merged work match what you asked for (a blind sample), what about you is missing or stale in your Brief, do your rules contradict each other, and what's new in Claude. Findings reach your Morning as questions; it never changes anything on its own. Start with /quality:setup."
+    },
+    {
       "name": "worth-it",
       "source": "./plugins/worth-it",
       "description": "Paste an Instagram, TikTok, YouTube, X or LinkedIn link and get Focus, Later or Skip, the real source behind the hype, and what to do with it. Reads your Brief for ideas that fit your work; your log, lessons and to-do stay in your own data folder. Start with /worth-it:setup."

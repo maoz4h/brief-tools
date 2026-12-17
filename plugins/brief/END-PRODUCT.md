@@ -160,25 +160,25 @@ events-scout's five picks near home for the coming week: a product meetup on Wed
 **worth-it picks** `Step 3 · scouts · coming`
 Morning reads everything on her worth-it to-do list, Focus and Later, weighs it against this month's priorities, and suggests at most 3 to move forward this week, each with why now and the first step.
 
-**Blind sample** `Step 9 · quality loop · coming`
+**Blind sample** `Step 9 · quality loop · available (quality)`
 Five pull requests merged last week, picked at random. For each, a fresh reader looks only at the "Ask:" line and the change, and says whether the change does what she asked. Disagreements come to her, at most 3.
 
-**Brief freshness and coverage** `Step 9 · quality loop · coming`
-Every summary line older than 7 days, numbered ("keep 2", "drop 5"). A coverage scan looks at her Brief as a whole: does the structure make sense, and what about her is missing? It fixes the structure and asks her at most 3 questions a week.
+**Brief freshness and coverage** `Step 9 · quality loop · coverage available (quality); the 7-day freshness list is coming`
+Every summary line older than 7 days, numbered ("keep 2", "drop 5"). A coverage scan looks at her Brief as a whole: does the structure make sense, what about her is missing, which items are older than 30 days, and is every repo of hers read or skipped on purpose? It proposes structure fixes and asks her at most 3 questions a week.
 
 **Weekly tidy-up** `Step 1 · Brief · available`
 The main chat moves what matters from the week into her Brief, lists what's waiting on her, checks for Brief updates, and asks "Clear this chat now, yes or no?".
 
-**Weekly health check** `Step 9 · quality loop · coming`
-At 09:00 a cloud run reads her Brief, her tools' last runs and what's waiting, and says in one short report whether everything is healthy, plus the one next step.
+**Weekly health check** `Step 9 · quality loop · available (quality)`
+Early on Sunday a run reads her Brief, each tool's last run and result and what's waiting, and says in one short report whether everything is healthy and still useful, plus the one next step.
 
 **Monthly series and movies** `Step 3 · scouts · available`
 On the first Sunday of the month, binge-scout picks 5 to 8 titles on the services she pays for, says when one is worth a month of another service, and keeps her watched list and wishlist.
 
 ## Once a month, and twice a year
 
-- **Alignment audit** `Step 9 · coming`, first Sunday of the month: every fact in her Brief checked against its source. It catches a time changed in one file but not the others, a question closed but still listed as open, a "planned" thing that's already live.
-- **What's new** `Step 9 · coming`, the 1st of the month: what Anthropic shipped in the last month, held against how her setup works, and at most 3 proposals.
+- **Alignment audit** `Step 9 · available (quality)`, first Sunday of the month: her rules, CLAUDE.md files and tools' settings checked against each other and against her Brief's priorities. It catches a time changed in one file but not the others, a question closed but still listed as open, a "planned" thing that's already live. Each finding is a question; nothing is fixed on its own.
+- **What's new** `Step 9 · available (quality)`, weekly: what Anthropic shipped, from its own pages only, held against how her setup works, and at most 3 proposals.
 - **Portability drill** `Step 10 · coming`, every June and December: one tool really runs without Anthropic for half a day, to prove the plan in her portability page works.
 
 ## Underneath all of it
@@ -204,10 +204,10 @@ The order is the one Brief's own setup grew in. Each step works without the ones
 | 6. Checks | Every change to something that runs for you gets a date. On that date you hear "worse" or "same or better", and worse gets undone first. | none: it's on | `brief` | available |
 | 7. Main chat loop | An hourly heartbeat: tool health, sessions and runs waiting on you, pull requests ready for your yes, the work queue, steps of your own, Telegram only for gates. Silent when nothing changed. | about 10 minutes: hours, repos, meetings, alerts | `hq` | available; the settings backup moves to the safety net |
 | 8. Meetings | Every recorded call read from its full transcript, never the summary, into the right project file, with your tasks in Morning. After a call, up to three private tips on how you came across, only when they'd help. | part of `hq` setup | `hq` (optional: meetings, coaching, prep) | available with a meeting-notes connector |
-| 9. Quality loop | Weekly blind sample of merged pull requests, Brief freshness, coverage scan and health check; monthly alignment audit and "what's new". | not known yet | not public yet | coming |
+| 9. Quality loop | Weekly blind sample of merged pull requests, Brief freshness, coverage scan and health check; monthly alignment audit; "what's new". | about 10 minutes: repos, schedules | `quality` | available; the 7-day freshness list is coming |
 | 10. Safety net | Nightly encrypted backup with a daily check, a lost-laptop page, a portability page and a twice-a-year drill. | not known yet | lesson 7 of onboarding teaches it | mostly coming |
 
-Today a friend can install steps 1, 3, 4, 6, 7 and 8 in full, and parts of steps 2 and 5. The quality loop and the safety net are still to come.
+Today a friend can install steps 1, 3, 4, 6, 7 and 8 in full, and parts of steps 2, 5 and 9. The safety net is still to come.
 
 ## It's your roadmap
 `coming`
