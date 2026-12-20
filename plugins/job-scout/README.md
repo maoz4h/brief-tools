@@ -6,7 +6,7 @@ A daily job scout for senior tech roles, built for Israel's job sources. Every m
 - **Your data stays yours.** Your profile, targets, leads and seen list live in your own private repo. This plugin holds only the instructions and the collector, the same for everyone.
 
 ## What it reads
-- 14 VC job boards on Getro, Team8, Drushim, AllJobs, startupjobs.co.il, Secret Tel Aviv, Hacker News "Who is hiring", and Goozali's public job table, through `collect.py` (no logins). Contact details in listings are never kept.
+- 14 VC job boards on Getro, Team8, Drushim, AllJobs, startupjobs.co.il, Secret Tel Aviv, Hacker News "Who is hiring", and Goozali's Jobs API (needs a key from a free Goozali account), through `collect.py`. Contact details in listings are never kept.
 - Your target companies (`targets.md`), through their Greenhouse, Lever, Ashby or Comeet boards or their careers page. Roles from the last 72 hours come first.
 - Greenhouse, Lever, Comeet and LinkedIn job pages through web search, and your LinkedIn alert emails (Gmail, read only, if you attach it).
 - Optional: founders looking for a technical partner, a funding radar, an acquisitions radar, a recruiter radar (recruiters asking for senior CVs), remote leadership roles.

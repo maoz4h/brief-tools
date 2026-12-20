@@ -21,7 +21,8 @@
     "brief"
   ],
   "secrets": [
-    "TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID, optional GitHub secrets in your data repo for lead alerts; you set them yourself"
+    "TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID, optional GitHub secrets in your data repo for lead alerts; you set them yourself",
+    "GOOZALI_API_KEY, optional, in the routine's environment: a key from your own Goozali account for Goozali's Jobs API; you make it and set it yourself"
   ],
   "local_data": [
     "a clone of your data repo, only when the optional hourly GotFriends job runs on your computer"
