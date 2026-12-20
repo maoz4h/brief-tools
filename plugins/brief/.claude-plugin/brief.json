@@ -16,7 +16,8 @@
     ".onboarding.md",
     "the Brief inbox folder (brief-learn)",
     "the Brief's outbox folder (brief-learn)",
-    "repos named under Sources in projects/*.md (brief-learn, read only)"
+    "repos named under Sources in projects/*.md, or every repo checked out next to the Brief with Learn repos: all, minus Learn skip; Learn signals only repos for run facts only (brief-learn, read only)",
+    "the push log named in config/brief.md (brief-learn)"
   ],
   "writes": [
     "brief:profile",
