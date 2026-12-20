@@ -238,6 +238,74 @@ class TestInBrowser(unittest.TestCase):
                   '<div id="main"><span>use here: banned</span></div>')
         self.assertEqual(self.page.evaluate(wa_browser.STATE_JS), "ready")
 
+    # How WhatsApp Web draws a document message (checked on the live page 2026-12-20): a "View" button whose
+    # title quotes the file name, a type label and a size. Clicking it opens a viewer outside the chat, with
+    # its own Download and Close buttons (and others the reader must never click).
+    DOC_ROW = ('<div id="main"><header><span data-testid="conversation-info-header-chat-title">Pine class</span></header>'
+               '<div role="row"><div data-id="d1"><div data-testid="msg-container">'
+               '<span data-testid="author">Teacher</span>'
+               '<div role="button" title="View &quot;{name}&quot;" data-testid="document-thumb" id="thumb">'
+               '<div data-testid="document-thumb-details"><span>{name}</span>'
+               '<span title="2 pages">2 pages</span><span title="{kind}" data-testid="type">{kind}</span>'
+               '<span title="{size}">{size}</span></div></div>'
+               '<div data-testid="msg-meta"><span><span>19:15</span></span></div></div></div></div></div>')
+    VIEWER = r"""<script>
+      window.clicked = [];
+      document.getElementById('thumb').addEventListener('click', () => {
+        const v = document.createElement('div'); v.id = 'viewer';
+        for (const l of ['Edit PDF', 'Forward', 'Download', 'Menu', 'Close']) {
+          const b = document.createElement('button'); b.setAttribute('aria-label', l); b.textContent = l;
+          b.addEventListener('click', () => { window.clicked.push(l);
+            if (l === 'Download') { const a = document.createElement('a');
+              a.href = URL.createObjectURL(new Blob([BODY], {type: 'application/pdf'}));
+              a.download = 'x.pdf'; document.body.appendChild(a); a.click(); }
+            if (l === 'Close') v.remove(); });
+          v.appendChild(b);
+        }
+        document.body.appendChild(v);
+      });
+    </script>"""
+
+    def doc_page(self, name="Weekly plan.pdf", kind="PDF", size="498 kB", body="%PDF-1.4 test"):
+        import html
+        import json as _json
+        row = self.DOC_ROW.format(name=html.escape(name), kind=kind, size=size)
+        self.load('<button aria-label="Close">other close</button>' + row
+                  + self.VIEWER.replace("BODY", _json.dumps(body)))
+        wa = wa_browser.WA(["Pine class"])
+        wa.page = self.page
+        return wa
+
+    def test_real_document_bubble_is_read(self):
+        self.doc_page()
+        self.assertEqual(self.page.evaluate(wa_browser.ROWS_JS)[0]["docs"], ["Weekly plan.pdf"])
+
+    def test_other_file_types_are_not_documents(self):
+        self.doc_page(name="list.xlsx", kind="XLSX")
+        self.assertEqual(self.page.evaluate(wa_browser.ROWS_JS)[0]["docs"], [])
+        self.doc_page(name="trick.pdf", kind="ZIP")   # named .pdf, but WhatsApp says it is something else
+        self.assertEqual(self.page.evaluate(wa_browser.ROWS_JS)[0]["docs"], [])
+
+    def test_save_pdf_through_the_viewer(self):
+        wa = self.doc_page()
+        d = Path(tempfile.mkdtemp())
+        f = wa.save_pdf("d1", "Weekly plan.pdf", d)
+        self.assertIsNotNone(f)
+        self.assertEqual(f.read_bytes(), b"%PDF-1.4 test")
+        self.assertEqual(f.name, wa_browser.doc_name("d1", "Weekly plan.pdf"))
+        self.assertEqual(self.page.evaluate("window.clicked"), ["Download", "Close"])  # nothing else
+        self.assertEqual(self.page.evaluate("!!document.getElementById('viewer')"), False)
+
+    def test_save_pdf_refuses_too_big_and_not_a_pdf(self):
+        wa = self.doc_page(size="25 MB")
+        d = Path(tempfile.mkdtemp())
+        self.assertIsNone(wa.save_pdf("d1", "Weekly plan.pdf", d))
+        self.assertEqual(self.page.evaluate("window.clicked"), [])   # not even opened
+        wa = self.doc_page(body="<html>not a pdf</html>")
+        self.assertIsNone(wa.save_pdf("d1", "Weekly plan.pdf", d))
+        self.assertEqual(list(d.iterdir()), [])                      # nothing kept
+        self.assertEqual(self.page.evaluate("!!document.getElementById('viewer')"), False)
+
     def test_rows(self):
         self.load('<div id="main"><div role="row"><div data-id="a1"><div data-pre-plain-text="[20:15, 13/12/2026] g: ">'
                   '<span class="selectable-text copyable-text">מחר כובע</span></div></div></div></div>')

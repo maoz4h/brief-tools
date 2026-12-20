@@ -2,6 +2,12 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-20 (1.0.2)
+The night read now downloads PDFs posted in your kids' groups, such as a teacher's weekly plan, so Morning can offer the evening-before reminders.
+- WhatsApp Web now draws a document as a "View" button that opens a viewer, so the reader saw no PDF at all and nothing was downloaded, without a word. It now reads that button, opens the viewer, clicks only its Download and then its Close button, and keeps only a real PDF of at most 20 MB. Other file types and the town/events groups are never downloaded.
+- A PDF that could not be downloaded is now a line in Morning, so a missed weekly plan no longer goes unnoticed.
+- Morning's batch item says how many PDFs it holds (`pdfs`), and Morning runs the weekly schedule steps on each.
+
 ## 2026-12-17 (1.0.1)
 A group whose WhatsApp name ends with a space is now read instead of skipped.
 - Titles are compared after trimming spaces at both ends and Unicode NFC, in the reader, its list of allowed groups and `check-titles`. Still a whole-name match: a longer, shorter or different name is refused as before.

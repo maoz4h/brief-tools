@@ -157,6 +157,49 @@ class TestNightly(unittest.TestCase):
         wa_run.nightly(FakeWA(groups={"גן": more}), {"wa_groups": {"גן": "G"}})  # the real group, newer messages
         self.assertEqual(json.loads(wa_run.PINS.read_text())["גן"], ["A1", "A2", "A3"])
 
+    def _pdf_prepare(self):
+        """prepare as the real one does it for PDFs: the zip's files land in work/export."""
+        import zipfile
+        real = wa_run.run
+
+        def run(*args):
+            out = real(*args)
+            if args[0] == "prepare":
+                work = Path(args[args.index("--work") + 1])
+                with zipfile.ZipFile(args[1]) as z:
+                    for n in z.namelist():
+                        if n.endswith(".pdf"):
+                            (work / "export" / n).write_bytes(z.read(n))
+            return out
+        wa_run.run = run
+
+    DOC_ROWS = ROWS + [{"pre": "[19:15, 13/12/2026] מורה: ", "text": "", "imgs": [], "docs": ["Weekly plan.pdf"],
+                        "id": "D1"}]
+
+    def test_weekly_plan_pdf_reaches_the_morning_batch(self):
+        # 2026-12-19: a weekly plan PDF in a class group never reached Morning, so no reminders were made
+        wa = FakeWA(groups={"כיתה": self.DOC_ROWS})
+
+        def save_pdf(row_id, title, d):
+            f = d / "DOC-0123456789.pdf"
+            f.write_bytes(b"%PDF-1.4 plan")
+            return f
+        wa.save_pdf = save_pdf
+        self._pdf_prepare()
+        self.out["prepare"] = "MESSAGES: 3 new of 3\nATTACHMENTS: 1 image, 1 pdf\n"
+        self.assertEqual(wa_run.nightly(wa, {"wa_groups": {"כיתה": "Class"}}), 0)
+        item = [it for it in notices.load() if it["type"] == "messages"][0]
+        self.assertEqual(item["pdfs"], 1)
+        self.assertEqual((Path(item["folder"]) / "DOC-0123456789.pdf").read_bytes(), b"%PDF-1.4 plan")
+
+    def test_a_pdf_that_could_not_be_saved_is_reported(self):
+        wa = FakeWA(groups={"כיתה": self.DOC_ROWS})   # save_pdf returns None
+        self.assertEqual(wa_run.nightly(wa, {"wa_groups": {"כיתה": "Class"}}), 0)
+        status = [it["text"] for it in notices.load() if it["type"] == "status"]
+        self.assertEqual(len(status), 1)
+        self.assertIn("PDF", status[0])
+        self.assertTrue(any("1 PDFs could not be saved" in l for l in self.logged))
+
     def test_time_limit_leaves_the_rest_for_next_run(self):
         wa = FakeWA(groups={"a": ROWS, "b": ROWS})
         old = wa_run.TIME_LIMIT

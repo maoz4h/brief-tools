@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import random
+import re
 import time
 import unicodedata
 from datetime import datetime
@@ -90,6 +91,7 @@ STATE_JS = _OUTSIDE + r"""
 ROWS_JS = r"""
 (() => {
   """ + _UP + r"""
+  const DOC_NAME = t => { t = (t || "").trim(); const m = t.match(/^[A-Za-z ]*"(.+)"$/); return m ? m[1] : t; };
   const main = document.querySelector('#main');
   if (!main) return null;
   const panel = main.querySelector('[data-testid="conversation-panel-messages"]');  // never the header
@@ -108,9 +110,13 @@ ROWS_JS = r"""
     const textEl = row.querySelector('.selectable-text.copyable-text, span.selectable-text');
     const imgs = [...row.querySelectorAll('img[src^="blob:"]')]
       .filter(i => i.naturalWidth >= 600 || i.naturalHeight >= 600).map(i => i.src);
-    // document bubbles only: never a link or anything inside message text (a member can post "x.pdf" links)
-    const docs = [...row.querySelectorAll('[title$=".pdf" i]')]
-      .filter(e => !UP(e, 'a[href], .selectable-text, .copyable-text')).map(e => e.getAttribute('title'));
+    // document bubbles only: never a link or anything inside message text (a member can post "x.pdf" links).
+    // WhatsApp titles the bubble 'View "<file>"' and labels its type; only a PDF counts.
+    const docs = [...row.querySelectorAll('[data-testid="document-thumb"], [title$=".pdf" i]')]
+      .filter(e => !UP(e, 'a[href], .selectable-text, .copyable-text'))
+      .filter(e => e.matches('[data-testid="document-thumb"]') || !UP(e.parentElement, '[data-testid="document-thumb"]'))
+      .filter(e => { const k = e.querySelector('[data-testid="type"]'); return !k || /^pdf$/i.test(k.textContent.trim()); })
+      .map(e => DOC_NAME(e.getAttribute('title'))).filter(n => /\.pdf$/i.test(n));
     const meta = row.querySelector('[data-testid="msg-meta"], [data-pre-plain-text] ~ div span');
     // the sender of this message, never the name inside a quoted message
     const author = [...row.querySelectorAll('[data-testid="author"]')]
@@ -211,6 +217,29 @@ def doc_name(row_id: str, title: str) -> str:
     """The saved file's name: from the message id and the document's title, so two PDFs in one message
     don't overwrite each other, and nothing from the page reaches the file name as text."""
     return f"DOC-{hashlib.sha256((row_id + chr(0) + title).encode()).hexdigest()[:10]}.pdf"
+
+
+MAX_PDF_MB = 20  # a weekly plan is well under 1 MB
+
+
+def doc_title(title: str | None) -> str:
+    """The file name in a document bubble's title: 'View "plan.pdf"' -> 'plan.pdf' (an older page put the
+    bare name there)."""
+    t = (title or "").strip()
+    m = re.match(r'^[A-Za-z ]*"(.+)"$', t)
+    return m.group(1) if m else t
+
+
+def size_mb(text: str | None) -> float | None:
+    """'498 kB' -> 0.498, '1.2 MB' -> 1.2. None when it is not a size."""
+    m = re.match(r"^\s*([\d.,]+)\s*(B|kB|KB|MB|GB)\s*$", text or "")
+    if not m:
+        return None
+    try:
+        n = float(m.group(1).replace(",", ""))
+    except ValueError:
+        return None
+    return n * {"B": 1e-6, "kB": 1e-3, "KB": 1e-3, "MB": 1, "GB": 1000}[m.group(2)]
 
 
 class NotAllowed(Exception):
@@ -439,33 +468,88 @@ class WA:
         dest.write_bytes(base64.b64decode(r[1]))
         return True
 
-    def save_pdf(self, row_id: str, title: str, dest_dir: Path) -> Path | None:
-        """Click a PDF in one message of this chat and keep the download. The
-        message id and file title come from the page, so they are compared as
-        values, never put into a selector."""
+    def _viewer_button(self, label: str):
+        """The one visible button with exactly this label outside the chat list and the open chat
+        (WhatsApp's document viewer), else None."""
+        hits = [b for b in self.page.locator(f'[aria-label="{label}"]').all()
+                if b.is_visible() and not b.evaluate("e => { " + _UP + " return !!UP(e, '#main, #pane-side'); }")]
+        return hits[0] if len(hits) == 1 else None
+
+    def save_pdf(self, row_id: str, title: str, dest_dir: Path, wait: float = 30) -> Path | None:
+        """Download a PDF in one message of this chat. The message id and file name come from
+        the page, so they are compared as values, never put into a selector. Clicking the
+        document opens WhatsApp's viewer: only its Download and then its Close button are
+        clicked. A file over MAX_PDF_MB, or one that is not a PDF, is not kept."""
+        if not title.lower().endswith(".pdf"):
+            return None
         rows = self.page.locator("#main [data-id]")
         el = None
         for i in range(rows.count()):
             r = rows.nth(i)
             if r.get_attribute("data-id") == row_id:
                 docs = r.locator("[title]")
-                hits = [docs.nth(j) for j in range(docs.count()) if docs.nth(j).get_attribute("title") == title]
+                hits = [docs.nth(j) for j in range(docs.count()) if doc_title(docs.nth(j).get_attribute("title")) == title]
                 el = hits[0] if len(hits) == 1 else None
                 break
-        if el is None or not title.lower().endswith(".pdf"):
+        if el is None:
             return None
         if el.evaluate("e => { " + _UP + " return !!UP(e, 'a[href], .selectable-text, .copyable-text'); }"):
             return None  # a link or message text, not a document bubble
-        group = self.header_title()
-        try:
-            with self.page.expect_download(timeout=30_000) as d:
-                el.click()
-            f = dest_dir / doc_name(row_id, title)
-            d.value.save_as(f)
-            if self.header_title() != group:
-                raise NotAllowed("the open chat changed after a click")
-            return f
-        except NotAllowed:
-            raise
-        except Exception:  # noqa: BLE001
+        kind, sizes = el.evaluate("""e => [(e.querySelector('[data-testid="type"]') || {}).textContent || '',
+                                           [...e.querySelectorAll('[title]')].map(s => s.getAttribute('title'))]""")
+        if kind and kind.strip().lower() != "pdf":
             return None
+        mb = [m for m in (size_mb(t) for t in sizes) if m is not None]
+        if mb and mb[0] > MAX_PDF_MB:
+            return None
+        group = self.header_title()
+        got: list = []
+        self.page.on("download", got.append)
+        try:
+            el.click(timeout=10_000)
+            end, asked = time.time() + wait, False
+            while time.time() < end and not got:
+                if not asked:
+                    dl = self._viewer_button("Download")
+                    if dl:
+                        pause(1, 2)
+                        dl.click(timeout=10_000)
+                        asked = True
+                self.page.wait_for_timeout(500)
+        finally:
+            self.page.remove_listener("download", got.append)
+            self._close_viewer()
+        if self.header_title() != group:
+            raise NotAllowed("the open chat changed after a click")
+        if not got:
+            return None
+        f = dest_dir / doc_name(row_id, title)
+        try:
+            got[0].save_as(f)
+        except Exception:  # noqa: BLE001
+            f.unlink(missing_ok=True)
+            return None
+        with open(f, "rb") as fh:
+            head = fh.read(5)
+        if head != b"%PDF-" or f.stat().st_size > MAX_PDF_MB * 1_000_000:
+            f.unlink()
+            return None
+        return f
+
+    def _close_viewer(self) -> None:
+        """Close WhatsApp's document viewer with its own Close button (the one next to its
+        Download button). It must be gone afterwards, or the run stops."""
+        dl = self._viewer_button("Download")
+        if dl is None:
+            return
+        close = dl.evaluate_handle("""b => { for (let n = b.parentElement; n; n = n.parentElement) {
+            const c = n.querySelector('[aria-label="Close"]'); if (c) return c; } return null; }""").as_element()
+        if close is None:
+            raise NotAllowed("the document viewer has no Close button")
+        pause(0.5, 1)
+        close.click(timeout=10_000)
+        for _ in range(20):
+            if self._viewer_button("Download") is None:
+                return
+            self.page.wait_for_timeout(250)
+        raise NotAllowed("the document viewer did not close")
