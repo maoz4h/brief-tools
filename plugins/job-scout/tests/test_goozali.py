@@ -68,11 +68,25 @@ class GoozaliTest(unittest.TestCase):
             items = collect.goozali()
         self.assertEqual([i["id"] for i in items], ["Goozali u1", "Goozali u3", "Goozali u4"])  # closed dropped, u1 once
         self.assertEqual(items[0], {"source": "Goozali", "id": "Goozali u1", "title": "CTO", "company": "Alpha",
-                                    "url": "https://a.example/1", "created": "2026-01-05T06:10:00.000Z"})
+                                    "url": "https://a.example/1", "created": "2026-01-04T00:00:00.000Z"})  # posted before first seen
         self.assertEqual(items[2]["url"], "https://goozali.com/jobs/u4")  # no applyUrl: Goozali's own page
         self.assertTrue(all(c.full_url.startswith("https://goozali.com/api/v1/jobs/today?") for c in calls))
         self.assertTrue(all(c.get_header("Authorization") == "Bearer " + KEY for c in calls))
         self.assertEqual(len(calls), 3)  # Executive pages 1-2, Director page 1: within the free plan's 20 a day
+
+    def test_a_later_failed_call_keeps_what_was_read(self):
+        calls = []
+        ok = fake_api({"Executive": [[job("u1", "CTO")]]}, calls)
+        def urlopen(req, timeout=None):
+            if "Director" in req.full_url:
+                body = json.dumps({"error": "rate_limited", "message": "Wait."}).encode()
+                raise urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", {}, io.BytesIO(body))
+            return ok(req, timeout)
+        with mock.patch.dict(os.environ, {"GOOZALI_API_KEY": KEY}), mock.patch.object(collect.urllib.request, "urlopen", urlopen), \
+                redirect_stdout(io.StringIO()) as out:
+            items = collect.goozali()
+        self.assertEqual([i["id"] for i in items], ["Goozali u1"])
+        self.assertIn("stopped after 1 calls", out.getvalue())
 
     def test_monthly_limit_says_so_without_the_key(self):
         def urlopen(req, timeout=None):

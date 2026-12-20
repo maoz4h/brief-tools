@@ -221,9 +221,14 @@ def goozali_page(key, level, page):
         raise RuntimeError(f"HTTP {e.code} {why}".replace(key, "<key>")[:200]) from None
 
 
+def _iso_key(t):
+    """Sort key for ISO times: the earlier of posted and first seen is the honest age."""
+    return hours_old(t) is None, -(hours_old(t) or 0)
+
+
 def goozali():
     """Goozali (a community board of Israeli high-tech jobs): the day's new jobs at its Executive and Director levels.
-    Keeps only title, company, link and the date Goozali first saw the job."""
+    Keeps only title, company, link and a date: the earlier of the posting date and the day Goozali first saw it."""
     key = os.environ.get("GOOZALI_API_KEY", "").strip()
     if not key:
         raise RuntimeError("no GOOZALI_API_KEY: Goozali closed its public table; its free Jobs API needs a key (RUN.md, Goozali)")
@@ -232,7 +237,13 @@ def goozali():
         for page in range(1, GOOZALI_PAGES + 1):
             if calls:
                 time.sleep(GOOZALI_WAIT)
-            data = goozali_page(key, level, page)
+            try:
+                data = goozali_page(key, level, page)
+            except Exception as e:
+                if not calls:
+                    raise
+                print(f"  Goozali: stopped after {calls} calls ({type(e).__name__}: {str(e)[:120]}); keeping what was read")
+                return out
             calls += 1
             for j in data.get("jobs") or []:
                 link = j.get("applyUrl") or j.get("url")
@@ -241,7 +252,7 @@ def goozali():
                 ids.add(j["id"])
                 out.append({"source": "Goozali", "id": f"Goozali {j['id']}", "title": str(j.get("title") or "").strip(),
                             "company": str((j.get("company") or {}).get("name") or "").strip(), "url": link,
-                            "created": j.get("firstSeenAt") or j.get("postedAt")})
+                            "created": min(filter(None, [j.get("postedAt"), j.get("firstSeenAt")]), default=None, key=_iso_key)})
             if not data.get("hasMore"):
                 break
     return out
