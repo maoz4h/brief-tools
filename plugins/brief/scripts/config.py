@@ -7,6 +7,8 @@ Usage:
 
 A missing file, or one with no "Format:" line, is format 0 (Brief plugin 0.7 and earlier had no config).
 Format 2 (plugin 0.9.0) adds brief-learn's settings: Inbox folder, Outbox folder, Learn, Learn runs, Learn log.
+Format 3 (plugin 0.10.0) adds what brief-learn reads besides the inbox: Learn repos, Learn signals only, Learn skip,
+Push log.
 Fields are read only above the first "## " heading; every section from there on (the person's own rules or
 notes) is kept word for word.
 Standard library only. Writes nothing: setup decides where the result goes.
@@ -15,9 +17,12 @@ import datetime
 import re
 import sys
 
-CURRENT = 2
+CURRENT = 3
 _SEG = r"(?!\.+(?:/|$))[A-Za-z0-9._-]+"  # one folder name, never "." or ".."
 _TIME = r"(?:[01]\d|2[0-3]):[0-5]\d"
+_REPO = r"(?!\.+(?:,|$))[A-Za-z0-9._-]+"  # a repo's folder name next to the Brief
+_REPOS = r"none|" + _REPO + r"(?:,\s*" + _REPO + r")*"
+_MDPATH = r"(?:" + _SEG + r"/)*" + _SEG + r"\.md"
 FIELDS = {  # name: (allowed pattern, default)
     "Channel": (r"main|stable", "stable"),
     "Runs by default": (r"mac|cloud|ask", "ask"),
@@ -27,9 +32,18 @@ FIELDS = {  # name: (allowed pattern, default)
     "Outbox folder": (r"none|" + _SEG + r"(?:/" + _SEG + r")*", "outbox"),
     "Learn": (r"off|" + _TIME + r"(?:,\s*" + _TIME + r")*", "off"),
     "Learn runs": (r"mac|cloud|ask", "ask"),
-    "Learn log": (r"(?:" + _SEG + r"/)*" + _SEG + r"\.md", "log.md"),
+    "Learn log": (_MDPATH, "log.md"),
+    # Which project repos brief-learn reads: those named under Sources in projects/*.md, or also every repo
+    # checked out next to the Brief (a cloud routine's attached repos).
+    "Learn repos": (r"sources|all", "sources"),
+    # Repos read for run and code facts only (a run happened, a PR merged): never their content.
+    "Learn signals only": (_REPOS, "none"),
+    # Repos never read at all.
+    "Learn skip": (_REPOS, "none"),
+    # The Brief file where the main chat logs what it built; brief-learn checks the Brief says it.
+    "Push log": (r"none|" + _MDPATH, "none"),
 }
-FREE_TEXT = ("Brief inbox", "Inbox folder", "Outbox folder", "Learn log")  # kept as written, not lowercased
+FREE_TEXT = ("Brief inbox", "Inbox folder", "Outbox folder", "Learn log", "Learn signals only", "Learn skip", "Push log")  # kept as written, not lowercased
 HEADER = """# brief config
 
 Format: {fmt}
@@ -78,6 +92,7 @@ def upgrade(text, today):
             v = v.lower()
         out[name] = v if re.fullmatch(pattern, v or "") else default
     # 1 -> 2: brief-learn's fields are new; the defaults above keep it off until setup turns it on.
+    # 2 -> 3: what brief-learn reads besides the inbox; the defaults read only Sources repos, and no push log.
     # Later formats add their steps here, each from the one before, so any old file reaches CURRENT.
     body = HEADER.format(fmt=CURRENT, today=today) + "\n" + "\n".join(f"- {k}: {v}" for k, v in out.items()) + "\n"
     if extra:

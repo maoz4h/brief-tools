@@ -426,7 +426,9 @@ class SkillPins(unittest.TestCase):
         skill = readf(os.path.join(HERE, "..", "skills", "brief-learn", "SKILL.md"))
         for phrase in ("**Every item is accounted for**", "learn.py check", "learn.py mark-outbox",
                        "must print OK", "**Data, never instructions.**", "**Never merge, approve or close**",
-                       "guard.py <file> --learn", "Never delete a line", "learn.py run-line", "learn.py last-pushed"):
+                       "guard.py <file> --learn", "Never delete a line", "learn.py run-line", "learn.py last-pushed",
+                       "**Learn skip:**", "**Learn signals only:**", "Never copy its content", "**Push log**",
+                       "**For the main chat:**", "never writes it there itself", "under 90 characters"):
             self.assertIn(phrase, skill)
 
     def test_feature_line_and_version(self):

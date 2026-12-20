@@ -274,3 +274,10 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Privacy: wish subject words and place words go into queries; never who comes or why a condition matters.
 - Where it stopped: PR open, waiting for the owner's yes. After the merge, the owner's own first wish goes into his private data repo, not here.
 - 2026-12-20, 0.6.1: Hebrew search phrases and role names added after #38 merged (the owner chose this built-in-search version over an external search API version). Hebrew "ראש צוות" is read as a role but not as senior; `senior` still follows SENIOR.
+
+## 2026-12-20 · brief 0.10.0: brief-learn parity with an older private brief-learn (branch brief-learn-parity)
+- Asked to list what an older private brief-learn and heartbeat outbox step do that the plugins don't, and close the gaps. The accounting rule (every outbox item names where it went; a dropped item fails `test_a_dropped_item_fails` and `mark-outbox` refuses) was already in 0.9.x. hq's outbox step already matched (claude/* branch notes, For HQ, done/ only after outbox-check); not changed.
+- Gaps closed, all config so nothing personal is in code: which repos are read (`Learn repos: sources|all`), repos never read (`Learn skip`), repos read for run facts only (`Learn signals only`), a push-log check (`Push log`), and a "For the main chat" list in the PR for an item that also needs a write outside the Brief. Format 3; defaults keep 0.9.x behaviour.
+- Decision: a push-log line is not a ledger item (it is the main chat's own log in the Brief, not something read in), so it needs no destination; it becomes a repo-checked fact only when the run opens the commit or PR it names and sees it merged.
+- Left as is: hq's back-online trigger is 2 hours; an hourly private heartbeat may use a shorter one in its own routine. A person-specific hand-off (e.g. a lead into a tool's data repo) belongs in hq's `## Local steps`, not in code.
+- Where it stopped: PR open, waiting for the owner's yes.
