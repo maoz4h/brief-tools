@@ -6,6 +6,7 @@ Your settings. This file is private: it lives only in your own data repo.
 - Country and city: Israel, Tel Aviv. LinkedIn domain: il.linkedin.com.
 - Language for the final message and pushes: English.
 - Founding roles: yes (founder searches on), founder posts daily (or once a week: name the day).
+- Hiring posts: on, topics: AI, AI agents. (Founders and CTOs posting "we're hiring" on X and LinkedIn; `off` to stop it.)
 - Funding radar: on. Acquisitions radar: on. Recruiter radar: on (needs headhunters.md: recruiters you already know; new ones the radar finds are added there).
 - Remote: acceptable for strong matches only.
 - Gmail: attached (LinkedIn alerts, application confirmations), read only.

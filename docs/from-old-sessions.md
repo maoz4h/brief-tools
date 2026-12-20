@@ -250,3 +250,10 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - The reply box isn't marked with data-share-edit: the widget rebuilds each card's box as you move between cards, and its text already reaches the chat through Send answers.
 - Not verified: how it looks in the desktop app itself (tests run the widget's script in node with a stand-in page).
 - Where it stopped: PR open, waiting for the owner's yes to merge.
+
+## 2026-12-20: job-scout 0.6.0, hiring posts radar
+- Decision: the radar is search-driven like the other radars (the run's WebSearch saves `{url, title, snippet}`; `collect.py --hiring-posts` parses, dates, dedupes and orders). No fetching of X or LinkedIn inside collect.py: no logins, no scraping, no way around a refusal.
+- Decision: on by default (`Hiring posts: off` turns it off), so existing installs get it without a config change; default topics `AI, AI agents`, set per user in their own `config.md`.
+- Post dates come from the post ids (X snowflake, LinkedIn activity id: top bits are the creation time). Older than 14 days is dropped.
+- Dedupe keys: post id anywhere in `seen.md`, poster + company, company + role (a role already seen on a board). Signs (founder, topic, place, senior role, apply link) only order the list; the score is the run's, against `profile.md`, like any lead.
+- Open: the company guess from a snippet is a heuristic ("at X", "X is hiring", "join X"); the run should check it on the post. Watch the first week of `hiring posts <n>` counts in the Steps line.

@@ -8,6 +8,7 @@
     "tools.md (setup only)",
     "data repo: config.md, profile.md, seen.md, leads.md, targets.md, manual.md, channels.md, cv.md, collect.json, ideas.md, headhunters.md, local/gotfriends.json, local/jobify.json",
     "public job boards and company careers pages, through collect.py and web search (read only)",
+    "public posts on X and LinkedIn that say they are hiring, through web search results only (no logins)",
     "Gmail, read only, when attached: LinkedIn job-alert emails and application confirmations"
   ],
   "writes": [

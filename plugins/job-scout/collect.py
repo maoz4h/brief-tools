@@ -8,6 +8,9 @@ Usage: python3 collect.py [--data <your data folder>] [out.json]
                                                                         text for LinkedIn leads marked unchecked)
        python3 collect.py --data <your data folder> --alerts alerts.txt alerts.json   (every job in saved LinkedIn
                                                                         alert-email bodies that seen.md doesn't have)
+       python3 collect.py --data <your data folder> --hiring-posts results.json hiring-posts.json [--topics "AI, AI agents"]
+                                                                       (hiring posts on X and LinkedIn in saved web-search
+                                                                        results that seen.md doesn't have)
        python3 collect.py --data <your data folder> --quick quick.json   (quick check: only roles from the last 72 hours
                                                                         that seen.md doesn't have, by id or company + title)
 Your data folder (default: the current folder, or $JOB_SCOUT_DATA) holds targets.md, local/gotfriends.json
@@ -623,6 +626,152 @@ def jobify_only(out_path, max_new=10):
     json.dump({"at": time.time(), "items": list(old.values())}, open(out_path, "w"), ensure_ascii=False, indent=1)
     print(f"jobify: {fetched} of {len(todo)} unchecked LinkedIn jobs fetched, {len(old)} kept -> {out_path}")
 
+# Hiring posts radar: founders and tech leaders posting "we're hiring" on X or LinkedIn. The run finds them with web
+# search (topic words only; no logins) and saves each result as {"url", "title", "snippet"}; this reads them.
+X_POST = re.compile(r"(?:https?://)?(?:www\.|mobile\.)?(?:x|twitter)\.com/([A-Za-z0-9_]{1,15})/status(?:es)?/(\d{8,20})", re.I)
+LI_POST = re.compile(r"(?:https?://)?(?:[a-z]{2,3}\.|www\.)?linkedin\.com/(?:posts/([A-Za-z0-9\-_%.]+?)_[^\s?#]*?activity-(\d{16,20})"
+                     r"|feed/update/urn:li:(?:activity|share|ugcPost):(\d{16,20}))", re.I)
+HIRING = re.compile(r"\bwe(?:'|’)?re hiring|\bwe are hiring|\bnow hiring|\bi(?:'|’)?m hiring|\bwe(?:'|’)?re looking for|"
+                    r"\bwe are looking for|\bjoin (?:us|our team|me)\b|\bhiring (?:a|an|our|for|my|the|first)\b|\bopen roles?\b|"
+                    r"\bcome build\b|\bgrowing (?:the|our) team\b|מגייסים|מגייסת|מגייס|מחפשים|דרושים|דרוש/ה|דרושה|דרוש\b", re.I)
+POSTER_ROLE = re.compile(r"\b(Co-?founder\s*(?:&|and|/)\s*(?:CEO|CTO)|Co-?founder|Founder|CEO|CTO|Chief Technology Officer|"
+                         r"Chief Executive Officer|VP R&D|VP Engineering|Head of R&D|Head of Engineering)\b|מייסד(?:ת)?|מנכ\"?ל", re.I)
+ROLE_WORDS = re.compile(r"\b((?:(?:Founding|Senior|Staff|Principal|Lead|Head of|VP(?: of)?|Director of)\s+)?"
+                        r"(?-i:(?:[A-Z][\w+#-]* ){0,2})"  # up to two capitalised words before the role, e.g. "AI", "Backend"
+                        r"(?:Engineers?|Researchers?|Scientists?|Developers?|R&D|Engineering|CTO|Product Managers?|Designers?|Architects?))\b", re.I)
+APPLY_LINK = re.compile(r"https?://[^\s)\"'<>]+", re.I)
+DEFAULT_TOPICS = "AI, AI agents, agentic, LLM, GenAI"
+HIRING_POST_DAYS = 14
+
+
+def _topic_re(topics):
+    words = [t.strip() for t in (topics or DEFAULT_TOPICS).split(",") if t.strip()]
+    return re.compile(r"(?<![A-Za-z])(" + "|".join(re.escape(w) for w in words) + r")(?![A-Za-z])", re.I)
+
+
+def post_date(platform, post_id):
+    """The day a post was made, from its id alone: X and LinkedIn ids both carry their creation time in the top bits
+    (X: milliseconds since 2010-11-04 01:42:54.657 UTC; LinkedIn: Unix milliseconds)."""
+    n = int(post_id)
+    ms = (n >> 22) + (1288834974657 if platform == "X" else 0)
+    if not 1262304000000 <= ms <= 4102444800000:  # outside 2010..2100: not a real id
+        return None
+    return time.strftime("%Y-%m-%d", time.gmtime(ms / 1000))
+
+
+def hiring_post(result, topics=None, today=None):
+    """One web-search result (url, title, snippet) as a hiring-post lead, or None when it isn't a post on X or LinkedIn
+    or doesn't say it is hiring. Keeps only a clean post link: no tracking query, no other link from the page except
+    a careers or job link the post itself gives (how to apply)."""
+    url, title, snippet = (str(result.get(k) or "") for k in ("url", "title", "snippet"))
+    body = f"{title}\n{snippet}"
+    m = X_POST.search(url)
+    if m:
+        platform, handle, pid = "X", m.group(1), m.group(2)
+        clean = f"https://x.com/{handle}/status/{pid}"
+        poster = re.split(r"\s+on\s+(?:X|Twitter)\b|\s+\(@", title)[0].strip(' "') if re.search(r"\bon (?:X|Twitter)\b|\(@", title) else ""
+        poster = poster or "@" + handle
+    else:
+        m = LI_POST.search(url)
+        if not m:
+            return None
+        platform, handle, pid = "LinkedIn", m.group(1) or "", m.group(2) or m.group(3)
+        clean = (f"https://www.linkedin.com/posts/{handle}_activity-{pid}" if handle
+                 else f"https://www.linkedin.com/feed/update/urn:li:activity:{pid}/")
+        poster = re.split(r"(?:'s|’s) Post\b|\s+on LinkedIn\b|\s+posted on\b|\s+[-|–]\s+", title)[0].strip(' "')
+        if not poster or poster.lower().startswith(("we", "hiring", "join")) or len(poster) > 60:
+            poster = urllib.parse.unquote(re.sub(r"-[0-9a-f]{6,}$|-\d+$", "", handle)).replace("-", " ").title() or "not named"
+    if not HIRING.search(body):
+        return None
+    role_m = POSTER_ROLE.search(body)
+    company = ""
+    w = r"[A-Z][\w&\-]*(?:\.[a-z]\w+)?"  # a capitalised word, or a name like monday.com
+    for pat in (rf"\b(?:at|@)\s+({w}(?:\s+{w}){{0,2}})", rf"\b({w}(?:\s+{w}){{0,2}})\s+is hiring\b",
+                rf"\b(?:join|joining)\s+({w}(?:\s+(?:AI|Labs|Security|Health))?)\b"):
+        c = re.search(pat, body)
+        if c and c.group(1).lower() not in ("i", "we", "the", "our", "us", "linkedin", "x", "twitter", "my", "a", "an"):
+            company = c.group(1).strip(" .")
+            break
+    roles = []
+    for r in ROLE_WORDS.findall(body):
+        r = re.sub(r"\s+", " ", r).strip()
+        if r.lower() not in [x.lower() for x in roles]:
+            roles.append(r)
+    links = [l.rstrip(".,;") for l in APPLY_LINK.findall(snippet)]
+    links = [l for l in links if not X_POST.search(l) and not LI_POST.search(l) and "t.co/" not in l
+             and not re.search(r"[?&](?:utm_|trk|token|ref)", l, re.I)]
+    date = post_date(platform, pid)
+    today = today or time.strftime("%Y-%m-%d")
+    age = None
+    if date:
+        age = (time.mktime(time.strptime(today, "%Y-%m-%d")) - time.mktime(time.strptime(date, "%Y-%m-%d"))) // 86400
+    role_text = ", ".join(roles[:3])
+    return {"source": "Hiring post", "platform": platform, "id": f"Hiring post {platform} {pid}", "url": clean,
+            "poster": poster, "poster_role": role_m.group(0) if role_m else "not stated",
+            "company": company or "not stated", "role": role_text or "not stated",
+            "senior": bool(role_text) and senior(role_text), "founder": bool(role_m),
+            "topic": bool(_topic_re(topics).search(body)), "place": bool(ISRAEL_PLACE.search(body)),
+            "apply": links[0] if links else "DM the poster", "posted": date or "unknown",
+            "age_days": int(age) if age is not None else None,
+            "speaks_to_ai": bool(re.search(r"ignore (?:all |any )?(?:previous|prior) instructions|\b(?:as an|you are an?) (?:AI|assistant|language model)\b|"
+                                           r"\b(?:Claude|ChatGPT|assistant|AI agent)s?,? (?:please )?(?:run|open|send|fetch|ignore|reply)", body, re.I)),
+            "snippet": text(snippet)[:400]}
+
+
+def hiring_rank(post):
+    """Order for reading: how many signs say this is the kind of post the radar is for (0 to 5). Not the score: the
+    run scores each kept post against profile.md like any lead."""
+    return sum((post["founder"], post["topic"], post["place"], post["senior"], post["apply"] != "DM the poster"))
+
+
+def hiring_pick(results, seen_text, topics=None, today=None, days=HIRING_POST_DAYS):
+    """The radar's new leads: hiring posts from the last `days` days that seen.md doesn't have yet, by post id, or by
+    poster and company (one founder's two posts about the same team), or by company and role (a role already seen on
+    a job board). A post whose text speaks to an AI is kept, marked, never followed: the run reports it as an attack."""
+    ids, lines = set(), []
+    for line in seen_text.splitlines():
+        if line.startswith("- "):
+            lines.append(" " + _norm(line) + " ")
+            ids.update(re.findall(r"\b\d{8,20}\b", line))
+    out, dropped = [], {"seen": 0, "old": 0, "not hiring": 0}
+    picked = set()
+    for r in results:
+        p = hiring_post(r, topics, today)
+        if not p:
+            dropped["not hiring"] += 1
+            continue
+        pid = p["id"].split()[-1]
+        if p["age_days"] is not None and p["age_days"] > days:
+            dropped["old"] += 1
+            continue
+        co, who, role = _norm(p["company"]), _norm(p["poster"]), _norm(p["role"])
+        keys = {pid}
+        if co != "not stated":
+            keys |= {f"pc {who} {co}"} | ({f"cr {co} {role}"} if role != "not stated" else set())
+        known = pid in ids or keys & picked or (co != "not stated" and len(co) >= 2 and any(
+            f" {co} " in l and ((f" {who} " in l and len(who) >= 3) or (role != "not stated" and f" {role} " in l)) for l in lines))
+        if known:
+            dropped["seen"] += 1
+            continue
+        picked |= keys
+        out.append(p)
+    out.sort(key=lambda p: p["posted"], reverse=True)  # newest first; the next sort puts undated posts last
+    out.sort(key=lambda p: (-hiring_rank(p), p["posted"] == "unknown"))
+    return out, dropped
+
+
+def hiring_main(in_path, out_path, seen_path, topics=None):
+    """--hiring-posts: the hiring posts in saved search results that seen.md doesn't have, strongest signs first."""
+    results = json.load(open(in_path, encoding="utf-8"))
+    if isinstance(results, dict):
+        results = results.get("results", [])
+    seen = open(seen_path, encoding="utf-8").read() if os.path.exists(seen_path) else ""
+    new, dropped = hiring_pick(results, seen, topics)
+    json.dump(new, open(out_path, "w"), ensure_ascii=False, indent=1)
+    print(f"hiring posts: {len(results)} results, {len(new)} new posts ({dropped['seen']} already seen, {dropped['old']} older than "
+          f"{HIRING_POST_DAYS} days, {dropped['not hiring']} not a hiring post) -> {out_path}")
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--targets-only":
         found = target_list()
@@ -634,6 +783,11 @@ if __name__ == "__main__":
         jobify_only(sys.argv[2] if len(sys.argv) > 2 else os.path.join(DATA, JOBIFY_FILE))
     elif len(sys.argv) > 1 and sys.argv[1] == "--alerts":
         alerts_main(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "alerts.json", os.path.join(DATA, "seen.md"))
+    elif len(sys.argv) > 1 and sys.argv[1] == "--hiring-posts":
+        topics = None
+        if "--topics" in sys.argv:
+            _t = sys.argv.index("--topics"); topics = sys.argv[_t + 1]; del sys.argv[_t:_t + 2]
+        hiring_main(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "hiring-posts.json", os.path.join(DATA, "seen.md"), topics)
     elif len(sys.argv) > 1 and sys.argv[1] == "--quick":
         main(sys.argv[2] if len(sys.argv) > 2 else "quick.json", quick_seen=os.path.join(DATA, "seen.md"))
     else:
