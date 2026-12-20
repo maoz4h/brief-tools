@@ -1,4 +1,4 @@
-// Clicks through the card-flow widget with a tiny stand-in DOM (no packages needed): node widget_check.js <widget.html>
+// Clicks and types (<type>text, <enter>) through the card-flow widget with a tiny stand-in DOM (no packages needed): node widget_check.js <widget.html>
 // Prints one JSON line: what each step showed and the text Send answers put in the chat box.
 const fs = require("fs");
 const html = fs.readFileSync(process.argv[2], "utf8");
@@ -22,11 +22,16 @@ eval(script);
 const body = ids["mc-body"], log = [];
 const title = () => (body.all("h3")[0] || {}).textContent;
 const button = text => body.all("button").find(b => b.textContent.startsWith(text));
-const step = what => log.push({ what, progress: ids["mc-p"].textContent, title: title(), links: body.all("a").map(a => a.getAttribute("href")), text: body.textContent });
+const step = what => log.push({ what, progress: ids["mc-p"].textContent, title: title(),
+  box: (body.all("input")[0] || {}).value, links: body.all("a").map(a => a.getAttribute("href")), text: body.textContent });
 step("start");
 const actions = JSON.parse(process.argv[3] || "[]");
 for (const a of actions) {
-  if (a === "<back>") ids["mc-back"].click(); else if (a === "<skip>") ids["mc-skip"].click(); else button(a).click();
+  const box = () => body.all("input")[0];
+  if (a === "<back>") ids["mc-back"].click(); else if (a === "<skip>") ids["mc-skip"].click();
+  else if (a.startsWith("<type>")) { box().value = a.slice(6); box().on.input(); }
+  else if (a === "<enter>") box().on.keydown({ key: "Enter", preventDefault() {} });
+  else button(a).click();
   step(a);
 }
 console.log(JSON.stringify({ log, sent }));

@@ -2,6 +2,10 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-20 (1.3.0)
+Every Morning card now has a reply box: type your own answer instead of pressing a button, or add a note to the button you press.
+- Nothing to do. Still format 1.
+
 ## 2026-12-20 (1.2.0)
 In the desktop app, Morning can now come as cards you answer one at a time, most urgent first, with links, a progress bar and one "Send answers" button.
 - Nothing to do: it's on by default where the app can draw it and you asked for Morning yourself; scheduled runs, the terminal, cloud and the phone keep the numbered message. Add `- Cards: off` to `config/morning.md` to always get the message. Still format 1.
