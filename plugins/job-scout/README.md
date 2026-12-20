@@ -9,6 +9,7 @@ A daily job scout for senior tech roles, built for Israel's job sources. Every m
 - 14 VC job boards on Getro, Team8, Drushim, AllJobs, startupjobs.co.il, Secret Tel Aviv, Hacker News "Who is hiring", and Goozali's Jobs API (needs a key from a free Goozali account), through `collect.py`. Contact details in listings are never kept.
 - Your target companies (`targets.md`), through their Greenhouse, Lever, Ashby or Comeet boards or their careers page. Roles from the last 72 hours come first.
 - Greenhouse, Lever, Comeet and LinkedIn job pages through web search, and your LinkedIn alert emails (Gmail, read only, if you attach it).
+- Hiring posts: founders, CEOs and CTOs posting "we're hiring" on X or LinkedIn, found by public web search on your topics (default: AI and AI agents) in your country. Each strong one comes with who posted, the role if stated, the post link and how to apply (a link, or a direct message to the poster). Turn it off with `Hiring posts: off`.
 - Optional: founders looking for a technical partner, a funding radar, an acquisitions radar, a recruiter radar (recruiters asking for senior CVs), remote leadership roles.
 - GotFriends, which blocks cloud servers, through a small hourly job on your own computer. The same job dates LinkedIn leads the cloud can't open, through their jobify360 copies.
 - Every strong lead gets a score split, a "Cover" line (how to answer its biggest gap honestly) and a "Write to" line.
