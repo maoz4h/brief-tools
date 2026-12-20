@@ -78,7 +78,7 @@ def config_format(text):
 
 
 def field(text, key):
-    m = re.search(r"^- " + re.escape(key) + r":\s*(.*?)\s*$", text or "", re.M)
+    m = re.search(r"^- " + re.escape(key) + r":[ \t]*(.*?)[ \t]*$", text or "", re.M)
     return m.group(1) if m else None
 
 
@@ -213,23 +213,30 @@ def away_minutes(text):
 
 
 def stuck_due(text, today):
-    """Stuck items to mention today. An item naming 'check YYYY-MM-DD' waits for the newest such date."""
-    out, current = [], None
+    """Stuck items to mention today. An item naming 'check YYYY-MM-DD' (on its own line or an indented line under
+    it) waits for the newest such date; an impossible date is ignored, so the item still shows."""
+    items, current = [], None
     for line in (text or "").splitlines():
         h = re.match(r"^##\s+(.+?)\s*$", line)
         if h:
             current = h.group(1).strip().lower()
             continue
-        if current != "stuck" or not re.match(r"^- \S", line):
+        if current != "stuck":
             continue
+        if re.match(r"^- \S", line):
+            items.append([line[2:].strip(), line])
+        elif items and re.match(r"^\s+\S", line):
+            items[-1][1] += "\n" + line
+    out = []
+    for first, whole in items:
         dates = []
-        for d in CHECK_DATE.findall(line):
+        for d in CHECK_DATE.findall(whole):
             try:
                 dates.append(_date(d))
             except ValueError:
                 pass
         if not dates or max(dates) <= today:
-            out.append(line[2:].strip())
+            out.append(first)
     return out
 
 

@@ -488,6 +488,31 @@ class Parity(unittest.TestCase):
                              (0, "first\n"))
 
 
+    def test_an_empty_optional_line_does_not_swallow_the_next(self):
+        text = self.cfg("- Skip heartbeats:\n- Back online after: 70 minutes\n")
+        self.assertEqual(hq.skipped(text), set())
+        self.assertEqual(hq.away_minutes(text), 70)
+        self.assertEqual(hq.check(text), [])
+        text = self.cfg("- Back online after:\n")
+        self.assertIsNone(hq.away_minutes(text))
+        self.assertNotIn("Local steps", hq.field(text, "Back online after"))
+
+    def test_hours_are_not_minutes(self):
+        self.assertTrue(any("Back online after" in p for p in hq.check(self.cfg("- Back online after: 2 hours\n"))))
+
+    def test_cli_missing_or_bad_config_keeps_two_hours(self):
+        with tempfile.TemporaryDirectory() as t:
+            s, cfg = os.path.join(t, "last-run"), os.path.join(t, "hq.md")
+            with open(cfg, "w") as f:
+                f.write(self.cfg("- Back online after: soon\n"))
+            run("done", "--state", s, "--now", "2026-12-16T10:00")
+            for c in (cfg, os.path.join(t, "missing.md")):
+                self.assertEqual(run("last-run", "--state", s, "--now", "2026-12-16T11:30", "--config", c),
+                                 (0, "hours 1.5\n"))
+                self.assertEqual(run("last-run", "--state", s, "--now", "2026-12-16T12:30", "--config", c),
+                                 (0, "hours 2.5 away\n"))
+
+
 class StuckDue(unittest.TestCase):
     Q = ("# Queue\n\nUpdated: 2026-12-20\n\n## Proposed\n- Later (check 2026-12-01) (2026-12-01)\n\n"
          "## Approved\n\n## In progress\n\n## Stuck\n"
@@ -507,6 +532,18 @@ class StuckDue(unittest.TestCase):
 
     def test_only_the_stuck_section(self):
         self.assertFalse(any("Later" in i or "Old" in i for i in hq.stuck_due(self.Q, D(2027, 1, 1))))
+
+    def test_date_on_a_continuation_line_counts(self):
+        q = self.Q.replace("  a continuation line", "  later: check 2027-01-05")
+        self.assertEqual(len(hq.stuck_due(q, D(2026, 12, 27))), 2)
+        self.assertEqual(len(hq.stuck_due(q, D(2027, 1, 5))), 3)
+
+    def test_check_on_mixed_case_and_impossible_dates(self):
+        q = ("## Stuck\n- A: Check on 2026-12-30 (2026-12-20)\n- B: check 2026-13-01 (2026-12-20)\n"
+             "- C: CHECK 2026-12-25 (2026-12-20)\n")
+        due = hq.stuck_due(q, D(2026, 12, 24))
+        self.assertEqual([i[0] for i in due], ["B"])
+        self.assertEqual([i[0] for i in hq.stuck_due(q, D(2026, 12, 30))], ["A", "B", "C"])
 
     def test_cli(self):
         with tempfile.TemporaryDirectory() as t:
