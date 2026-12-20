@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- job-scout 0.5.1: Goozali works again. Goozali closed the public table job-scout read, so every run printed `Goozali: FAILED (HTTP 404)`; it now reads Goozali's Jobs API (the day's new Executive and Director jobs, 2 to 4 calls a run), with a key from your own free Goozali account in `GOOZALI_API_KEY`. Without a key it says so by name. The daily run now names a source that failed three runs in a row as broken (first line of its message and in its commit), and lists the leads the quick checks found since the last daily run, so a day the quick checks covered no longer reads as an empty one.
 - morning 1.1.2: a reminder written as "<date> ... in that Morning (or on that day), remind me ..." now comes due on that date (before, it only showed as a queue item). A tool's second release on the same day now shows its update line once (before, a Morning between the two releases hid the second; the state file's `shown` lines now carry a count, and old lines are read as before). New optional setting `Inbox follow-ups: all` shows every inbox-zero follow-up in Morning, waiting ones too (default `marked`: only those to nudge or answered). Your `config/morning.md` keeps working as it is (still format 1).
 - inbox-zero 0.2.2: its Morning section honours `Inbox follow-ups: all`.
 - newsletter 0.4.1: on the weekly Morning, ratings go to the feedback folder the newsletter config names, whatever words that line uses; a "read only" note there is the newsletter run's rule, not Morning's.

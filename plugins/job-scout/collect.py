@@ -196,33 +196,54 @@ def hn():
     return out
 
 
-GOOZALI_JOBS = "https://airtable.com/embed/appwewqLk7iUY4azc/shrQBuWjXd0YgPqV6"  # Goozali's public jobs table (goozali.com)
+# Goozali closed its public Airtable table in December 2026 (HTTP 404) and its site forbids scraping: jobs come only
+# from its Jobs API (https://goozali.com/developers), with a key from a Goozali account in $GOOZALI_API_KEY.
+# The free Basic key reads the day's new jobs: 20 calls a day, 3 a minute, on 14 days a month.
+GOOZALI_TODAY = "https://goozali.com/api/v1/jobs/today"
+GOOZALI_LEVELS = ("Executive", "Director")  # the board's top two levels; one call each, a second page only if there is one
+GOOZALI_PAGES = 2  # pages per level, so a run makes 2 to 4 calls
+GOOZALI_WAIT = 21  # seconds between calls: Basic allows 3 a minute
 
 
-def airtable_shared_view(embed_url):
-    """Rows of a public Airtable shared view, as {column name: value}. Read only, no login."""
-    page = get(embed_url)
-    path = json.loads('"' + re.search(r'urlWithParams\s*=\s*"([^"]+)"', page).group(1) + '"')
-    path = path.replace("allowMsgpackOfResult%22%3Atrue", "allowMsgpackOfResult%22%3Afalse")
-    app = re.search(r'"x-airtable-application-id":"([^"]+)"', page).group(1)
-    req = urllib.request.Request("https://airtable.com" + path, headers={
-        "User-Agent": UA, "x-airtable-application-id": app, "X-Requested-With": "XMLHttpRequest", "x-time-zone": "Asia/Jerusalem"})
-    with urllib.request.urlopen(req, timeout=90) as r:
-        table = json.load(r)["data"]["table"]
-    names = {c["id"]: c["name"] for c in table["columns"]}
-    return [{names.get(k, k): v for k, v in row.get("cellValuesByColumnId", {}).items()} for row in table.get("rows", [])]
+def goozali_page(key, level, page):
+    """One page of the day's new Goozali jobs at one level. The key goes only in the Authorization header."""
+    url = GOOZALI_TODAY + "?" + urllib.parse.urlencode({"seniority": level, "page": page})
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json", "Authorization": "Bearer " + key})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        try:
+            err = json.load(e)
+        except Exception:
+            err = {}
+        why = f"{err.get('error', '')}: {err.get('message', '')}".strip(": ")
+        raise RuntimeError(f"HTTP {e.code} {why}".replace(key, "<key>")[:200]) from None
 
 
-def goozali(days=14):
-    """Goozali (Avi Lewis's community board of Israeli high-tech jobs): jobs discovered in the last `days` days.
-    Keeps only title, company, link and date; the table's contact names, emails and phones are never kept."""
-    out = []
-    for r in airtable_shared_view(GOOZALI_JOBS):
-        age = hours_old(r.get("Discovered"))
-        if age is None or age > days * 24 or not r.get("Position Link"):
-            continue
-        out.append({"source": "Goozali", "id": f"Goozali {r.get('Job ID') or r['Position Link']}", "title": str(r.get("Job Title", "")).strip(),
-                    "company": str(r.get("Company", "")).strip(), "url": r["Position Link"], "created": r.get("Discovered")})
+def goozali():
+    """Goozali (a community board of Israeli high-tech jobs): the day's new jobs at its Executive and Director levels.
+    Keeps only title, company, link and the date Goozali first saw the job."""
+    key = os.environ.get("GOOZALI_API_KEY", "").strip()
+    if not key:
+        raise RuntimeError("no GOOZALI_API_KEY: Goozali closed its public table; its free Jobs API needs a key (RUN.md, Goozali)")
+    out, ids, calls = [], set(), 0
+    for level in GOOZALI_LEVELS:
+        for page in range(1, GOOZALI_PAGES + 1):
+            if calls:
+                time.sleep(GOOZALI_WAIT)
+            data = goozali_page(key, level, page)
+            calls += 1
+            for j in data.get("jobs") or []:
+                link = j.get("applyUrl") or j.get("url")
+                if not j.get("id") or j["id"] in ids or j.get("open") is False or not link:
+                    continue
+                ids.add(j["id"])
+                out.append({"source": "Goozali", "id": f"Goozali {j['id']}", "title": str(j.get("title") or "").strip(),
+                            "company": str((j.get("company") or {}).get("name") or "").strip(), "url": link,
+                            "created": j.get("firstSeenAt") or j.get("postedAt")})
+            if not data.get("hasMore"):
+                break
     return out
 
 
