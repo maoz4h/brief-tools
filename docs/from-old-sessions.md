@@ -250,3 +250,13 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - The reply box isn't marked with data-share-edit: the widget rebuilds each card's box as you move between cards, and its text already reaches the chat through Send answers.
 - Not verified: how it looks in the desktop app itself (tests run the widget's script in node with a stand-in page).
 - Where it stopped: PR open, waiting for the owner's yes to merge.
+
+## 2026-12-20 · events-scout 0.4.0: a wishlist (branch events-scout/wishlist)
+- Asked for: a wishlist of specific things to catch even farther from home (an artist, a show, a kind of event, with conditions like noon or child friendly).
+- Decisions (the brainstorm): the wishlist is `wishlist.md` in the person's data repo, one numbered line per wish (`what · must: conditions · reach: optional · added date`); removing moves it under `## Removed` so numbers are never reused. It's edited in words ("add to wishlist: ...", "remove wish 3", "wishlist") in any chat, in Morning, or with `/events-scout:run wish <text>`; setup asks once, optionally.
+- Reach: `Wishlist reach:` in config.md (default the whole country) or a wish's own `reach:`. Window: `Wishlist window:` (default 90 days), since far trips and popular shows are booked ahead. Distance is the run's road estimate from the profile's area; no geocoding.
+- Conditions are judged from the event's own page only: noon = starts 11:00-14:00; daytime = starts 09:00-16:00 and ends before 18:00; child friendly = the page says family, kids, all ages or age guidance covering the youngest profile ages. A clear fail drops the match; a silent page is shown as "not stated", never as met.
+- Shown once: `wishlist.py filter` against `wishlist-seen.md` (same wish and the same page after link cleanup, or the same day at the same place); shown again only when its date, time or place changed, with what it was. Dedupe and the file writes are code (stdlib, tested) because a model doing them by hand drifts; searching and judging stay in RUN.md.
+- Existing cloud routines fetch only RUN.md, so RUN.md tells the run to fetch `wishlist.py` next to it when missing; new routines fetch both.
+- Privacy: wish subject words and place words go into queries; never who comes or why a condition matters.
+- Where it stopped: PR open, waiting for the owner's yes. After the merge, the owner's own first wish goes into his private data repo, not here.
