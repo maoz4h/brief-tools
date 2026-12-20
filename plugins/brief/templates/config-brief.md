@@ -1,6 +1,6 @@
 # brief config
 
-Format: 2
+Format: 3
 Updated: YYYY-MM-DD
 
 Settings for the Brief plugin. This file lives only in your own private Brief, at config/brief.md. /brief:setup writes it; run it again to change an answer. Never put a password, key or token here.
@@ -13,6 +13,10 @@ Settings for the Brief plugin. This file lives only in your own private Brief, a
 - Learn: off
 - Learn runs: ask
 - Learn log: log.md
+- Learn repos: sources
+- Learn signals only: none
+- Learn skip: none
+- Push log: none
 
 ## What each setting means
 - Channel: stable (dated releases) or main (every change the day it lands).
@@ -23,3 +27,7 @@ Settings for the Brief plugin. This file lives only in your own private Brief, a
 - Learn: when brief-learn runs, as HH:MM times in your own time zone (07:30, 20:30), or off.
 - Learn runs: cloud (a routine, runs while your computer sleeps), mac (a scheduled task on this computer), or ask.
 - Learn log: the file in your Brief that gets brief-learn's run lines.
+- Learn repos: which project repos brief-learn reads for where each project stands: sources (the repos named under Sources in projects/*.md) or all (also every repo checked out next to your Brief, such as the repos attached to its cloud routine). It never writes to them.
+- Learn signals only: repos it reads only for run and code facts (a run happened, a pull request merged or failed), never their content: for a repo that holds private data such as a viewing list or your children's groups. Comma separated, or none.
+- Learn skip: repos it never reads, even when they are checked out or named under Sources. Comma separated, or none.
+- Push log: the file in your Brief where your main chat logs what it built (new tools, moved routines, new rules), or none. brief-learn checks that your Brief already says each line since its last run, and fixes it when it doesn't.

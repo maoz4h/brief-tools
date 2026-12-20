@@ -46,6 +46,24 @@ class SavedFormats(unittest.TestCase):
         self.assertIn("- Learn: 07:30, 20:30", out)
         self.assertIn("- Learn runs: cloud", out)
 
+    def test_format_2_to_3_reads_only_sources_and_no_push_log(self):
+        out = config.upgrade(open(os.path.join(HERE, "configs", "format-2.md")).read(), TODAY)
+        for line in ("- Learn repos: sources", "- Learn signals only: none", "- Learn skip: none", "- Push log: none"):
+            self.assertIn(line, out)
+
+    def test_format_3_values_unchanged(self):
+        out = config.upgrade(open(os.path.join(HERE, "configs", "format-3.md")).read(), TODAY)
+        for line in ("- Learn repos: all", "- Learn signals only: dana-watchlist, dana-kids-photos",
+                     "- Learn skip: dana-family", "- Push log: log-pushes.md"):
+            self.assertIn(line, out)
+
+    def test_bad_repo_lists_and_push_log_fall_back(self):
+        out = config.upgrade("Format: 3\n- Learn repos: some\n- Learn skip: ../x\n- Learn signals only: a, ..\n"
+                             "- Push log: ../log.md\n", TODAY)
+        for line in ("- Learn repos: sources", "- Learn skip: none", "- Learn signals only: none", "- Push log: none"):
+            self.assertIn(line, out)
+        self.assertIn("- Push log: none", config.upgrade("Format: 3\n- Push log: /etc/passwd.md\n", TODAY))
+
     def test_own_sections_are_kept_word_for_word(self):
         text = open(os.path.join(HERE, "configs", "format-2.md")).read().replace("Format: 2", "Format: 1")
         out = config.upgrade(text, TODAY)
@@ -88,7 +106,7 @@ class SavedFormats(unittest.TestCase):
         script = os.path.join(HERE, "..", "scripts", "config.py")
         r = subprocess.run([sys.executable, "-I", script, "upgrade", os.path.join(HERE, "configs", "format-0.md"), "--today", TODAY], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("Format: 2", r.stdout)
+        self.assertIn("Format: 3", r.stdout)
 
 
 if __name__ == "__main__":

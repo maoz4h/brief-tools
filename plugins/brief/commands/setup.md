@@ -27,6 +27,10 @@ Show each in one line with its current value. Ask only about a value that is `as
 4. **brief-learn** (`Learn:` times, or `off`): the run that reads the inbox, writes checked facts into my Brief, and puts the rest in one pull request for my yes. Only when I have an inbox or my Brief is on GitHub. Ask: "brief-learn can read what your tools sent twice a day, at 07:30 and 20:30, and keep your Brief current. Anything that isn't a checked fact waits in one pull request for your yes. Turn it on? yes, other times, or no". Yes: `07:30, 20:30`; other times: the HH:MM times I give, comma separated; no: `off`.
 5. **Where brief-learn runs** (`Learn runs:`), only when it's on. Recommend the cloud when my Brief and inbox are on GitHub: "It runs on time even when this computer sleeps. cloud or mac". Otherwise mac, saying why in one line. Default: the `Runs by default` answer.
 6. **Outbox folder** (`outbox` or `none`): confirm, don't ask. "A cloud chat on your Brief leaves one notes file in outbox/ instead of editing your Brief; brief-learn picks it up." Keep `outbox` unless I say none.
+7. **What else brief-learn reads**, only when it's on. Confirm in one line each, change only what I ask:
+   - `Learn repos` (`sources` or `all`): "It reads the repos named under Sources in your project files. Say 'all' to also read every repo checked out next to your Brief (like the repos attached to its cloud routine)."
+   - `Learn signals only` and `Learn skip` (repo names, comma separated, or `none`): if a repo it would read holds private data (a viewing list, your children's groups, family details), ask: "Should brief-learn skip <repo>, or read it only for run facts (a run happened, a pull request merged), never its content? skip, signals or read".
+   - `Push log` (a file in your Brief, or `none`): if your Brief has a file where your main chat logs what it built (Morning's `Push log` setting names one), confirm it: "brief-learn checks your Brief says each line in <file>." Otherwise `none`, not asked.
 
 ## 4. Write it
 
