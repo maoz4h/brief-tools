@@ -30,6 +30,9 @@
         one line per cloud note in the outbox folder (done/, README and files with no "## For Brief" or
         "## For HQ" part left out): "for-hq <file>" (no hq: done line yet),
         "waiting <file>" (hq done, brief-learn not yet), "ready <file>" (both lines: check, then move)
+  hq.py outbox-known <file> --brief <Brief> --outbox <folder>
+        for a note on a claude/* branch: "new" (copy it to main), "known" (main already has it in the outbox
+        folder or in done/: leave it) or "skip" (a README or an odd name)
   hq.py outbox-check <note> --brief <Brief> --outbox <folder> [--pr-body <file>]
         one line per "For Brief" item: ok, missing (no line of the file its line names, or of --pr-body, holds
         the item's own words: subject and body, not the project's name), unaccounted (no line names
@@ -593,6 +596,19 @@ def outbox_list(brief, folder):
     return out
 
 
+def outbox_known(brief, folder, name):
+    """For a note found on a claude/* branch: "new" when main has it neither in the outbox folder nor in done/,
+    "known" when it does (already copied, or already filed), "skip" for a README, a non-.md or an odd name."""
+    base = os.path.basename((name or "").strip())
+    if not base or base != base.strip() or base.startswith(".") or not base.endswith(".md") \
+            or base.lower() == "readme.md" or ".." in (name or "").replace("\\", "/").split("/"):
+        return "skip"
+    for where in (os.path.join(brief, folder, base), os.path.join(brief, folder, "done", base)):
+        if os.path.lexists(where):
+            return "known"
+    return "new"
+
+
 def state_path(name):
     """A bare state name lives in the state folder, so a run never writes state anywhere else by mistake."""
     if not name or "/" in name or name.startswith("~") or name in (".", ".."):
@@ -708,6 +724,9 @@ def main(argv):
     if cmd == "stuck-due" and len(argv) > 2:
         for item in stuck_due(_read(argv[2]), today):
             print(item)
+        return 0
+    if cmd == "outbox-known" and len(argv) > 2 and _opt(argv, "--brief") and _opt(argv, "--outbox"):
+        print(outbox_known(_opt(argv, "--brief"), _opt(argv, "--outbox"), argv[2]))
         return 0
     if cmd == "outbox-list" and _opt(argv, "--brief") and _opt(argv, "--outbox"):
         folder = _opt(argv, "--outbox")

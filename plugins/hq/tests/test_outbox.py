@@ -65,6 +65,26 @@ def run(*argv):
     return code, out.getvalue()
 
 
+class BranchNotes(unittest.TestCase):
+    """A note left on a claude/* branch is copied to main only when main has it neither in the outbox nor in done/."""
+    def test_known_and_new(self):
+        with tempfile.TemporaryDirectory() as t:
+            write(os.path.join(t, "outbox", "2026-12-16-1034.md"), NOTE)
+            write(os.path.join(t, "outbox", "done", "2026-12-14-1157.md"), NOTE)
+            self.assertEqual(hq.outbox_known(t, "outbox", "2026-12-16-1034.md"), "known")
+            self.assertEqual(hq.outbox_known(t, "outbox", "2026-12-14-1157.md"), "known")
+            self.assertEqual(hq.outbox_known(t, "outbox", "2026-12-20-0900.md"), "new")
+            self.assertEqual(run("outbox-known", "outbox/done/2026-12-14-1157.md", "--brief", t, "--outbox", "outbox"),
+                             (0, "known\n"))
+            self.assertEqual(run("outbox-known", "2026-12-20-0900.md", "--brief", t, "--outbox", "outbox"),
+                             (0, "new\n"))
+
+    def test_odd_names_are_refused(self):
+        with tempfile.TemporaryDirectory() as t:
+            for bad in ("../x.md", "README.md", "notes.txt", ".hidden.md", ""):
+                self.assertEqual(hq.outbox_known(t, "outbox", bad), "skip", bad)
+
+
 class Outbox(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
