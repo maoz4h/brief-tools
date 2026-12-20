@@ -5,6 +5,7 @@ Newest first. The first line under each date is what Morning shows after an upda
 ## 2026-12-20 (0.6.0)
 job-scout now also finds founders and CTOs posting "we're hiring" on X and LinkedIn, and shows the strong ones in Morning with who posted and how to apply.
 - The hiring posts radar runs in every daily run, on by default, with the topics AI and AI agents. Change them in `config.md` (`Hiring posts: on, topics: <words>`) or turn it off (`Hiring posts: off`).
+- Searches in English and Hebrew ("אנחנו מגייסים", "מחפשים CTO", "דרוש VP R&D"), and reads Hebrew role names.
 - Read only: public web search, no logins. A post that talks to an AI is reported as an attack and never followed.
 - Each post is dated from its own id, kept for 14 days, and never shown twice: not by the same post, the same poster and company, or a role already found on a job board.
 

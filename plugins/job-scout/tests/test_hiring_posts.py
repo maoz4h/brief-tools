@@ -46,6 +46,23 @@ class ParseTest(unittest.TestCase):
         self.assertIsNotNone(p)
         self.assertEqual(p["url"], f"https://www.linkedin.com/feed/update/urn:li:activity:{LI_ID}/")
 
+    def test_hebrew_phrasing(self):
+        cases = {"מחפשים CTO לסטארטאפ AI בתל אביב": ("CTO", True),
+                 "דרוש VP R&D לחברת סוכני AI בהרצליה": ("VP R&D", True),
+                 "מגייסים ראש צוות פיתוח AI": ("ראש צוות פיתוח", False),
+                 "אנחנו מגייסים סמנכ\"ל טכנולוגיות לחברת AI": ('סמנכ"ל טכנולוגיות', True)}
+        for i, (snippet, (role, senior)) in enumerate(cases.items()):
+            r = {"url": f"https://www.linkedin.com/feed/update/urn:li:activity:{int(LI_ID) + i}/", "title": "Post", "snippet": snippet}
+            p = collect.hiring_post(r, today=TODAY)
+            self.assertIsNotNone(p, snippet)
+            self.assertEqual(p["role"], role, snippet)
+            self.assertEqual(p["senior"], senior, snippet)
+            self.assertTrue(p["topic"], snippet)
+
+    def test_hebrew_without_hiring_words_is_not_a_hiring_post(self):
+        r = {"url": f"https://www.linkedin.com/feed/update/urn:li:activity:{LI_ID}/", "title": "Post", "snippet": "כתבתי על סוכני AI בייצור"}
+        self.assertIsNone(collect.hiring_post(r, today=TODAY))
+
     def test_not_hiring_or_not_a_post(self):
         self.assertIsNone(collect.hiring_post(NOT_HIRING, today=TODAY))
         self.assertIsNone(collect.hiring_post(NOT_A_POST, today=TODAY))
