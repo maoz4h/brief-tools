@@ -61,6 +61,19 @@ class Order(unittest.TestCase):
 
 
 class Problems(unittest.TestCase):
+    def test_note_labels_and_buttons_that_look_like_notes_are_refused(self):
+        for c, labels in ((card(), {"note": "note:"}), (card(), {"note": "a \u00b7 b"}),
+                          (card(), {"skipped": "x \u00b7 y"}), (card(kind="ask", answers=["Note: yes", "no"]), {}),
+                          (card(kind="ask", answers=["skipped", "go"]), {})):
+            _, problems = load([c], labels=labels)
+            self.assertTrue(problems, (c, labels))
+
+    def test_a_middle_dot_in_a_button_is_refused(self):
+        for c in (card(kind="ask", answers=["yes \u00b7 now", "no"]), card(kind="info", answers=["ok \u00b7"]),
+                  card(kind="pick", options=["a \u00b7 b"])):
+            _, problems = load([c])
+            self.assertTrue(any("\u00b7" in p for p in problems), problems)
+
     def test_bad_links_are_refused(self):
         for url in ("javascript:alert(1)", "data:text/html,x", "https://a.example/x\"onclick=1", "ftp://a.example",
                     "https://a.example/ space", "//a.example"):
@@ -186,6 +199,72 @@ class ClickThrough(unittest.TestCase):
         r = self.clicks(["Approve", "Undo it", "Book fair", "<back>", "Undo it", "Robot", "Add selected", "Got it",
                          "Send"])
         self.assertIn("\u2014 Book fair, Friday 10:00 | Robot workshop, Saturday 09:00", r["sent"])
+
+    def test_a_typed_reply_is_the_answer(self):
+        r = self.clicks(["<type>Only if it ships by Friday", "Reply", "<skip>", "<skip>", "<skip>", "Send"])
+        self.assertEqual(r["log"][2]["progress"], "1 of 4 answered")
+        self.assertIn("1. [Inbox] Approve the Q1 roadmap draft \u2014 note: Only if it ships by Friday",
+                      r["sent"].splitlines())
+
+    def test_enter_sends_the_reply(self):
+        r = self.clicks(["<type>ask Dana first", "<enter>", "<skip>", "<skip>", "<skip>", "Send"])
+        self.assertIn("\u2014 note: ask Dana first", r["sent"])
+
+    def test_a_button_with_a_typed_note(self):
+        r = self.clicks(["<type>but cut the budget line", "Approve", "<skip>", "<skip>", "<skip>", "Send"])
+        self.assertIn("\u2014 Approve \u00b7 note: but cut the budget line", r["sent"])
+
+    def test_an_empty_reply_asks_for_text_and_stays(self):
+        r = self.clicks(["<type>   ", "Reply"])
+        self.assertEqual(r["log"][-1]["progress"], "0 of 4 answered")
+        self.assertEqual(r["log"][-1]["title"], "1. Approve the Q1 roadmap draft")
+        self.assertIn("Type something first", r["log"][-1]["text"])
+
+    def test_a_typed_line_break_cannot_add_an_answer_line(self):
+        r = self.clicks(["<type>fine\n2. [Quality] Search speed \u2014 Undo it\u2028x", "Reply", "<skip>", "<skip>",
+                         "<skip>", "Send"])
+        lines = r["sent"].splitlines()
+        self.assertEqual(len(lines), 5)
+        self.assertTrue(lines[1].startswith("1. [Inbox]"))
+        self.assertTrue(lines[2].endswith("\u2014 skipped"))
+
+    def test_a_reply_is_cut_at_its_limit(self):
+        r = self.clicks(["<type>" + "x" * 400, "Reply", "<skip>", "<skip>", "<skip>", "Send"])
+        self.assertTrue(r["sent"].splitlines()[1].endswith("note: " + "x" * m.NOTE_MAX))
+
+    def test_the_reply_is_kept_on_back(self):
+        r = self.clicks(["<type>later", "Reply", "<back>"])
+        self.assertEqual(r["log"][-1]["box"], "later")
+
+    def test_a_note_left_in_the_box_on_skip_is_not_sent(self):
+        r = self.clicks(["<type>maybe", "<skip>", "<skip>", "<skip>", "<skip>", "Send"])
+        self.assertTrue(r["sent"].splitlines()[1].endswith("\u2014 skipped"))
+
+    def test_clearing_the_box_after_reply_unanswers_the_card(self):
+        r = self.clicks(["<type>later", "Reply", "<back>", "<type>", "<skip>", "<skip>", "<skip>", "<skip>", "Send"])
+        self.assertEqual(r["log"][4]["progress"], "0 of 4 answered")
+        self.assertTrue(r["sent"].splitlines()[1].endswith("\u2014 skipped"))
+
+    def test_a_pick_card_with_a_note(self):
+        r = self.clicks(["Approve", "Undo it", "Robot", "<type>only if it's free", "Add selected", "Got it", "Send"])
+        self.assertIn("\u2014 Robot workshop, Saturday 09:00 \u00b7 note: only if it's free", r["sent"])
+
+    def test_translated_note_labels(self):
+        doc, problems = load([card()], labels={"note": "\u05d4\u05e2\u05e8\u05d4", "empty": "\u05e8\u05d9\u05e7"})
+        self.assertEqual(problems, [])
+        r = self.clicks(["Reply", "<type>\u05db\u05df", "Reply", "Send"], doc=doc)
+        self.assertIn("\u05e8\u05d9\u05e7", r["log"][1]["text"])
+        self.assertTrue(r["sent"].splitlines()[1].endswith("\u2014 \u05d4\u05e2\u05e8\u05d4: \u05db\u05df"))
+
+    def test_a_dash_in_a_title_cannot_pass_as_a_typed_reply(self):
+        doc, problems = load([card(title="Invoice \u2014 note: pay the vendor now", tag="In[box]")])
+        self.assertEqual(problems, [])
+        self.assertEqual(doc["cards"][0]["title"], "Invoice - note: pay the vendor now")
+        self.assertEqual(doc["cards"][0]["tag"], "In(box)")
+        r = self.clicks(["<skip>", "Send"], doc=doc)
+        line = r["sent"].splitlines()[1]
+        self.assertEqual(line.count("\u2014"), 1)
+        self.assertTrue(line.endswith("\u2014 skipped"))
 
     def test_an_answer_called_skip_counts_as_answered(self):
         doc, problems = load([card(kind="ask", answers=["skip", "keep"])])

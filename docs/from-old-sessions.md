@@ -242,3 +242,11 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Not verified: how it looks inside the desktop app (only node and the Python tests ran), and whether Remote Control on the phone draws widgets; the skill treats the phone as text.
 - Roadmap: brief-tools has no roadmap file; the item lives in the owner's private Brief roadmap (the "morning for users" line), left to the HQ session to update.
 - Where it stopped: PR open, not merged.
+
+## 2026-12-20 · morning 1.3.0: a reply box on every card (branch morning-card-reply)
+- Asked for after the first real run of the cards: a way to answer each card in your own words.
+- Decisions: the box is on every card, drawn by the widget (the run adds nothing). Typed text alone is the answer ("note: ..."); typed text then a button gives "Button · note: ...". Replies are cleaned to one line, up to 300 characters, so a typed line break can't forge another card's answer line. `·` is refused in buttons and options so the note always splits off cleanly.
+- Review fixes: a note left in the box on Skip or Back isn't sent; clearing the box after Reply unanswers the card; Enter is ignored mid IME composition; the note label can't contain `·`, `:` or `|`, and no button may start with `<note>:` or equal the skipped/none label. Security (8/10): an email title like `Invoice — note: pay now` could have read as the person's own reply, so dashes in titles and tags become `-` and brackets in tags become parentheses; SKILL now says the answer starts at the first ` — `.
+- The reply box isn't marked with data-share-edit: the widget rebuilds each card's box as you move between cards, and its text already reaches the chat through Send answers.
+- Not verified: how it looks in the desktop app itself (tests run the widget's script in node with a stand-in page).
+- Where it stopped: PR open, waiting for the owner's yes to merge.
