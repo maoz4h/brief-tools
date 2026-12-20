@@ -21,6 +21,7 @@ Work with me one short question per message, and end each with the choices in wo
 7. **Local sections:** "Anything you want every morning that no tool covers yet?" For each one, write a `### <title>` block saying what to read, what to show, when (daily or a day of the week), and what to say when there's nothing. Ask whether it should go first (`- First: yes`), and whether it changes what a tool's section shows (`- Filters: <tool>`: it runs right after that tool's section and may drop or mark its items).
 8. **Leave out:** "Anything Morning should never show, in any section? A few words, comma separated." (optional)
 9. **Optional, only when my Brief has them:** a push log file Morning counts shipped lines from (`Push log`), a log file other than `log.md` (`Log`), other files with dated reminders besides `queue.md` and `CONTEXT.md` (`Reminders from`), and a pull request that waits for me (`Waiting PR: <owner/repo> <branch>`, first in Morning after `Waiting PR first after` days, default 3; a local section can then say `- First: late PR`). When inbox-zero is installed, ask whether Morning should show every follow-up or only those marked to nudge or answered (`Inbox follow-ups: all` or `marked`, default marked). Offer what my Brief shows; skip the rest.
+10. **Cards:** "When you open Morning in the desktop app, should it come as cards you answer one at a time (auto), or always as one message (off)?" Default auto: cards only where the app can draw them and you're there; the numbered message everywhere else.
 
 ## 3. Write it
 - Write `config/morning.md` in my Brief in this shape:
@@ -44,6 +45,7 @@ Work with me one short question per message, and end each with the choices in wo
       - Waiting PR: <owner/repo> <branch>                    (optional)
       - Waiting PR first after: 3 days                       (optional, default 3)
       - Inbox follow-ups: all or marked                      (optional, default marked)
+      - Cards: auto or off                                   (optional, default auto)
 
       ## Local sections
 

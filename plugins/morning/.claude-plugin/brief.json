@@ -21,7 +21,8 @@
     "checks.md (checked lines move to Done)",
     "the Brief's log, and push log when set (a dated 'Morning posted' line)",
     "config/morning.md (setup, remove, upgrade only)",
-    "local: the state file (config's State line, default ~/.local/state/brief-morning-date)"
+    "local: the state file (config's State line, default ~/.local/state/brief-morning-date)",
+    "local: today's cards file (brief-morning-cards.json next to the state file), overwritten each Morning"
   ],
   "morning": "none",
   "heartbeat": "heartbeat.md",
@@ -30,7 +31,8 @@
   ],
   "secrets": [],
   "local_data": [
-    "the date and time of the last Morning, and which update lines it showed"
+    "the date and time of the last Morning, and which update lines it showed",
+    "today's Morning items as cards, for the one-at-a-time view"
   ],
   "config_format": 1,
   "sample": "sample.md"

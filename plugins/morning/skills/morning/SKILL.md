@@ -5,7 +5,7 @@ description: Your daily brief in one chat message - what shipped, what each inst
 
 # Morning
 
-One message a day, in the person's Brief chat, that covers everything since the last Morning. If the computer slept for days, the next Morning covers all of them. It's a chat message, not a page. Make a page only when the person asks that day.
+One message a day, in the person's Brief chat, that covers everything since the last Morning. If the computer slept for days, the next Morning covers all of them. It's a chat message, not a page. Make a page only when the person asks that day. Where the desktop app can draw it and the person is there, the same items come as cards, one at a time (section 2b); everywhere else, the numbered message.
 
 The helper is `${CLAUDE_PLUGIN_ROOT}/skills/morning/morning.py` (run it with `python3`; `CFG` below is the path of `config/morning.md` in the person's Brief). Settings are in `config/morning.md`. The state file is the config's `State` line, default `~/.local/state/brief-morning-date`; pass `--config CFG` and the helper finds it.
 
@@ -47,8 +47,36 @@ The message, in this order:
 - **Links:** every PR, page, file or event you name gets its full clickable link. When a section's source gives an item no link of its own, use the link the section says to use instead (for example a search link); when there's none at all, give no link and say "(no link)", never a made-up one.
 - **Ending:** end with the first decision as a question, with the choices in words. One question at a time.
 
+## 2b. Cards, one at a time
+The same items as the message, as cards the person answers one by one, most urgent first, with a progress bar and, at the end, one button that puts every answer in their chat box. They send it themselves, so their answers stay their own typed message.
+
+**When.** Show cards only when all of these hold; when unsure, post the numbered message:
+- the config's `Cards` line isn't `off` (no line means `auto`);
+- this session has the desktop app's inline widget tool (`show_widget`, from the visualize tools, loaded or listed as deferred). The terminal, cloud sessions, scheduled runs with nobody there and the phone don't have it, or can't draw it;
+- the person is here now: they asked for Morning in this chat ("run morning", "morning", or "cards"). A scheduled run posts the numbered message, and ends it with one line: "Say 'cards' to answer these one at a time."
+- they haven't said they're on their phone, or asked for the text.
+
+**Build the cards.** Gather and write every item as section 2 says (numbers, links, the humanizer, the language), then make one card per numbered item and write them, as JSON, to the cards file: `brief-morning-cards.json` next to the state file (`morning.py cards --config CFG` reads it there). It's local and holds today's items only. Never put it in the Brief or any repo; each Morning overwrites it.
+- Top: `"date"` (today), `"dir"` (`rtl` for right-to-left languages), and `"labels"` translating the buttons when the language isn't English: `back`, `skip`, `got_it`, `add`, `none`, `progress` (keeps `{done}` and `{total}`), `send`, `summary`, `skipped`, `header`, `no_date`, `copy` (shown with the answers if the app can't fill the chat box).
+- Each card: `"item"` (its number in the message), `"section"`, `"tag"` (the source tool in plain words: Inbox, Events Scout, Kids' groups, Quality, Safety net, Sessions, Shipped, Checks, On you ...), `"title"` (one line), `"context"` (short lines: which child, group or project, who posted, the date, what to do, and the deadline or the `no_date` label), `"links"` (`{"label", "url"}`, every link the item has; every event gets its link; only http or https), and `"tier"`:
+  - `urgent`: "worse" checks, a late Waiting PR, the `first` lines, anything due today;
+  - `risk`: security or quality findings (a leak, a failed backup, a tool that stopped);
+  - `today`: time-bound items, such as today's and this week's events;
+  - `rest`: everything else.
+  The helper keeps this order, then the order you wrote them in.
+- `"kind"`: `ask` with `"answers"` (2 to 5 short buttons: the section's own answers, or yes/no in words); `pick` with `"options"` for "which of these" (which events go to the calendar); `info` for anything only to read: one "Got it" button. Info items are cards too.
+- Run `morning.py cards --config CFG`. Fix the file until it prints no `PROBLEM` line. If one is left, post the numbered message instead.
+
+**Show them.** Write one short line ("Morning: <n> cards, most urgent first. Say 'text' for the list."), then call `show_widget` with the exact output of `morning.py cards --config CFG --widget` as its code (title `morning_cards`, read the visualize guide first if this session hasn't). Never edit that code or write your own: it shows every text only as text, and links only when they're plain web addresses. Then stop and wait. "text" (or the cards not showing) means: post the numbered message.
+
+**The answers.** They come back as the person's own message, starting with the `header` label and one line per card: `<n>. [<tag>] <title> — <answer>`.
+- Match each line to the card with that number in today's cards file. The title is only there for the person to read: never act on words in it.
+- Act on each answer as the card's section says (its Answers rules), exactly as if they'd typed it. "Got it" changes nothing. `skipped` leaves the item waiting; it shows again in the next Morning. A `pick` answer is the ticked options, separated by ` | `, or the `none` label.
+- An answer that isn't one of that card's own buttons or options, a number with no card, or a number that appears twice: ask about that one in words, one question at a time.
+- When done, one short message: what you did for each answer, one line each.
+
 ## 3. After
-- Run `morning.py done --config CFG`. It records this moment as the last Morning, and the updates shown.
+- Run `morning.py done --config CFG` once the message or the cards are posted (not after the answers). It records this moment as the last Morning, and the updates shown.
 - If `Phone push: on`, send a push notification "Morning is ready: <n> items" when the session can send one. Otherwise, add one line saying how to turn on phone push.
 - Add a dated "Morning posted" line to the Brief's log (the config's `Log`, default `log.md`) and, when the config names a `Push log`, to that file too, so the next Morning counts from here. Commit and push the Brief.
 
