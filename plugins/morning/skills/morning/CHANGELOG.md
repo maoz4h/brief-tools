@@ -2,6 +2,10 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-20 (1.3.1)
+A reminder that starts with a weekday and a date ("- Mon 2027-03-08: remind me ...") now comes due on that date.
+- Nothing to do. Still format 1.
+
 ## 2026-12-20 (1.3.0)
 Every Morning card now has a reply box: type your own answer instead of pressing a button, or add a note to the button you press.
 - Nothing to do. Still format 1.

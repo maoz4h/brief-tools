@@ -243,6 +243,12 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Roadmap: brief-tools has no roadmap file; the item lives in the owner's private Brief roadmap (the "morning for users" line), left to the HQ session to update.
 - Where it stopped: PR open, not merged.
 
+## 2026-12-20 · morning 1.3.1: weekday reminders (branch morning-weekday-due)
+- Found while checking the gaps a side-by-side of the plugin against an older local Morning had listed: every other gap (reminders, urgent first, Shipped by time with a push log, inbox-zero follow-up heading and links, newsletter Focus items into worth-it, the small ones) was already closed by 1.1.x to 1.3.0. The one left: queue lines written "- Mon <date>: remind ..." never came due, because the line-start rule wanted the date right after the dash.
+- Decision: only `due` changes. A dated reminder under `## Proposed` still also shows as a yes-or-no question there, as the older local Morning did; not changed.
+- Known noise, left as is: a project status line in CONTEXT.md with "due about <date>" or "ends about <date>" comes due like a reminder. It's arguably useful; revisit if it annoys.
+- Where it stopped: PR open, waiting for the owner's yes to merge; then a read-only side-by-side and the switch, in the owner's Brief.
+
 ## 2026-12-20 · morning 1.3.0: a reply box on every card (branch morning-card-reply)
 - Asked for after the first real run of the cards: a way to answer each card in your own words.
 - Decisions: the box is on every card, drawn by the widget (the run adds nothing). Typed text alone is the answer ("note: ..."); typed text then a button gives "Button · note: ...". Replies are cleaned to one line, up to 300 characters, so a typed line break can't forge another card's answer line. `·` is refused in buttons and options so the note always splits off cleanly.
