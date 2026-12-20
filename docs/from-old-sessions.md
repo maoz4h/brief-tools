@@ -225,3 +225,13 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: `Inbox follow-ups: all|marked` is an optional morning config line (default marked), read by inbox-zero's section. Format stays 1, as #24 did for its optional lines: an old config is still valid as it is.
 - Not code, for the owner's config: a local section that changes a tool's section should say `- Filters: <tool>`; and a push log with no "Morning posted" line yet is counted by date on the first plugin Morning (same-day lines may repeat once). The exact lines are in the PR's session report.
 - Where it stopped: PR open, not merged.
+
+## 2026-12-20 · morning 1.2.0: Morning as cards, one at a time (branch morning-card-flow)
+- Asked for: "a good solution for the morning brief. with links, one by one, prioritized, with progress bar", in the Morning run for every Brief user. Of three formats tried, the owner picked a show_widget card flow; a hosted page was rejected (taps there aren't chat approvals, one more thing to keep up, summaries can hide notices). So answers come back only as the person's own chat message: the widget's last button calls `sendPrompt`, which fills the chat box; the person sends it.
+- Decision: the run writes a cards JSON file; `morning.py cards` checks it, orders it (urgent, risk, today, rest, then the run's order), numbers it and prints the widget code (`--widget`). The model never writes widget HTML itself: one fixed template, text only through textContent, data in a `<script>` with `<`, `>`, `&`, U+2028/9 escaped, links only plain http(s) (checked in Python and again in JS).
+- Decision: text is the default when unsure. Cards need all of: `Cards` not off, the show_widget tool present, the person asked in this chat. Scheduled runs post the message and offer "Say 'cards'"; the cards file stays (local, next to the state file, overwritten daily) so "cards" can redraw it.
+- Decision: answers are matched by card number to today's cards file, never by the title text (titles come from email and groups; they're echoed only so the person can read their own message). An answer that isn't one of the card's buttons or options is asked about, not guessed.
+- The click-through test runs the widget's real script in node with a small stand-in DOM (`tests/cards/widget_check.js`); skipped where node isn't installed.
+- Not verified: how it looks inside the desktop app (only node and the Python tests ran), and whether Remote Control on the phone draws widgets; the skill treats the phone as text.
+- Roadmap: brief-tools has no roadmap file; the item lives in the owner's private Brief roadmap (the "morning for users" line), left to the HQ session to update.
+- Where it stopped: PR open, not merged.

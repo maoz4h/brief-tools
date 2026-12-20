@@ -1,0 +1,14 @@
+{
+ "date": "2026-12-16",
+ "cards": [
+  {"tier": "rest", "kind": "info", "tag": "Shipped", "title": "The pricing page shows the annual plan per month",
+   "context": ["Check: open the page and toggle annual"], "links": [{"label": "Pricing", "url": "https://kestrel.example/pricing"}], "item": 1},
+  {"tier": "today", "kind": "pick", "tag": "Events Scout", "title": "Which events go to the calendar?",
+   "options": ["Book fair, Friday 10:00", "Robot workshop, Saturday 09:00"],
+   "links": [{"label": "Book fair", "url": "https://events.example/book-fair"}, {"label": "Robot workshop", "url": "https://events.example/robots"}], "item": 2},
+  {"tier": "risk", "kind": "ask", "tag": "Quality", "title": "Search speed got worse since Tuesday",
+   "context": ["Median 1.4 to 2.1 seconds", "Undo: revert the cache change"], "answers": ["Undo it", "Keep it"], "item": 3},
+  {"tier": "urgent", "kind": "ask", "tag": "Inbox", "title": "Approve the Q1 roadmap draft",
+   "context": ["From the growth team", "Deadline: today 17:00"], "links": ["https://mail.example/thread/1"], "answers": ["Approve", "After the launch"], "item": 4}
+ ]
+}
