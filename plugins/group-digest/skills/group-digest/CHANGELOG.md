@@ -4,7 +4,7 @@ Newest first. The first line under each date is what users see after an update, 
 
 ## 2026-12-20 (1.1.0)
 A kids' group's mode is now called `photos and notices`, so the config says what it does: its notices are read too, not only its photos.
-- `mode: photos` still works and means the same; nothing to change in an older config. `mode: notices` (text only, nothing downloaded) is unchanged.
+- `mode: photos` still works and means the same; nothing to change in an older config. To switch to the new wording, first rerun the night jobs install (`/group-digest:setup`, night jobs step) so their copy of the scripts knows it; before that the night read refuses the new name. `mode: notices` (text only, nothing downloaded) is unchanged.
 - Case and extra spaces in the mode don't matter. `check-config` names both choices when a mode is wrong.
 
 ## 2026-12-17 (1.0.1)

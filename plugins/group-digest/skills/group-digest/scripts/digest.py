@@ -943,7 +943,7 @@ def cmd_config(a):
         wa = cfg.setdefault("wa_groups", {})
         if title not in wa and len(wa) >= 10:
             die("at most 10 WhatsApp groups")
-        wa_mode = "photos" if a.wa_mode == "photos and notices" else a.wa_mode  # stored as "photos"
+        wa_mode = settings.MODE_NAMES.get(a.wa_mode) if a.wa_mode else None  # "photos and notices" -> "photos"
         mode = wa_mode or (wa.get(title, {}).get("mode") if isinstance(wa.get(title), dict) else None) or "photos"
         wa[title] = {"group": group.strip(), "mode": mode}
     if a.wa_remove:

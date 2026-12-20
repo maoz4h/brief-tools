@@ -110,6 +110,18 @@ class BriefConfig(unittest.TestCase):
         bad = settings.parse_config(CFG.replace("mode: photos and notices", "mode: photos, notices"))
         self.assertIn("mode must be 'photos and notices' or 'notices'", " ".join(settings.problems(bad)))
 
+    def test_wa_mode_cli_stores_internal_value(self):
+        # digest.py config --wa-mode "photos and notices" must store "photos": the night read treats any
+        # other value as notices only and would never match a photo.
+        data = HOME / "wa-mode-cli"
+        env = {"GROUP_DIGEST_DATA": str(data)}
+        for written, stored in (("photos and notices", "photos"), ("photos", "photos"), ("notices", "notices")):
+            code, out = cli("digest.py", "config", "--wa-group", "Class 2B Parents=Class 2B", "--wa-mode", written,
+                            env=env)
+            self.assertEqual(code, 0, out)
+            cfg = json.loads((data / "private" / "config.json").read_text("utf-8"))
+            self.assertEqual(cfg["wa_groups"]["Class 2B Parents"]["mode"], stored, written)
+
     def test_sync_keeps_what_only_the_mac_knows(self):
         priv = HOME / "sync-test" / "private"
         priv.mkdir(parents=True)

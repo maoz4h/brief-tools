@@ -283,7 +283,8 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Where it stopped: PR open, waiting for the owner's yes.
 
 ## 2026-12-20 · group-digest 1.1.0, mode `photos and notices`
-- Why: the owner read `mode: photos` as "photos only" and thought his kids' groups skipped notices. They never did; only the name misled.
+- Why: a user read `mode: photos` as "photos only" and thought those groups skipped notices. They never did; only the name misled.
 - Decision: the config name is `photos and notices`; `photos` stays accepted as an old alias. `parse_config` maps both to the internal value `photos`, so `config.json`, the night read and `notices.json` are unchanged and nothing needs migrating. Case and extra spaces are ignored. `digest.py --wa-mode` accepts the new name too.
+- Rollout: the night jobs run the `<data>/app` copy, which keeps the old parser until `schedule.py install` runs again. A config switched to the new wording before that reinstall is refused at night (the old names keep working). CHANGELOG says so.
 - Not done: `notices` was not renamed (e.g. `notices only`); add it the same way if it ever confuses someone.
 
