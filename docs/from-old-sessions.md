@@ -251,6 +251,13 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Not verified: how it looks in the desktop app itself (tests run the widget's script in node with a stand-in page).
 - Where it stopped: PR open, waiting for the owner's yes to merge.
 
+## 2026-12-20: job-scout 0.6.0, hiring posts radar
+- Decision: the radar is search-driven like the other radars (the run's WebSearch saves `{url, title, snippet}`; `collect.py --hiring-posts` parses, dates, dedupes and orders). No fetching of X or LinkedIn inside collect.py: no logins, no scraping, no way around a refusal.
+- Decision: on by default (`Hiring posts: off` turns it off), so existing installs get it without a config change; default topics `AI, AI agents`, set per user in their own `config.md`.
+- Post dates come from the post ids (X snowflake, LinkedIn activity id: top bits are the creation time). Older than 14 days is dropped.
+- Dedupe keys: post id anywhere in `seen.md`, poster + company, company + role (a role already seen on a board). Signs (founder, topic, place, senior role, apply link) only order the list; the score is the run's, against `profile.md`, like any lead.
+- Open: the company guess from a snippet is a heuristic ("at X", "X is hiring", "join X"); the run should check it on the post. Watch the first week of `hiring posts <n>` counts in the Steps line.
+
 ## 2026-12-20 · events-scout 0.4.0: a wishlist (branch events-scout/wishlist)
 - Asked for: a wishlist of specific things to catch even farther from home (an artist, a show, a kind of event, with conditions like noon or child friendly).
 - Decisions (the brainstorm): the wishlist is `wishlist.md` in the person's data repo, one numbered line per wish (`what · must: conditions · reach: optional · added date`); removing moves it under `## Removed` so numbers are never reused. It's edited in words ("add to wishlist: ...", "remove wish 3", "wishlist") in any chat, in Morning, or with `/events-scout:run wish <text>`; setup asks once, optionally.
