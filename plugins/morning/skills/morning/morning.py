@@ -26,6 +26,10 @@
         config's Reminders from files (default queue.md, CONTEXT.md) in the config's Brief.
   morning.py proposed <queue.md> [--config ...]
         prints the items under the queue's "## Proposed" heading, one per line
+  morning.py cards [<cards.json>] [--config ...] [--widget]
+        checks today's cards file (default: brief-morning-cards.json next to the state file), and prints the
+        cards in priority order (urgent, risk, today, rest), numbered, as JSON; with --widget, the widget code
+        for show_widget instead. Prints PROBLEM lines (and exits 1) when the file isn't right.
   morning.py log <file> [--marker <text>] [--from YYYY-MM-DD] [--word <word>] [--count]
         the "- " lines after the last line holding the marker (default "Morning posted"); with no marker
         line, the dated lines from --from on. --word keeps lines holding that word; --count prints how many.
@@ -202,6 +206,9 @@ def check(text):
     v = field(text, "Inbox follow-ups")
     if v is not None and v.strip().lower() not in FOLLOW_UPS:
         problems.append("Inbox follow-ups must be all or marked")
+    v = field(text, "Cards")
+    if v is not None and v.strip().lower() not in CARD_MODES:
+        problems.append("Cards must be auto or off")
     v = field(text, "State")
     if v is not None and not v.startswith(("~/", "/")):
         problems.append("State must be a full path, like " + DEFAULT_STATE)
@@ -553,6 +560,223 @@ def log_lines(text, marker="Morning posted", from_day=None, word=None):
     return picked
 
 
+# --- Card flow ------------------------------------------------------------------------------------------------
+# The run writes today's items as a cards file (JSON); `cards` checks it, puts it in priority order, numbers the
+# cards, and prints either that list or the widget code the desktop app's show_widget tool draws. Every text in
+# a card came from email, messages or pages: the widget shows it only through textContent, and a link only when
+# it's a plain http(s) address.
+
+TIERS = ("urgent", "risk", "today", "rest")  # urgent today, security or quality risk, time-bound, the rest
+KINDS = ("ask", "info", "pick")              # buttons, "Got it", or several options to tick
+CARDS_FILE = "brief-morning-cards.json"
+MAX_CARDS = 60
+CARD_MODES = ("auto", "off")
+LABELS = {
+    "back": "Back", "skip": "Skip", "got_it": "Got it", "add": "Add selected", "none": "None",
+    "progress": "{done} of {total} answered", "send": "Send answers", "summary": "Your answers",
+    "skipped": "skipped", "header": "Morning answers", "no_date": "no date",
+    "copy": "Copy these answers into the chat and send them:",
+}
+_URL = re.compile(r"https?://[^\s\"'<>`\\]+\Z")
+
+
+def cards_path(opts):
+    """The cards file sits next to the state file (local, never in the Brief or a repo)."""
+    return os.path.join(os.path.dirname(os.path.expanduser(_state_path(opts))) or ".", CARDS_FILE)
+
+
+def _text(v, limit):
+    """Non-empty text on one line: a line break in a title or button could add a fake line to the answers."""
+    return (isinstance(v, str) and v.strip() != "" and len(v) <= limit
+            and not re.search(r"[\x00-\x1f\x7f\u2028\u2029]", v))
+
+
+def load_cards(raw):
+    """(doc, problems). doc = {"date", "dir", "labels", "cards": [...]}, cards in priority order (tier, then
+    the order the run wrote them), each with its number "n". Any problem means: post the text message instead."""
+    try:
+        data = json.loads(raw)
+    except (ValueError, TypeError):
+        return None, ["the cards file isn't JSON"]
+    if isinstance(data, list):
+        data = {"cards": data}
+    if not isinstance(data, dict) or not isinstance(data.get("cards"), list):
+        return None, ["the cards file needs a \"cards\" list"]
+    problems, cards = [], []
+    if not data["cards"]:
+        problems.append("no cards")
+    if len(data["cards"]) > MAX_CARDS:
+        problems.append("more than %d cards" % MAX_CARDS)
+    for i, c in enumerate(data["cards"][:MAX_CARDS], 1):
+        where = "card %d" % i
+        if not isinstance(c, dict):
+            problems.append(where + ": not an object")
+            continue
+        tier = c.get("tier", "rest")
+        kind = c.get("kind", "info")
+        card = {"tier": tier, "kind": kind}
+        if tier not in TIERS:
+            problems.append(where + ": tier must be one of " + ", ".join(TIERS))
+        if kind not in KINDS:
+            problems.append(where + ": kind must be one of " + ", ".join(KINDS))
+        for key, limit in (("tag", 40), ("title", 200)):
+            if not _text(c.get(key), limit):
+                problems.append("%s: %s must be text, at most %d characters" % (where, key, limit))
+            else:
+                card[key] = c[key].strip()
+        ctx = c.get("context", [])
+        if isinstance(ctx, str):
+            ctx = [ctx]
+        if not isinstance(ctx, list) or not all(_text(x, 300) for x in ctx) or len(ctx) > 8:
+            problems.append(where + ": context must be up to 8 lines of text")
+            ctx = []
+        card["context"] = [x.strip() for x in ctx]
+        links = c.get("links", [])
+        good = []
+        if not isinstance(links, list) or len(links) > 8:
+            problems.append(where + ": links must be a list of up to 8")
+            links = []
+        for ln in links:
+            if isinstance(ln, str):
+                ln = {"label": ln, "url": ln}
+            url = ln.get("url") if isinstance(ln, dict) else None
+            label = ln.get("label") if isinstance(ln, dict) else None
+            if not (isinstance(url, str) and _URL.match(url) and len(url) <= 2000):
+                problems.append(where + ": a link must be a plain http or https address")
+                continue
+            good.append({"label": label.strip() if _text(label, 80) else url[:80], "url": url})
+        card["links"] = good
+        answers = c.get("answers")
+        if kind == "info":
+            if answers is None:
+                answers = [None]  # the labels' "Got it"
+            elif not (isinstance(answers, list) and len(answers) == 1 and _text(answers[0], 40)):
+                problems.append(where + ": an info card has one button, at most 40 characters")
+                answers = [None]
+        elif kind == "ask":
+            if not (isinstance(answers, list) and 2 <= len(answers) <= 5 and all(_text(a, 40) for a in answers)
+                    and len({a.strip() for a in answers}) == len(answers)):
+                problems.append(where + ": an ask card needs 2 to 5 different answers, each at most 40 characters")
+                answers = []
+        else:
+            opts_ = c.get("options")
+            if not (isinstance(opts_, list) and 1 <= len(opts_) <= 15 and all(_text(o, 100) for o in opts_)
+                    and len({o.strip() for o in opts_}) == len(opts_) and not any("|" in o for o in opts_)):
+                problems.append(where + ": a pick card needs 1 to 15 different options, each at most 100 characters, "
+                                "without '|' (it separates the ticked ones in the answers)")
+                opts_ = []
+            card["options"] = [o.strip() for o in opts_]
+            answers = None
+        if answers is not None:
+            card["answers"] = [a.strip() if isinstance(a, str) else a for a in answers]
+        if "item" in c:
+            if isinstance(c["item"], int) and not isinstance(c["item"], bool) and c["item"] > 0:
+                card["item"] = c["item"]
+            else:
+                problems.append(where + ": item must be the item's number in the text message")
+        if _text(c.get("section"), 80):
+            card["section"] = c["section"].strip()
+        card["_i"] = i
+        cards.append(card)
+    cards.sort(key=lambda c: (TIERS.index(c["tier"]) if c["tier"] in TIERS else len(TIERS), c["_i"]))
+    for n, c in enumerate(cards, 1):
+        c["n"] = n
+        del c["_i"]
+    labels = dict(LABELS)
+    extra = data.get("labels") or {}
+    if not isinstance(extra, dict):
+        problems.append("labels must be an object")
+        extra = {}
+    for k, v in extra.items():
+        if k not in LABELS:
+            problems.append("unknown label '%s'" % k)
+        elif not _text(v, 60):
+            problems.append("label '%s' must be short text" % k)
+        else:
+            labels[k] = v
+    if "{done}" not in labels["progress"] or "{total}" not in labels["progress"]:
+        problems.append("the progress label needs {done} and {total}")
+    direction = data.get("dir", "ltr")
+    if direction not in ("ltr", "rtl"):
+        problems.append("dir must be ltr or rtl")
+    day = data.get("date", "")
+    if day and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(day)):
+        problems.append("date must be YYYY-MM-DD")
+    for c in cards:
+        if c.get("answers") == [None]:
+            c["answers"] = [labels["got_it"]]
+    return {"date": day, "dir": direction, "labels": labels, "cards": cards}, problems
+
+
+def _script_json(obj):
+    """JSON that is safe inside a <script> element: no '<', '>', '&' or line separators left as they are."""
+    s = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+    for ch, esc in (("<", "\\u003c"), (">", "\\u003e"), ("&", "\\u0026"), (" ", "\\u2028"), (" ", "\\u2029")):
+        s = s.replace(ch, esc)
+    return s
+
+
+def cards_widget(doc):
+    """The widget code for show_widget: one card at a time, a progress bar, Back and Skip, and at the end one
+    button that puts every answer in the chat box (sendPrompt), so the person sends them as their own message."""
+    return WIDGET.replace("__DIR__", doc["dir"]).replace("__DATA__", _script_json(doc))
+
+
+WIDGET = """<h2 class="sr-only">Morning, one card at a time, with a Send answers button at the end.</h2>
+<style>
+#mc{padding:1rem 0}#mc .bar{height:6px;border-radius:3px;background:var(--bg-neutral);overflow:hidden}
+#mc .fill{height:100%;background:var(--fill-accent);width:0}
+#mc .top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 8px;font-size:13px;color:var(--text-secondary)}
+#mc .card{background:var(--surface-2);border:0.5px solid var(--border);border-radius:12px;padding:1rem 1.25rem;margin-top:12px}
+#mc .tag{display:inline-block;font-size:12px;padding:2px 10px;border-radius:var(--radius);background:var(--bg-neutral);color:var(--text-secondary)}
+#mc .t-urgent{background:var(--bg-danger);color:var(--text-danger)}#mc .t-risk{background:var(--bg-warning);color:var(--text-warning)}
+#mc .t-today{background:var(--bg-accent);color:var(--text-accent)}
+#mc h3{margin:10px 0 6px}#mc ul{margin:0 0 8px;padding-inline-start:1.1rem;font-size:14px;color:var(--text-secondary)}
+#mc .links a{display:inline-block;margin:0 12px 6px 0;font-size:14px;color:var(--text-accent)}
+#mc .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}#mc button[aria-pressed="true"]{background:var(--bg-accent);color:var(--text-accent)}
+#mc .sum div{padding:6px 0;border-bottom:0.5px solid var(--border);font-size:14px;cursor:pointer}
+</style>
+<div id="mc" dir="__DIR__"><div class="top"><span id="mc-p"></span><span class="row" style="margin:0"><button type="button" id="mc-back"></button><button type="button" id="mc-skip"></button></span></div>
+<div class="bar"><div class="fill" id="mc-f"></div></div><div id="mc-body"></div></div>
+<script>
+(function(){
+var D=__DATA__,L=D.labels,C=D.cards,SKIP={},A=C.map(function(){return null}),T=C.map(function(){return []}),i=0;
+var $=function(id){return document.getElementById(id)};
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function btn(text,fn,pressed){var b=el("button",null,text);b.type="button";if(pressed!=null)b.setAttribute("aria-pressed",pressed?"true":"false");b.addEventListener("click",fn);return b}
+function done(){return A.filter(function(a){return a!==null&&a!==SKIP}).length}
+function nextOpen(from){for(var k=from;k<C.length;k++)if(A[k]===null)return k;return C.length}
+function answer(v){A[i]=v;i=nextOpen(i+1);draw()}
+function shown(a){return a===null||a===SKIP?L.skipped:(Array.isArray(a)?(a.length?a.join(" | "):L.none):a)}
+function draw(){
+ var n=done();$("mc-p").textContent=L.progress.replace("{done}",n).replace("{total}",C.length);
+ $("mc-f").style.width=Math.round(100*n/C.length)+"%";
+ $("mc-back").textContent=L.back;$("mc-skip").textContent=L.skip;
+ $("mc-back").style.visibility=i>0?"visible":"hidden";$("mc-skip").style.visibility=i<C.length?"visible":"hidden";
+ var body=$("mc-body");body.textContent="";var card=el("div","card");body.appendChild(card);
+ if(i>=C.length){
+  card.appendChild(el("h3",null,L.summary));var s=el("div","sum");
+  C.forEach(function(c,k){var r=el("div",null,c.n+". "+c.title+" \\u2014 "+shown(A[k]));r.addEventListener("click",function(){i=k;draw()});s.appendChild(r)});
+  card.appendChild(s);var row=el("div","row");row.appendChild(btn(L.send+" \\u2197",send));card.appendChild(row);return}
+ var c=C[i];card.appendChild(el("span","tag t-"+c.tier,c.tag));card.appendChild(el("h3",null,c.n+". "+c.title));
+ if(c.context.length){var u=el("ul");c.context.forEach(function(x){u.appendChild(el("li",null,x))});card.appendChild(u)}
+ if(c.links.length){var ls=el("div","links");c.links.forEach(function(l){if(!/^https?:\\/\\//.test(l.url))return;var a=el("a",null,l.label+" \\u2197");a.setAttribute("href",l.url);a.setAttribute("target","_blank");a.setAttribute("rel","noopener noreferrer");ls.appendChild(a)});card.appendChild(ls)}
+ var row=el("div","row");
+ if(c.kind==="pick"){var sel=T[i];
+  c.options.forEach(function(o){var b=btn(o,function(){var k=sel.indexOf(o);if(k<0)sel.push(o);else sel.splice(k,1);b.setAttribute("aria-pressed",k<0?"true":"false")},sel.indexOf(o)>=0);row.appendChild(b)});
+  card.appendChild(row);row=el("div","row");row.appendChild(btn(L.add,function(){answer(c.options.filter(function(o){return sel.indexOf(o)>=0}))}));row.appendChild(btn(L.none,function(){answer([])}))}
+ else c.answers.forEach(function(a){row.appendChild(btn(a,function(){answer(a)},A[i]===a?true:null))});
+ card.appendChild(row)}
+function send(){var out=[L.header+(D.date?" "+D.date:"")+":"];
+ C.forEach(function(c,k){out.push(c.n+". ["+c.tag+"] "+(c.title.length>70?c.title.slice(0,69)+"\\u2026":c.title)+" \\u2014 "+shown(A[k]))});
+ var text=out.join("\\n");if(typeof sendPrompt==="function"){sendPrompt(text);return}
+ var card=$("mc-body").firstChild;card.appendChild(el("p",null,L.copy));var pre=el("pre",null,text);pre.style.whiteSpace="pre-wrap";card.appendChild(pre)}
+$("mc-back").addEventListener("click",function(){if(i>0){i--;draw()}});
+$("mc-skip").addEventListener("click",function(){if(i<C.length){if(A[i]===null)A[i]=SKIP;i=nextOpen(i+1);if(i>=C.length&&A.indexOf(null)>=0)i=A.indexOf(null);draw()}});
+draw()})();
+</script>"""
+
+
 # --- Command line ------------------------------------------------------------------------------------------
 
 VALUED = {"--today", "--since", "--config", "--state", "--plugins", "--pr-opened", "--marker", "--word",
@@ -674,6 +898,20 @@ def main(argv):
     if cmd == "proposed" and len(pos) == 1:
         for item in proposed(_read(pos[0]), words):
             print(item)
+        return 0
+    if cmd == "cards" and len(pos) <= 1:
+        path = pos[0] if pos else cards_path(opts)
+        if not os.path.isfile(os.path.expanduser(path)):
+            print("PROBLEM: no cards file at %s" % path)
+            return 1
+        doc, problems = load_cards(_read(path))
+        if problems:
+            print("\n".join("PROBLEM: " + p for p in problems))
+            return 1
+        if "--widget" in opts:
+            print(cards_widget(doc))
+        else:
+            print(json.dumps(doc, ensure_ascii=False, indent=1))
         return 0
     if cmd == "log" and len(pos) == 1:
         word = opts.get("--word") if isinstance(opts.get("--word"), str) else None

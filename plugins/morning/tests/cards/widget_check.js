@@ -1,0 +1,32 @@
+// Clicks through the card-flow widget with a tiny stand-in DOM (no packages needed): node widget_check.js <widget.html>
+// Prints one JSON line: what each step showed and the text Send answers put in the chat box.
+const fs = require("fs");
+const html = fs.readFileSync(process.argv[2], "utf8");
+const script = html.split("<script>")[1].split("</script>")[0];
+class El {
+  constructor(tag) { this.tag = tag; this.kids = []; this.attrs = {}; this.style = {}; this.className = ""; this.on = {}; this._t = ""; }
+  set textContent(v) { this.kids = []; this._t = String(v); }
+  get textContent() { return this._t + this.kids.map(k => k.textContent).join(""); }
+  appendChild(k) { this.kids.push(k); return k; }
+  get firstChild() { return this.kids[0] || null; }
+  setAttribute(k, v) { this.attrs[k] = String(v); }
+  getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+  addEventListener(e, f) { this.on[e] = f; }
+  click() { if (this.on.click) this.on.click(); }
+  all(tag) { const out = []; const walk = e => { e.kids.forEach(k => { if (k.tag === tag) out.push(k); walk(k); }); }; walk(this); return out; }
+}
+const ids = {}; ["mc-p", "mc-back", "mc-skip", "mc-f", "mc-body"].forEach(i => ids[i] = new El("div"));
+global.document = { getElementById: i => ids[i], createElement: t => new El(t) };
+let sent = null; if (process.argv[4] !== "nosend") global.sendPrompt = t => { sent = t; };
+eval(script);
+const body = ids["mc-body"], log = [];
+const title = () => (body.all("h3")[0] || {}).textContent;
+const button = text => body.all("button").find(b => b.textContent.startsWith(text));
+const step = what => log.push({ what, progress: ids["mc-p"].textContent, title: title(), links: body.all("a").map(a => a.getAttribute("href")), text: body.textContent });
+step("start");
+const actions = JSON.parse(process.argv[3] || "[]");
+for (const a of actions) {
+  if (a === "<back>") ids["mc-back"].click(); else if (a === "<skip>") ids["mc-skip"].click(); else button(a).click();
+  step(a);
+}
+console.log(JSON.stringify({ log, sent }));
