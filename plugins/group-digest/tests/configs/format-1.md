@@ -15,6 +15,6 @@ Updated: 2026-12-17
 - Photos: keep
 
 ## Groups
-- Example Kindergarten | child: kid2 | whatsapp: Example Kindergarten Parents | mode: photos | album: Example album
+- Example Kindergarten | child: kid2 | whatsapp: Example Kindergarten Parents | mode: photos and notices | album: Example album
 - Class 2B | child: kid1 | whatsapp: Class 2B Parents | mode: photos | album: Class 2B 2026-27
 - Neighbourhood Updates | whatsapp: Neighbourhood Updates | mode: notices

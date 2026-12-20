@@ -943,7 +943,8 @@ def cmd_config(a):
         wa = cfg.setdefault("wa_groups", {})
         if title not in wa and len(wa) >= 10:
             die("at most 10 WhatsApp groups")
-        mode = a.wa_mode or (wa.get(title, {}).get("mode") if isinstance(wa.get(title), dict) else None) or "photos"
+        wa_mode = "photos" if a.wa_mode == "photos and notices" else a.wa_mode  # stored as "photos"
+        mode = wa_mode or (wa.get(title, {}).get("mode") if isinstance(wa.get(title), dict) else None) or "photos"
         wa[title] = {"group": group.strip(), "mode": mode}
     if a.wa_remove:
         cfg.get("wa_groups", {}).pop(a.wa_remove, None)
@@ -1044,8 +1045,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--people-for", dest="people_for", help='"<group>=<label>[,<label>]": who can appear in that group')
     p.add_argument("--wa-group", help='a WhatsApp group the nightly reader may open: "<exact title>=<group name>"')
     p.add_argument("--wa-headless", dest="wa_headless", choices=["yes", "no"])
-    p.add_argument("--wa-mode", choices=["photos", "notices"],
-                   help="with --wa-group: photos (photos + notices) or notices (text only, no downloads)")
+    p.add_argument("--wa-mode", choices=["photos and notices", "photos", "notices"],
+                   help='with --wa-group: "photos and notices" (a kids\' group; "photos" is its old name) '
+                        "or notices (text only, no downloads)")
     p.add_argument("--wa-remove", help="exact title of a WhatsApp group to stop reading")
     p.add_argument("--learn-deletions", dest="learn_deletions", choices=["yes", "no"],
                    help="each run, record which uploads the user deleted in Google Photos")

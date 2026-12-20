@@ -2,6 +2,11 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-20 (1.1.0)
+A kids' group's mode is now called `photos and notices`, so the config says what it does: its notices are read too, not only its photos.
+- `mode: photos` still works and means the same; nothing to change in an older config. `mode: notices` (text only, nothing downloaded) is unchanged.
+- Case and extra spaces in the mode don't matter. `check-config` names both choices when a mode is wrong.
+
 ## 2026-12-17 (1.0.1)
 A group whose WhatsApp name ends with a space is now read instead of skipped.
 - Titles are compared after trimming spaces at both ends and Unicode NFC, in the reader, its list of allowed groups and `check-titles`. Still a whole-name match: a longer, shorter or different name is refused as before.

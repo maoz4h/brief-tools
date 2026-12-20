@@ -22,7 +22,7 @@ In three short lines: the night read uses WhatsApp Web as a linked device, which
 3. **Env and models:** `bash ${CLAUDE_PLUGIN_ROOT}/skills/group-digest/setup.sh` (needs network, about a minute). It makes the venv and downloads the two OpenCV face models from their upstream, keeping each only if its pinned hash matches. It ends with `OK: opencv` and `DATA=`. From here, `PY` is the `VENV=` folder from `settings.py where` plus `/bin/python`.
 
 ## 4. Ask only what's missing, one at a time
-1. **Groups:** which groups to read (at most 10 in WhatsApp Web). For each: a short name, whose group it is (a label per child, a nickname is enough; never a full name), the exact WhatsApp title (if it should be read at night), and the mode: `photos` (a kids' group: notices and photos) or `notices` (a town or events group: text only, nothing downloaded).
+1. **Groups:** which groups to read (at most 10 in WhatsApp Web). For each: a short name, whose group it is (a label per child, a nickname is enough; never a full name), the exact WhatsApp title (if it should be read at night), and the mode: `photos and notices` (a kids' group: its notices are read and its photos matched) or `notices` (a town or events group: text only, nothing downloaded). An older config that says `mode: photos` means the same as `photos and notices` and keeps working.
 2. **Albums:** for each photos group, the Google Photos album title (one per class per school year; both groups of one kindergarten can share one). Skip if I don't want photos uploaded.
 3. **Calendar:** which calendar gets reminders (list them with the calendar connector's `list_calendars`; a calendar shared with the other parent works). Default primary.
 4. **Reminder time:** the evening reminder before a school day (default 20:00).
@@ -50,7 +50,7 @@ Write `config/group-digest.md` in my Brief in this shape:
     - Photos: <upload-then-delete, keep or both>
 
     ## Groups
-    - <name> | child: <label> | whatsapp: <exact title> | mode: photos | album: <album title>
+    - <name> | child: <label> | whatsapp: <exact title> | mode: photos and notices | album: <album title>
     - <name> | whatsapp: <exact title> | mode: notices
 
 If there is a board (step 4.6), add `- Board: <address>` and `- Board group: <group name>`. The data folder is not written here: it lives on the Mac (step 3).

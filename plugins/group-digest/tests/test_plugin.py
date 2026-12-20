@@ -91,10 +91,24 @@ class BriefConfig(unittest.TestCase):
         bad = bad.replace("mode: notices", "mode: loud")
         out = " ".join(settings.problems(settings.parse_config(bad)))
         self.assertIn("reminder time", out)
-        self.assertIn("Class 2B: photos mode needs a child", out)
-        self.assertIn("mode must be photos or notices", out)
+        self.assertIn("Class 2B: a 'photos and notices' group needs a child", out)
+        self.assertIn("mode must be 'photos and notices' or 'notices'", out)
         with self.assertRaises(settings.SettingsError):
             settings.parse_config(CFG.replace("Format: 1", "Format: 9"))
+
+    def test_photos_and_notices_mode(self):
+        # 'photos and notices' is the name; the old 'photos' (one word) still means the same, so an older
+        # config keeps working. Both read photos AND notices; 'notices' reads text only.
+        cfg = settings.parse_config(CFG)
+        modes = {g["name"]: g["mode"] for g in cfg["groups"]}
+        self.assertEqual(modes, {"Example Kindergarten": "photos", "Class 2B": "photos",
+                                 "Neighbourhood Updates": "notices"})
+        for written in ("photos and notices", "Photos  and Notices", "photos", "PHOTOS"):
+            g = settings.parse_config(CFG.replace("mode: photos and notices", f"mode: {written}"))["groups"][0]
+            self.assertEqual(g["mode"], "photos", written)
+        self.assertEqual(settings.problems(settings.parse_config(CFG.replace("mode: notices", "mode: Notices"))), [])
+        bad = settings.parse_config(CFG.replace("mode: photos and notices", "mode: photos, notices"))
+        self.assertIn("mode must be 'photos and notices' or 'notices'", " ".join(settings.problems(bad)))
 
     def test_sync_keeps_what_only_the_mac_knows(self):
         priv = HOME / "sync-test" / "private"
@@ -107,6 +121,9 @@ class BriefConfig(unittest.TestCase):
         self.assertEqual(out["person_thresholds"], {"kid1": [0.5, 0.4]})
         self.assertNotIn("Old group", out["wa_groups"])
         self.assertEqual(out["wa_groups"]["Neighbourhood Updates"], {"group": "Neighbourhood Updates", "mode": "notices"})
+        # the Mac's config.json keeps the one-word value the night read has always used: no migration
+        self.assertEqual(out["wa_groups"]["Example Kindergarten Parents"]["mode"], "photos")
+        self.assertEqual(out["wa_groups"]["Class 2B Parents"]["mode"], "photos")
         self.assertEqual(out["children"][settings.slug("Class 2B")], "kid1")
         self.assertEqual(out["albums"][settings.slug("Example Kindergarten")], "Example album")
         self.assertEqual(out["time_zone"], "Europe/Helsinki")

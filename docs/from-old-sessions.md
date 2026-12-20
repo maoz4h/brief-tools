@@ -281,3 +281,9 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: a push-log line is not a ledger item (it is the main chat's own log in the Brief, not something read in), so it needs no destination; it becomes a repo-checked fact only when the run opens the commit or PR it names and sees it merged.
 - Left as is: hq's back-online trigger is 2 hours; an hourly private heartbeat may use a shorter one in its own routine. A person-specific hand-off (e.g. a lead into a tool's data repo) belongs in hq's `## Local steps`, not in code.
 - Where it stopped: PR open, waiting for the owner's yes.
+
+## 2026-12-20 · group-digest 1.1.0, mode `photos and notices`
+- Why: the owner read `mode: photos` as "photos only" and thought his kids' groups skipped notices. They never did; only the name misled.
+- Decision: the config name is `photos and notices`; `photos` stays accepted as an old alias. `parse_config` maps both to the internal value `photos`, so `config.json`, the night read and `notices.json` are unchanged and nothing needs migrating. Case and extra spaces are ignored. `digest.py --wa-mode` accepts the new name too.
+- Not done: `notices` was not renamed (e.g. `notices only`); add it the same way if it ever confuses someone.
+
