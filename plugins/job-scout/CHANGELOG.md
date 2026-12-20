@@ -2,6 +2,10 @@
 
 Newest first. The first line under each date is what Morning shows after an update, so keep it to one plain sentence.
 
+## 2026-12-20 (0.6.1)
+The hiring posts radar now searches Hebrew posts too, alongside the English topic words.
+- Hebrew search phrases ("אנחנו מגייסים", "מחפשים CTO", "דרוש VP R&D", "מגייסים ראש צוות"), and Hebrew hiring words and role names read from the posts.
+
 ## 2026-12-20 (0.6.0)
 job-scout now also finds founders and CTOs posting "we're hiring" on X and LinkedIn, and shows the strong ones in Morning with who posted and how to apply.
 - The hiring posts radar runs in every daily run, on by default, with the topics AI and AI agents. Change them in `config.md` (`Hiring posts: on, topics: <words>`) or turn it off (`Hiring posts: off`).
