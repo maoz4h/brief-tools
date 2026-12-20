@@ -8,6 +8,7 @@ class El {
   set textContent(v) { this.kids = []; this._t = String(v); }
   get textContent() { return this._t + this.kids.map(k => k.textContent).join(""); }
   appendChild(k) { this.kids.push(k); return k; }
+  get firstChild() { return this.kids[0] || null; }
   setAttribute(k, v) { this.attrs[k] = String(v); }
   getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
   addEventListener(e, f) { this.on[e] = f; }
@@ -16,12 +17,12 @@ class El {
 }
 const ids = {}; ["mc-p", "mc-back", "mc-skip", "mc-f", "mc-body"].forEach(i => ids[i] = new El("div"));
 global.document = { getElementById: i => ids[i], createElement: t => new El(t) };
-let sent = null; global.sendPrompt = t => { sent = t; };
+let sent = null; if (process.argv[4] !== "nosend") global.sendPrompt = t => { sent = t; };
 eval(script);
 const body = ids["mc-body"], log = [];
 const title = () => (body.all("h3")[0] || {}).textContent;
 const button = text => body.all("button").find(b => b.textContent.startsWith(text));
-const step = what => log.push({ what, progress: ids["mc-p"].textContent, title: title(), links: body.all("a").map(a => a.getAttribute("href")) });
+const step = what => log.push({ what, progress: ids["mc-p"].textContent, title: title(), links: body.all("a").map(a => a.getAttribute("href")), text: body.textContent });
 step("start");
 const actions = JSON.parse(process.argv[3] || "[]");
 for (const a of actions) {

@@ -574,7 +574,8 @@ CARD_MODES = ("auto", "off")
 LABELS = {
     "back": "Back", "skip": "Skip", "got_it": "Got it", "add": "Add selected", "none": "None",
     "progress": "{done} of {total} answered", "send": "Send answers", "summary": "Your answers",
-    "skipped": "skipped", "header": "Morning answers", "no_date": "no date", "edit": "Change",
+    "skipped": "skipped", "header": "Morning answers", "no_date": "no date",
+    "copy": "Copy these answers into the chat and send them:",
 }
 _URL = re.compile(r"https?://[^\s\"'<>`\\]+\Z")
 
@@ -585,7 +586,9 @@ def cards_path(opts):
 
 
 def _text(v, limit):
-    return isinstance(v, str) and v.strip() != "" and len(v) <= limit and "\x00" not in v
+    """Non-empty text on one line: a line break in a title or button could add a fake line to the answers."""
+    return (isinstance(v, str) and v.strip() != "" and len(v) <= limit
+            and not re.search(r"[\x00-\x1f\x7f\u2028\u2029]", v))
 
 
 def load_cards(raw):
@@ -645,17 +648,22 @@ def load_cards(raw):
         card["links"] = good
         answers = c.get("answers")
         if kind == "info":
-            answers = answers or [None]  # the labels' "Got it"
-            if len(answers) != 1:
-                problems.append(where + ": an info card has one button")
+            if answers is None:
+                answers = [None]  # the labels' "Got it"
+            elif not (isinstance(answers, list) and len(answers) == 1 and _text(answers[0], 40)):
+                problems.append(where + ": an info card has one button, at most 40 characters")
+                answers = [None]
         elif kind == "ask":
-            if not (isinstance(answers, list) and 2 <= len(answers) <= 5 and all(_text(a, 40) for a in answers)):
-                problems.append(where + ": an ask card needs 2 to 5 answers, each at most 40 characters")
+            if not (isinstance(answers, list) and 2 <= len(answers) <= 5 and all(_text(a, 40) for a in answers)
+                    and len({a.strip() for a in answers}) == len(answers)):
+                problems.append(where + ": an ask card needs 2 to 5 different answers, each at most 40 characters")
                 answers = []
         else:
             opts_ = c.get("options")
-            if not (isinstance(opts_, list) and 1 <= len(opts_) <= 15 and all(_text(o, 100) for o in opts_)):
-                problems.append(where + ": a pick card needs 1 to 15 options, each at most 100 characters")
+            if not (isinstance(opts_, list) and 1 <= len(opts_) <= 15 and all(_text(o, 100) for o in opts_)
+                    and len({o.strip() for o in opts_}) == len(opts_) and not any("|" in o for o in opts_)):
+                problems.append(where + ": a pick card needs 1 to 15 different options, each at most 100 characters, "
+                                "without '|' (it separates the ticked ones in the answers)")
                 opts_ = []
             card["options"] = [o.strip() for o in opts_]
             answers = None
@@ -711,7 +719,7 @@ def _script_json(obj):
 def cards_widget(doc):
     """The widget code for show_widget: one card at a time, a progress bar, Back and Skip, and at the end one
     button that puts every answer in the chat box (sendPrompt), so the person sends them as their own message."""
-    return WIDGET.replace("__DATA__", _script_json(doc)).replace("__DIR__", doc["dir"])
+    return WIDGET.replace("__DIR__", doc["dir"]).replace("__DATA__", _script_json(doc))
 
 
 WIDGET = """<h2 class="sr-only">Morning, one card at a time, with a Send answers button at the end.</h2>
@@ -732,14 +740,14 @@ WIDGET = """<h2 class="sr-only">Morning, one card at a time, with a Send answers
 <div class="bar"><div class="fill" id="mc-f"></div></div><div id="mc-body"></div></div>
 <script>
 (function(){
-var D=__DATA__,L=D.labels,C=D.cards,A=C.map(function(){return null}),i=0;
+var D=__DATA__,L=D.labels,C=D.cards,SKIP={},A=C.map(function(){return null}),T=C.map(function(){return []}),i=0;
 var $=function(id){return document.getElementById(id)};
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 function btn(text,fn,pressed){var b=el("button",null,text);b.type="button";if(pressed!=null)b.setAttribute("aria-pressed",pressed?"true":"false");b.addEventListener("click",fn);return b}
-function done(){return A.filter(function(a){return a!==null&&a!=="skip"}).length}
+function done(){return A.filter(function(a){return a!==null&&a!==SKIP}).length}
 function nextOpen(from){for(var k=from;k<C.length;k++)if(A[k]===null)return k;return C.length}
 function answer(v){A[i]=v;i=nextOpen(i+1);draw()}
-function shown(a){return a===null||a==="skip"?L.skipped:(Array.isArray(a)?(a.length?a.join(", "):L.none):a)}
+function shown(a){return a===null||a===SKIP?L.skipped:(Array.isArray(a)?(a.length?a.join(" | "):L.none):a)}
 function draw(){
  var n=done();$("mc-p").textContent=L.progress.replace("{done}",n).replace("{total}",C.length);
  $("mc-f").style.width=Math.round(100*n/C.length)+"%";
@@ -754,16 +762,17 @@ function draw(){
  if(c.context.length){var u=el("ul");c.context.forEach(function(x){u.appendChild(el("li",null,x))});card.appendChild(u)}
  if(c.links.length){var ls=el("div","links");c.links.forEach(function(l){if(!/^https?:\\/\\//.test(l.url))return;var a=el("a",null,l.label+" \\u2197");a.setAttribute("href",l.url);a.setAttribute("target","_blank");a.setAttribute("rel","noopener noreferrer");ls.appendChild(a)});card.appendChild(ls)}
  var row=el("div","row");
- if(c.kind==="pick"){var sel=Array.isArray(A[i])?A[i].slice():[];
+ if(c.kind==="pick"){var sel=T[i];
   c.options.forEach(function(o){var b=btn(o,function(){var k=sel.indexOf(o);if(k<0)sel.push(o);else sel.splice(k,1);b.setAttribute("aria-pressed",k<0?"true":"false")},sel.indexOf(o)>=0);row.appendChild(b)});
   card.appendChild(row);row=el("div","row");row.appendChild(btn(L.add,function(){answer(c.options.filter(function(o){return sel.indexOf(o)>=0}))}));row.appendChild(btn(L.none,function(){answer([])}))}
  else c.answers.forEach(function(a){row.appendChild(btn(a,function(){answer(a)},A[i]===a?true:null))});
  card.appendChild(row)}
 function send(){var out=[L.header+(D.date?" "+D.date:"")+":"];
  C.forEach(function(c,k){out.push(c.n+". ["+c.tag+"] "+(c.title.length>70?c.title.slice(0,69)+"\\u2026":c.title)+" \\u2014 "+shown(A[k]))});
- if(typeof sendPrompt==="function")sendPrompt(out.join("\\n"))}
+ var text=out.join("\\n");if(typeof sendPrompt==="function"){sendPrompt(text);return}
+ var card=$("mc-body").firstChild;card.appendChild(el("p",null,L.copy));var pre=el("pre",null,text);pre.style.whiteSpace="pre-wrap";card.appendChild(pre)}
 $("mc-back").addEventListener("click",function(){if(i>0){i--;draw()}});
-$("mc-skip").addEventListener("click",function(){if(i<C.length){if(A[i]===null)A[i]="skip";i=nextOpen(i+1);if(i>=C.length&&A.indexOf(null)>=0)i=A.indexOf(null);draw()}});
+$("mc-skip").addEventListener("click",function(){if(i<C.length){if(A[i]===null)A[i]=SKIP;i=nextOpen(i+1);if(i>=C.length&&A.indexOf(null)>=0)i=A.indexOf(null);draw()}});
 draw()})();
 </script>"""
 
@@ -892,6 +901,9 @@ def main(argv):
         return 0
     if cmd == "cards" and len(pos) <= 1:
         path = pos[0] if pos else cards_path(opts)
+        if not os.path.isfile(os.path.expanduser(path)):
+            print("PROBLEM: no cards file at %s" % path)
+            return 1
         doc, problems = load_cards(_read(path))
         if problems:
             print("\n".join("PROBLEM: " + p for p in problems))
