@@ -273,3 +273,4 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Existing cloud routines fetch only RUN.md, so RUN.md tells the run to fetch `wishlist.py` next to it when missing; new routines fetch both.
 - Privacy: wish subject words and place words go into queries; never who comes or why a condition matters.
 - Where it stopped: PR open, waiting for the owner's yes. After the merge, the owner's own first wish goes into his private data repo, not here.
+- 2026-12-20, 0.6.1: Hebrew search phrases and role names added after #38 merged (the owner chose this built-in-search version over an external search API version). Hebrew "ראש צוות" is read as a role but not as senior; `senior` still follows SENIOR.

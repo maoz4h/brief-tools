@@ -633,7 +633,12 @@ LI_POST = re.compile(r"(?:https?://)?(?:[a-z]{2,3}\.|www\.)?linkedin\.com/(?:pos
                      r"|feed/update/urn:li:(?:activity|share|ugcPost):(\d{16,20}))", re.I)
 HIRING = re.compile(r"\bwe(?:'|’)?re hiring|\bwe are hiring|\bnow hiring|\bi(?:'|’)?m hiring|\bwe(?:'|’)?re looking for|"
                     r"\bwe are looking for|\bjoin (?:us|our team|me)\b|\bhiring (?:a|an|our|for|my|the|first)\b|\bopen roles?\b|"
-                    r"\bcome build\b|\bgrowing (?:the|our) team\b|מגייסים|מגייסת|מגייס|מחפשים|דרושים|דרוש/ה|דרושה|דרוש\b", re.I)
+                    r"\bcome build\b|\bgrowing (?:the|our) team\b|"
+                    r"אנחנו מגייסים|מגייסים|מגייסת|מגייס|אנחנו מחפשים|מחפשים|מחפשת|דרושים|דרושות|דרוש/ה|דרושה|דרוש|"
+                    r"הצטרפו אלינו|בואו לעבוד איתנו|משרה פתוחה|משרות פתוחות", re.I)
+# Hebrew role names a post may use instead of the English title.
+HE_ROLES = re.compile(r"סמנכ\"?ל(?:ית)?\s+(?:טכנולוגיות|פיתוח|R&D|מו\"?פ)|סמנכ\"?ל(?:ית)?|ראש(?:ת)?\s+צוות(?:\s+פיתוח)?|ראש(?:ת)?\s+(?:תחום\s+)?(?:פיתוח|מו\"?פ)|"
+                      r"מנהל(?:ת)?\s+פיתוח|מנהל/ת\s+פיתוח|מהנדס(?:ת|י|ות)?\s+(?:תוכנה|AI|בינה\s+מלאכותית)|מפתח(?:ת|ים|ות)?|מייסד(?:ת)?\s+טכנולוגי(?:ת)?|שותף\s+טכנולוגי")
 POSTER_ROLE = re.compile(r"\b(Co-?founder\s*(?:&|and|/)\s*(?:CEO|CTO)|Co-?founder|Founder|CEO|CTO|Chief Technology Officer|"
                          r"Chief Executive Officer|VP R&D|VP Engineering|Head of R&D|Head of Engineering)\b|מייסד(?:ת)?|מנכ\"?ל", re.I)
 ROLE_WORDS = re.compile(r"\b((?:(?:Founding|Senior|Staff|Principal|Lead|Head of|VP(?: of)?|Director of)\s+)?"
@@ -709,7 +714,7 @@ def hiring_post(result, topics=None, today=None):
             company = c.group(1).strip(" .")
             break
     roles = []
-    for r in ROLE_WORDS.findall(body):
+    for r in ROLE_WORDS.findall(body) + HE_ROLES.findall(body):
         r = re.sub(r"\s+", " ", r).strip()
         if r.lower() not in [x.lower() for x in roles]:
             roles.append(r)
