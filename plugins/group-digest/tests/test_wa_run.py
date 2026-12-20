@@ -200,6 +200,17 @@ class TestNightly(unittest.TestCase):
         self.assertIn("PDF", status[0])
         self.assertTrue(any("1 PDFs could not be saved" in l for l in self.logged))
 
+    def test_a_stuck_viewer_stops_the_night(self):
+        import wa_browser
+        wa = FakeWA(groups={"a": self.DOC_ROWS, "b": ROWS})
+
+        def stuck(*a):
+            raise wa_browser.ViewerStuck("the document viewer did not close")
+        wa.save_pdf = stuck
+        self.assertEqual(wa_run.nightly(wa, {"wa_groups": {"a": "A", "b": "B"}}), 1)
+        self.assertEqual(wa.opened, ["a"])   # the viewer would cover the next group: not even tried
+        self.assertTrue(any(it["type"] == "status" for it in notices.load()))
+
     def test_time_limit_leaves_the_rest_for_next_run(self):
         wa = FakeWA(groups={"a": ROWS, "b": ROWS})
         old = wa_run.TIME_LIMIT

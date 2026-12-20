@@ -28,6 +28,7 @@ from digest import CONFIG, PRIVATE, STATE, load_json, private_dirs, save_json, s
 import notices  # noqa: E402
 import wa_export  # noqa: E402
 from auto import grab, log, run  # noqa: E402
+from wa_browser import ViewerStuck  # noqa: E402  (no browser is started by importing it)
 
 INBOX = PRIVATE / "wa-inbox"
 MAX_GROUPS = 10          # the kids' groups plus a few town/event groups
@@ -352,6 +353,9 @@ def nightly(wa, cfg: dict, dry: bool = False) -> int:
             failed += 1
             log(f"WA {slug(group)}: not read, dates unclear: {e}")
             notices.add_status(f"WhatsApp group '{group}' was not read tonight: its dates could not be read for sure.")
+        except ViewerStuck as e:  # the viewer would cover every later group: stop the night here
+            log(f"WA {slug(group)}: {e}")
+            return stop(wa, "viewer", f"in {slug(group)}")
         except NotTheSameGroup as e:
             failed += 1
             log(f"WA {slug(group)}: refused: {e}")

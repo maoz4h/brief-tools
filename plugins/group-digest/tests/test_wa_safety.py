@@ -19,6 +19,16 @@ except ImportError:
 
 
 class TestStatic(unittest.TestCase):
+    def test_doc_title_and_size(self):
+        self.assertEqual(wa_browser.doc_title('View "plan.pdf"'), "plan.pdf")
+        self.assertEqual(wa_browser.doc_title('\u05d4\u05e6\u05d2 "plan.pdf"\u200f'), "plan.pdf")  # other UI language
+        self.assertEqual(wa_browser.doc_title("plan.pdf"), "plan.pdf")
+        self.assertAlmostEqual(wa_browser.size_mb("498 kB"), 0.498)
+        self.assertAlmostEqual(wa_browser.size_mb("2,5 MB"), 2.5)
+        self.assertAlmostEqual(wa_browser.size_mb("1,234 kB"), 1.234)
+        self.assertIsNone(wa_browser.size_mb("2 pages"))
+
+
     def test_profile_blocks_notifications(self):
         import json
         d = Path(tempfile.mkdtemp())
@@ -245,15 +255,17 @@ class TestInBrowser(unittest.TestCase):
                '<div role="row"><div data-id="d1"><div data-testid="msg-container">'
                '<span data-testid="author">Teacher</span>'
                '<div role="button" title="View &quot;{name}&quot;" data-testid="document-thumb" id="thumb">'
-               '<div data-testid="document-thumb-details"><span>{name}</span>'
+               '<div data-testid="document-thumb-details"><span title="{name}">{name}</span>'
                '<span title="2 pages">2 pages</span><span title="{kind}" data-testid="type">{kind}</span>'
                '<span title="{size}">{size}</span></div></div>'
                '<div data-testid="msg-meta"><span><span>19:15</span></span></div></div></div></div></div>')
     VIEWER = r"""<script>
       window.clicked = [];
+      document.getElementById('main').insertAdjacentHTML('beforeend', '<button aria-label="Close">chat close</button>');
+      document.querySelector('#main [aria-label="Close"]').addEventListener('click', () => window.clicked.push('chat Close'));
       document.getElementById('thumb').addEventListener('click', () => {
         const v = document.createElement('div'); v.id = 'viewer';
-        for (const l of ['Edit PDF', 'Forward', 'Download', 'Menu', 'Close']) {
+        for (const l of LABELS) {
           const b = document.createElement('button'); b.setAttribute('aria-label', l); b.textContent = l;
           b.addEventListener('click', () => { window.clicked.push(l);
             if (l === 'Download') { const a = document.createElement('a');
@@ -266,12 +278,13 @@ class TestInBrowser(unittest.TestCase):
       });
     </script>"""
 
-    def doc_page(self, name="Weekly plan.pdf", kind="PDF", size="498 kB", body="%PDF-1.4 test"):
+    def doc_page(self, name="Weekly plan.pdf", kind="PDF", size="498 kB", body="%PDF-1.4 test",
+                 labels=("Edit PDF", "Forward", "Download", "Menu", "Close")):
         import html
         import json as _json
         row = self.DOC_ROW.format(name=html.escape(name), kind=kind, size=size)
         self.load('<button aria-label="Close">other close</button>' + row
-                  + self.VIEWER.replace("BODY", _json.dumps(body)))
+                  + self.VIEWER.replace("BODY", _json.dumps(body)).replace("LABELS", _json.dumps(list(labels))))
         wa = wa_browser.WA(["Pine class"])
         wa.page = self.page
         return wa
@@ -305,6 +318,12 @@ class TestInBrowser(unittest.TestCase):
         self.assertIsNone(wa.save_pdf("d1", "Weekly plan.pdf", d))
         self.assertEqual(list(d.iterdir()), [])                      # nothing kept
         self.assertEqual(self.page.evaluate("!!document.getElementById('viewer')"), False)
+
+    def test_viewer_without_its_own_close_stops_and_clicks_nothing_else(self):
+        wa = self.doc_page(labels=("Forward", "Download"))
+        with self.assertRaises(wa_browser.ViewerStuck):
+            wa.save_pdf("d1", "Weekly plan.pdf", Path(tempfile.mkdtemp()))
+        self.assertEqual(self.page.evaluate("window.clicked"), ["Download"])   # never the chat's or the page's Close
 
     def test_rows(self):
         self.load('<div id="main"><div role="row"><div data-id="a1"><div data-pre-plain-text="[20:15, 13/12/2026] g: ">'

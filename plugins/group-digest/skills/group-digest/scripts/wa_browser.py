@@ -91,7 +91,7 @@ STATE_JS = _OUTSIDE + r"""
 ROWS_JS = r"""
 (() => {
   """ + _UP + r"""
-  const DOC_NAME = t => { t = (t || "").trim(); const m = t.match(/^[A-Za-z ]*"(.+)"$/); return m ? m[1] : t; };
+  const DOC_NAME = t => { t = (t || "").trim(); const m = t.match(/^[^"]*"(.+)"[\s\u200e\u200f]*$/); return m ? m[1] : t; };
   const main = document.querySelector('#main');
   if (!main) return null;
   const panel = main.querySelector('[data-testid="conversation-panel-messages"]');  // never the header
@@ -226,7 +226,7 @@ def doc_title(title: str | None) -> str:
     """The file name in a document bubble's title: 'View "plan.pdf"' -> 'plan.pdf' (an older page put the
     bare name there)."""
     t = (title or "").strip()
-    m = re.match(r'^[A-Za-z ]*"(.+)"$', t)
+    m = re.match(r'^[^"]*"(.+)"[\s\u200e\u200f]*$', t)
     return m.group(1) if m else t
 
 
@@ -235,8 +235,10 @@ def size_mb(text: str | None) -> float | None:
     m = re.match(r"^\s*([\d.,]+)\s*(B|kB|KB|MB|GB)\s*$", text or "")
     if not m:
         return None
+    num = m.group(1)
+    num = num.replace(",", ".") if re.match(r"^\d+,\d{1,2}$", num) else num.replace(",", "")  # 2,5 MB or 1,234 kB
     try:
-        n = float(m.group(1).replace(",", ""))
+        n = float(num)
     except ValueError:
         return None
     return n * {"B": 1e-6, "kB": 1e-3, "KB": 1e-3, "MB": 1, "GB": 1000}[m.group(2)]
@@ -244,6 +246,10 @@ def size_mb(text: str | None) -> float | None:
 
 class NotAllowed(Exception):
     pass
+
+
+class ViewerStuck(NotAllowed):
+    """WhatsApp's document viewer stays open over the chats: the whole run stops."""
 
 
 def pause(lo: float = 2.0, hi: float = 6.0) -> None:
@@ -487,7 +493,8 @@ class WA:
         for i in range(rows.count()):
             r = rows.nth(i)
             if r.get_attribute("data-id") == row_id:
-                docs = r.locator("[title]")
+                # the same rule as ROWS_JS: a document bubble, or a titled element not inside one
+                docs = r.locator('[data-testid="document-thumb"], [title]:not([data-testid="document-thumb"] [title])')
                 hits = [docs.nth(j) for j in range(docs.count()) if doc_title(docs.nth(j).get_attribute("title")) == title]
                 el = hits[0] if len(hits) == 1 else None
                 break
@@ -516,6 +523,8 @@ class WA:
                         dl.click(timeout=10_000)
                         asked = True
                 self.page.wait_for_timeout(500)
+        except Exception:  # noqa: BLE001  (counted as not saved; the viewer is still closed below)
+            got.clear()
         finally:
             self.page.remove_listener("download", got.append)
             self._close_viewer()
@@ -538,18 +547,24 @@ class WA:
 
     def _close_viewer(self) -> None:
         """Close WhatsApp's document viewer with its own Close button (the one next to its
-        Download button). It must be gone afterwards, or the run stops."""
+        Download button). It must be gone afterwards, or the run stops (ViewerStuck)."""
         dl = self._viewer_button("Download")
         if dl is None:
             return
-        close = dl.evaluate_handle("""b => { for (let n = b.parentElement; n; n = n.parentElement) {
-            const c = n.querySelector('[aria-label="Close"]'); if (c) return c; } return null; }""").as_element()
+        # the nearest Close around the Download button, searched only inside the viewer (never the
+        # chat list, the open chat or the page as a whole), and visible
+        close = dl.evaluate_handle("""b => { """ + _UP + """
+            const out = n => !UP(n, '#main, #pane-side') && !n.querySelector('#main, #pane-side');
+            for (let n = b.parentElement; n && n !== document.body && out(n); n = n.parentElement) {
+              const c = [...n.querySelectorAll('[aria-label="Close"]')].find(c => c.offsetParent);
+              if (c) return c; }
+            return null; }""").as_element()
         if close is None:
-            raise NotAllowed("the document viewer has no Close button")
+            raise ViewerStuck("the document viewer has no Close button")
         pause(0.5, 1)
         close.click(timeout=10_000)
         for _ in range(20):
             if self._viewer_button("Download") is None:
                 return
             self.page.wait_for_timeout(250)
-        raise NotAllowed("the document viewer did not close")
+        raise ViewerStuck("the document viewer did not close")
