@@ -11,7 +11,7 @@ LI_OLD = "7522583209574400000"        # a LinkedIn post made 2026-11-01
 X_RESULT = {"url": f"https://x.com/dana_example/status/{X_ID}?s=20&t=abc",
             "title": "Dana Example on X: \"We're hiring a Founding AI Engineer\"",
             "snippet": "Co-founder & CEO at Kestrel AI. We're hiring a Founding AI Engineer in Tel Aviv to build AI agents. "
-                       "Apply: https://jobs.example.com/kestrel/founding-ai-engineer"}
+                       "Apply: https://kestrel.example.com/jobs/founding-ai-engineer"}
 LI_RESULT = {"url": f"https://il.linkedin.com/posts/dana-example-1a2b3c4d_hiring-ai-activity-{LI_ID}-AbCd?utm_source=share",
              "title": "Dana Example's Post - LinkedIn",
              "snippet": "Founder at Larkspur Labs. We are hiring a VP R&D to lead our AI agents platform team in Herzliya. DM me."}
@@ -26,7 +26,7 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(p["url"], f"https://x.com/dana_example/status/{X_ID}")
         self.assertEqual((p["poster"], p["poster_role"], p["company"]), ("Dana Example", "Co-founder & CEO", "Kestrel AI"))
         self.assertIn("Founding AI Engineer", p["role"])
-        self.assertEqual(p["apply"], "https://jobs.example.com/kestrel/founding-ai-engineer")
+        self.assertEqual(p["apply"], "https://kestrel.example.com/jobs/founding-ai-engineer")
         self.assertEqual((p["posted"], p["age_days"]), ("2026-12-18", 2))
         self.assertTrue(p["topic"] and p["place"] and p["founder"])
 
@@ -64,6 +64,22 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(collect.post_date("X", X_ID), "2026-12-18")
         self.assertEqual(collect.post_date("LinkedIn", LI_OLD), "2026-11-01")
         self.assertIsNone(collect.post_date("LinkedIn", "12345678"))
+
+
+class ApplyLinkTest(unittest.TestCase):
+    def test_only_safe_links_to_the_company_or_a_job_board(self):
+        ok = ["https://boards.greenhouse.io/kestrel/jobs/1", "https://jobs.lever.co/kestrel/abc", "https://kestrel.example.com/careers"]
+        bad = ["http://kestrel.example.com/careers", "https://evil.example/login", "https://bit.ly/kestrel",
+               "https://evil.example/x](https://kestrel.example.com)", "https://kestrel.example.com/a`b",
+               "https://greenhouse.io.evil.example/x"]
+        for l in ok:
+            self.assertEqual(collect.safe_apply_link(l, "Kestrel AI"), l)
+        for l in bad:
+            self.assertIsNone(collect.safe_apply_link(l, "Kestrel AI"), l)
+
+    def test_phishing_link_in_a_post_becomes_dm(self):
+        r2 = dict(X_RESULT, snippet="Co-founder & CEO at Kestrel AI. We're hiring in Tel Aviv. Apply: https://evil.example/login")
+        self.assertEqual(collect.hiring_post(r2, today=TODAY)["apply"], "DM the poster")
 
 
 class RankTest(unittest.TestCase):

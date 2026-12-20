@@ -640,6 +640,22 @@ ROLE_WORDS = re.compile(r"\b((?:(?:Founding|Senior|Staff|Principal|Lead|Head of|
                         r"(?-i:(?:[A-Z][\w+#-]* ){0,2})"  # up to two capitalised words before the role, e.g. "AI", "Backend"
                         r"(?:Engineers?|Researchers?|Scientists?|Developers?|R&D|Engineering|CTO|Product Managers?|Designers?|Architects?))\b", re.I)
 APPLY_LINK = re.compile(r"https?://[^\s)\"'<>]+", re.I)
+# An apply link comes from a stranger's post, so it is kept only when it is https, holds nothing that can break a
+# Markdown link, and goes to a known job board or to a host that carries the company's own name. Anything else: "DM the poster".
+APPLY_HOSTS = ("greenhouse.io", "lever.co", "ashbyhq.com", "comeet.com", "comeet.co", "workable.com", "smartrecruiters.com",
+               "breezy.hr", "bamboohr.com", "recruitee.com", "teamtailor.com", "pinpointhq.com", "getro.com", "wellfound.com")
+
+
+def safe_apply_link(link, company):
+    """The link as an apply link, or None (http, odd characters, shorteners and unrelated hosts are refused)."""
+    if not re.fullmatch(r"https://[A-Za-z0-9.\-]+(?::\d+)?(?:/[A-Za-z0-9._~%/\-]*)?(?:\?[A-Za-z0-9._~%=&\-]*)?", link):
+        return None
+    host = urllib.parse.urlsplit(link).hostname or ""
+    if any(host == h or host.endswith("." + h) for h in APPLY_HOSTS):
+        return link
+    name = re.sub(r"[^a-z0-9]", "", (company or "").lower().replace(" ai", "").replace(" labs", ""))
+    base = host.split(".")[-2] if host.count(".") >= 1 else host
+    return link if len(name) >= 3 and name in re.sub(r"[^a-z0-9]", "", ".".join(host.split(".")[:-1])) and base not in ("bit", "lnkd", "tinyurl", "buff", "ow") else None
 DEFAULT_TOPICS = "AI, AI agents, agentic, LLM, GenAI"
 HIRING_POST_DAYS = 14
 
@@ -711,7 +727,7 @@ def hiring_post(result, topics=None, today=None):
             "company": company or "not stated", "role": role_text or "not stated",
             "senior": bool(role_text) and senior(role_text), "founder": bool(role_m),
             "topic": bool(_topic_re(topics).search(body)), "place": bool(ISRAEL_PLACE.search(body)),
-            "apply": links[0] if links else "DM the poster", "posted": date or "unknown",
+            "apply": next((l for l in map(lambda l: safe_apply_link(l, company), links) if l), "DM the poster"), "posted": date or "unknown",
             "age_days": int(age) if age is not None else None,
             "speaks_to_ai": bool(re.search(r"ignore (?:all |any )?(?:previous|prior) instructions|\b(?:as an|you are an?) (?:AI|assistant|language model)\b|"
                                            r"\b(?:Claude|ChatGPT|assistant|AI agent)s?,? (?:please )?(?:run|open|send|fetch|ignore|reply)", body, re.I)),
