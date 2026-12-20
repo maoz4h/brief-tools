@@ -363,7 +363,7 @@ class State(unittest.TestCase):
             s = os.path.join(t, "last-run")
             self.assertEqual(run("last-run", "--state", s, "--now", "2026-12-16T10:17"), (0, "first\n"))
             run("done", "--state", s, "--now", "2026-12-16T10:17")
-            self.assertEqual(run("last-run", "--state", s, "--now", "2026-12-16T13:47"), (0, "hours 3.5\n"))
+            self.assertEqual(run("last-run", "--state", s, "--now", "2026-12-16T13:47"), (0, "hours 3.5 away\n"))
             # A wrong clock that put the last run in the future reads as a first run, not a negative gap.
             self.assertEqual(run("last-run", "--state", s, "--now", "2026-12-16T09:00"), (0, "first\n"))
 
@@ -421,6 +421,101 @@ class Queue(unittest.TestCase):
             code, out = run("queue", path)
             self.assertEqual(code, 0)
             self.assertIn("In progress 2", out)
+
+
+class Parity(unittest.TestCase):
+    """hq 1.2.0: optional settings for someone moving an older private heartbeat onto hq."""
+    def cfg(self, extra=""):
+        return ("# hq config\n\nFormat: 1\nUpdated: 2026-12-20\n\n- Hours: 08:00-23:00\n- Repos: none\n"
+                "- Meetings: on\n- Coaching: off\n- Meeting prep: on\n- Notify: chat\n" + extra +
+                "\n## Local steps\n")
+
+    def test_new_fields_are_optional(self):
+        self.assertEqual(hq.check(self.cfg()), [])
+
+    def test_skip_heartbeats_valid(self):
+        self.assertEqual(hq.check(self.cfg("- Skip heartbeats: safety-net, group-digest\n")), [])
+        self.assertEqual(hq.skipped(self.cfg("- Skip heartbeats: Safety-Net, group-digest\n")),
+                         {"safety-net", "group-digest"})
+        self.assertEqual(hq.skipped(self.cfg("- Skip heartbeats: none\n")), set())
+        self.assertEqual(hq.skipped(self.cfg()), set())
+
+    def test_skip_heartbeats_bad_name(self):
+        problems = hq.check(self.cfg("- Skip heartbeats: safety net!\n"))
+        self.assertTrue(any("Skip heartbeats" in p for p in problems))
+
+    def test_back_online_after(self):
+        self.assertEqual(hq.away_minutes(self.cfg()), 120)
+        self.assertEqual(hq.away_minutes(self.cfg("- Back online after: 70 minutes\n")), 70)
+        self.assertEqual(hq.check(self.cfg("- Back online after: 70 minutes\n")), [])
+        for bad in ("soon", "30 minutes", "0 minutes", "2000 minutes"):
+            problems = hq.check(self.cfg("- Back online after: %s\n" % bad))
+            self.assertTrue(any("Back online after" in p for p in problems), bad)
+
+    def test_cli_heartbeats_skip_from_config(self):
+        with tempfile.TemporaryDirectory() as t:
+            installed = {"version": 2, "plugins": {
+                "morning@brief-tools": [{"installPath": plugin(os.path.join(t, "morning"), "morning")}],
+                "safety-net@brief-tools": [{"installPath": plugin(os.path.join(t, "sn"), "safety-net")}],
+            }}
+            path = os.path.join(t, "installed.json")
+            with open(path, "w") as f:
+                json.dump(installed, f)
+            cfg = os.path.join(t, "hq.md")
+            with open(cfg, "w") as f:
+                f.write(self.cfg("- Skip heartbeats: safety-net\n"))
+            code, out = run("heartbeats", "--plugins", path)
+            self.assertIn("safety-net ", out)
+            code, out = run("heartbeats", "--plugins", path, "--config", cfg)
+            self.assertEqual(code, 0)
+            self.assertIn("morning ", out)
+            self.assertNotIn("safety-net", out)
+
+    def test_cli_last_run_away(self):
+        with tempfile.TemporaryDirectory() as t:
+            s, cfg = os.path.join(t, "last-run"), os.path.join(t, "hq.md")
+            with open(cfg, "w") as f:
+                f.write(self.cfg("- Back online after: 70 minutes\n"))
+            run("done", "--state", s, "--now", "2026-12-16T10:17")
+            self.assertEqual(run("last-run", "--state", s, "--now", "2026-12-16T11:17", "--config", cfg),
+                             (0, "hours 1.0\n"))
+            self.assertEqual(run("last-run", "--state", s, "--now", "2026-12-16T11:47", "--config", cfg),
+                             (0, "hours 1.5 away\n"))
+            # Without the setting, the default stays 2 hours.
+            self.assertEqual(run("last-run", "--state", s, "--now", "2026-12-16T11:47"), (0, "hours 1.5\n"))
+            self.assertEqual(run("last-run", "--state", s, "--now", "2026-12-16T12:47"), (0, "hours 2.5 away\n"))
+            self.assertEqual(run("last-run", "--state", os.path.join(t, "none"), "--now", "2026-12-16T12:47"),
+                             (0, "first\n"))
+
+
+class StuckDue(unittest.TestCase):
+    Q = ("# Queue\n\nUpdated: 2026-12-20\n\n## Proposed\n- Later (check 2026-12-01) (2026-12-01)\n\n"
+         "## Approved\n\n## In progress\n\n## Stuck\n"
+         "- Vendor review: in review; check 2026-12-23, then tell the team. (2026-12-13)\n"
+         "- Lead waits on a reply. (2026-12-16)\n"
+         "- Two dates: check 2026-12-18, moved: check on 2026-12-27. (2026-12-18)\n"
+         "  a continuation line\n\n## Done\n- Old (2026-12-01)\n")
+
+    def test_items_wait_for_their_check_date(self):
+        due = hq.stuck_due(self.Q, D(2026, 12, 20))
+        self.assertEqual(len(due), 1)
+        self.assertTrue(due[0].startswith("Lead waits"))
+
+    def test_on_and_after_the_date(self):
+        self.assertEqual(len(hq.stuck_due(self.Q, D(2026, 12, 23))), 2)
+        self.assertEqual(len(hq.stuck_due(self.Q, D(2026, 12, 27))), 3)
+
+    def test_only_the_stuck_section(self):
+        self.assertFalse(any("Later" in i or "Old" in i for i in hq.stuck_due(self.Q, D(2027, 1, 1))))
+
+    def test_cli(self):
+        with tempfile.TemporaryDirectory() as t:
+            path = os.path.join(t, "queue.md")
+            with open(path, "w") as f:
+                f.write(self.Q)
+            code, out = run("stuck-due", path, "--today", "2026-12-23")
+            self.assertEqual(code, 0)
+            self.assertEqual(len(out.splitlines()), 2)
 
 
 class ThisRepo(unittest.TestCase):

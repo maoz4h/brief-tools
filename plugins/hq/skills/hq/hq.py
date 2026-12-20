@@ -9,18 +9,23 @@
         prints the local steps due in this run, one title per line
   hq.py ran --state <file> --step <title> [--today YYYY-MM-DD]
         records that a once-a-day local step ran today
-  hq.py heartbeats [--plugins <installed_plugins.json>]
-        prints "<plugin> <heartbeat file>" for each installed plugin whose brief.json names one
+  hq.py heartbeats [--plugins <installed_plugins.json>] [--config <config/hq.md>]
+        prints "<plugin> <heartbeat file>" for each installed plugin whose brief.json names one, less the
+        plugins on the config's optional "Skip heartbeats" line
   hq.py seen check|add --state <file> --id <id>
         check prints "new" or "seen"; add records the id (meetings read, prep sent, runs reported)
   hq.py alert check|sent --state <file> --key <key> [--now YYYY-MM-DDTHH:MM]
         check prints "send" or "wait" (one alert per key per 6 hours); sent records the time
-  hq.py last-run --state <file> [--now YYYY-MM-DDTHH:MM]
-        prints "first" or "hours <n>" since the last run
+  hq.py last-run --state <file> [--config <config/hq.md>] [--now YYYY-MM-DDTHH:MM]
+        prints "first" or "hours <n>" since the last run, plus " away" when that is more than the config's
+        optional "Back online after" (default 120 minutes): the computer was off or asleep
   hq.py done --state <file> [--now YYYY-MM-DDTHH:MM]
         records this run's time
   hq.py queue <queue.md>
         prints "<section> <items>" per queue section, and a PROBLEM line for anything out of shape
+  hq.py stuck-due <queue.md> [--today YYYY-MM-DD]
+        prints the Stuck items to mention today, one per line: every one, except an item that names a later
+        "check YYYY-MM-DD" (or "check on YYYY-MM-DD"), which waits for its newest such date
   hq.py outbox-list --brief <Brief> --outbox <folder>
         one line per cloud note in the outbox folder (done/, README and files with no "## For Brief" or
         "## For HQ" part left out): "for-hq <file>" (no hq: done line yet),
@@ -48,6 +53,9 @@ ON_OFF = ["Meetings", "Coaching", "Meeting prep"]
 DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 QUEUE = ["Proposed", "Approved", "In progress", "Stuck", "Done"]
 ALERT_HOURS = 6
+AWAY_MINUTES = 120
+PLUGIN_NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
+CHECK_DATE = re.compile(r"\bcheck\s+(?:on\s+)?(\d{4}-\d{2}-\d{2})\b", re.I)
 SELF = "hq"
 
 
@@ -159,6 +167,13 @@ def check(text):
         for r in [p.strip() for p in repos.split(",") if p.strip()]:
             if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", r):
                 problems.append("Repos: '%s' is not owner/repo" % r)
+    skip = field(text, "Skip heartbeats")
+    if skip and skip.strip().lower() != "none":
+        for name in [p.strip() for p in skip.split(",") if p.strip()]:
+            if not PLUGIN_NAME.fullmatch(name.lower()):
+                problems.append("Skip heartbeats: '%s' is not a plugin name" % name)
+    if field(text, "Back online after") is not None and away_minutes(text) is None:
+        problems.append("Back online after must be <minutes> minutes, from 60 to 1440")
     if not re.search(r"^## Local steps\s*$", text or "", re.M):
         problems.append("no '## Local steps' heading (it may be empty)")
     titles = set()
@@ -175,6 +190,47 @@ def check(text):
             or re.search(r"\b\d{6,12}:[A-Za-z0-9_-]{30,}\b", text or ""):
         problems.append("looks like it holds a secret; a config may name a secret, never hold it")
     return problems
+
+
+def skipped(text):
+    """Plugin names on the optional '- Skip heartbeats:' line (a tool installed but not switched on yet)."""
+    raw = (field(text, "Skip heartbeats") or "").strip()
+    if not raw or raw.lower() == "none":
+        return set()
+    return {p.strip().lower() for p in raw.split(",") if PLUGIN_NAME.fullmatch(p.strip().lower())}
+
+
+def away_minutes(text):
+    """Minutes since the last run that mean the computer was off: '- Back online after: 70 minutes'.
+    Default 120; None when the line is there but unreadable or outside 60-1440."""
+    raw = field(text, "Back online after")
+    if raw is None:
+        return AWAY_MINUTES
+    m = re.fullmatch(r"(\d+)\s*(?:minutes|min|m)?", raw.strip().lower())
+    if not m or not 60 <= int(m.group(1)) <= 1440:
+        return None
+    return int(m.group(1))
+
+
+def stuck_due(text, today):
+    """Stuck items to mention today. An item naming 'check YYYY-MM-DD' waits for the newest such date."""
+    out, current = [], None
+    for line in (text or "").splitlines():
+        h = re.match(r"^##\s+(.+?)\s*$", line)
+        if h:
+            current = h.group(1).strip().lower()
+            continue
+        if current != "stuck" or not re.match(r"^- \S", line):
+            continue
+        dates = []
+        for d in CHECK_DATE.findall(line):
+            try:
+                dates.append(_date(d))
+            except ValueError:
+                pass
+        if not dates or max(dates) <= today:
+            out.append(line[2:].strip())
+    return out
 
 
 def _load_json(text):
@@ -597,7 +653,10 @@ def main(argv):
         return 0
     if cmd == "heartbeats":
         plugins = _opt(argv, "--plugins", "~/.claude/plugins/installed_plugins.json")
+        skip = skipped(_read(_opt(argv, "--config"))) if _opt(argv, "--config") else set()
         for name, path in sorted(heartbeats(_read(plugins)).items()):
+            if name in skip:
+                continue
             print("%s %s" % (name, path))
         return 0
     if cmd == "seen" and len(argv) > 2 and argv[2] in ("check", "add") and state and _opt(argv, "--id"):
@@ -622,7 +681,11 @@ def main(argv):
         return 0
     if cmd == "last-run" and state:
         h = hours_since(_read(state), now)
-        print("first" if h is None else "hours %.1f" % h)
+        limit = away_minutes(_read(_opt(argv, "--config"))) if _opt(argv, "--config") else AWAY_MINUTES
+        if h is None:
+            print("first")
+        else:
+            print("hours %.1f%s" % (h, " away" if h * 60 > (limit or AWAY_MINUTES) else ""))
         return 0
     if cmd == "done" and state:
         _write(state, now.isoformat(timespec="minutes") + "\n")
@@ -635,6 +698,10 @@ def main(argv):
         for p in problems:
             print("PROBLEM: " + p)
         return 1 if problems else 0
+    if cmd == "stuck-due" and len(argv) > 2:
+        for item in stuck_due(_read(argv[2]), today):
+            print(item)
+        return 0
     if cmd == "outbox-list" and _opt(argv, "--brief") and _opt(argv, "--outbox"):
         folder = _opt(argv, "--outbox")
         if folder.startswith("/") or ".." in folder.split("/"):
