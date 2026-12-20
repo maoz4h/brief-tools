@@ -463,12 +463,15 @@ _FILLER = r"(?:\s+(?:on|the|at|about|around|again|mon|tue|wed|thu|fri|sat|sun)[a
 _CUE = re.compile(r"\b(?:remind(?:er|ers|s)?|check(?:\s+again)?|due|by|until|follow[- ]?ups?|deadline|"
                   r"renew(?:s|al)?|expires?|ends?|ask)" + _FILLER + r"[\s:,]+$", re.I)
 _THAT_DAY = re.compile(r"[^.!?]{0,100}?\b(?:in|on)\s+that\s+(?:morning|day)\b", re.I)
+_WEEKDAY = r"(?:mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)(?:day|nesday|sday|urday)?\.?"
+# A list line that starts with the date, maybe after a weekday: '- 2026-12-27', '- Mon 2026-12-21', '- **Sunday 2026-12-27'.
+_STARTS = re.compile(r"\s*[-*]\s*(?:\*\*)?(?:" + _WEEKDAY + r",?\s+)?", re.I)
 _SKIP_HEADING = re.compile(r"^#{1,6}\s*(done|closed)\b", re.I)
 
 
 def _reminder_dates(line):
-    """The dates in a line that are reminders, not history: a list line that starts with a date
-    ('- 2026-12-27: ...'), a date that starts a sentence before a colon ('. 2026-12-30: ...', but not a
+    """The dates in a line that are reminders, not history: a list line that starts with a date, maybe after
+    a weekday ('- 2026-12-27: ...', '- Mon 2026-12-21, after the meeting: ...'), a date that starts a sentence before a colon ('. 2026-12-30: ...', but not a
     quote's '(Dana 2026-12-01: ...'), a date followed by 'Morning'
     ('in the 2027-01-03 Morning'), a date the same sentence then calls "that Morning" or "that day"
     ('review is 2026-12-20 (...): in that Morning, remind ...'), or a date right after a cue word ('check 2026-12-23', 'by 2027-01-04',
@@ -477,7 +480,7 @@ def _reminder_dates(line):
     found = []
     for m in _DATE.finditer(line):
         before, after = line[:m.start()], line[m.end():]
-        starts = re.fullmatch(r"\s*[-*]\s*(?:\*\*)?", before) is not None
+        starts = _STARTS.fullmatch(before) is not None
         clause = starts or re.search(r"[.;!?]\s+$", before) is not None
         if starts or (clause and re.match(r"\s*:", after)) or re.match(r"\s+morning\b", after, re.I) or _THAT_DAY.match(after) \
                 or _CUE.search(before[-60:]):

@@ -551,6 +551,21 @@ class Due(unittest.TestCase):
         self.assertEqual(r("Wren signed 2026-12-01. Next week, in that Morning, ask again"), [])
         self.assertEqual(r("keys rotated 2026-12-01 by Dana (2026-12-02)"), [])
 
+    def test_a_line_starting_with_a_weekday_and_a_date_counts(self):
+        # Found on a real queue: '- Mon 2026-12-21, after the meeting: remind Dana ...' never came due.
+        r = m._reminder_dates
+        self.assertEqual(r("- Mon 2026-12-21, after the 11:00 meeting: remind Dana to send the notes"),
+                         ["2026-12-21"])
+        self.assertEqual(r("- Wed 2026-12-23: remind Dana to share the write-up"), ["2026-12-23"])
+        self.assertEqual(r("- **Sunday 2026-12-27**: Wren key for the scout; remind once"), ["2026-12-27"])
+        self.assertEqual(r("* thu. 2026-12-24: call Wren"), ["2026-12-24"])
+        # A word that isn't a weekday before the date is still history.
+        self.assertEqual(r("- Monitoring 2026-12-01: keys rotated"), [])
+        self.assertEqual(r("- Moved 2026-12-01 to the new plan"), [])
+        hits, _ = m.due([("queue.md", "## Proposed\n- Mon 2026-12-21: remind Dana to send the notes\n")],
+                        D(2026, 12, 21), D(2026, 12, 20))
+        self.assertEqual([(d.isoformat(), n) for d, _, n, _ in hits], [("2026-12-21", 2)])
+
     def test_a_quoted_date_before_a_colon_is_history(self):
         # Found on a real queue: '(<name> <date>: "<quote>")' is who said it when, not a reminder.
         self.assertNotIn(14, [n for _, f, n in self.lines(D(2027, 6, 1)) if f == "CONTEXT.md"])
