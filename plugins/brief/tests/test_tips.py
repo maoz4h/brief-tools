@@ -132,6 +132,8 @@ class Guide(unittest.TestCase):
         (self.brief / ".brief-tools.md").write_text("Feature news: yes\nFeatures offered: remember, brief-learn\n")
         self.assertNotIn("brief/brief-learn", self.ids())
         self.assertIn("habit/remember", self.ids(), "a habit is about what is true now")
+        self.run_cli("begin")  # after onboarding the line only says what was taught
+        self.assertIn("brief/brief-learn", self.ids())
 
     def test_two_noes_to_the_news_keep_morning_quiet(self):
         (self.brief / ".brief-tools.md").write_text("Feature news: stopped\n")
