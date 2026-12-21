@@ -116,7 +116,9 @@ def _lessons(text: str, sep: str | None) -> list[str]:
 
 def _in_day(part: str, lessons: list[str]) -> bool:
     need = [w for w in _words(part) if w not in VERBS]
-    return bool(need) and any(all(_has(w, s) for w in need) for s in map(_set, lessons))
+    # "notebook" is fine for a lesson that says "notebooks"
+    return bool(need) and any(all(_has(w, s | {_thing(x) for x in s if x in PLURAL}) for w in need)
+                              for s in map(_set, lessons))
 
 
 def things(lesson: str) -> list[tuple[str, str, bool]]:
@@ -209,3 +211,9 @@ def describe(day: str, r: dict) -> list[str]:
         out.append(f"WRONG {day}: \"{w['item']}\" is not in that day's plan{where}")
     out += [f"MISSING {day}: \"{m}\" is in that day's plan, not in the reminder" for m in r["missing"]]
     return out
+
+
+def note_lines(day: str, r: dict) -> list[str]:
+    """Things a reminder changed by a newer message leaves out: said, never a reason to stop."""
+    return [f"NOTE {day}: \"{m}\" is in that day's plan; a newer message changed this reminder"
+            for m in r.get("notes", ())]

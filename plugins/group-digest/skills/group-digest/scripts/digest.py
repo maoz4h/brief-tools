@@ -828,7 +828,7 @@ def cmd_schedule_done(a):
         print("NOT_CHECKED: this timetable has no day columns")
         days = {(datetime.fromisoformat(a.week) + timedelta(days=k)).date().isoformat() for k in range(7)}
     else:
-        days, skip, problems = set(week), _not_needed(a), []
+        days, skip, problems, notes = set(week), _not_needed(a), [], []
         for day in plan:
             if day not in week:
                 problems.append(f"WRONG {day}: not a day of this timetable")
@@ -836,11 +836,14 @@ def cmd_schedule_done(a):
             found = schedule_check.own_reminders(
                 calendar_rule.same_day(events, day, a.child, reminder_time=a.reminder_time), a.child)
             if found:
-                problems += schedule_check.describe(
-                    day, schedule_check.check_events(week, day, found, skip.get(day, ())))
+                r = schedule_check.check_events(week, day, found, skip.get(day, ()))
+                problems += schedule_check.describe(day, r)
+                notes += schedule_check.note_lines(day, r)
             elif day in plan:
                 problems.append(f"MISSING {day}: {a.child}'s reminder is not in these events")
             kept[day] = {"text": text, "reminder": bool(found), "not_needed": skip.get(day, [])}
+        if notes:
+            print("\n".join(notes))
         if problems:
             _stop(problems, "BLOCKED: fix the calendar, then run this again")
     # a newer timetable replaces the child's older one for the same days, also when it can't be checked
@@ -862,7 +865,7 @@ def cmd_schedule_tomorrow(a):
     import calendar_rule
     import schedule_check
     day = a.day or (datetime.now().date() + timedelta(days=1)).isoformat()
-    events, problems, n = _events(a.events), [], 0
+    events, problems, notes, n = _events(a.events), [], [], 0
     for w in _weeks():
         info = w["days"].get(day)
         if not info or not info.get("reminder"):
@@ -872,10 +875,13 @@ def cmd_schedule_tomorrow(a):
         found = schedule_check.own_reminders(
             calendar_rule.same_day(events, day, w["child"], reminder_time=a.reminder_time), w["child"])
         if found:
-            problems += schedule_check.describe(
-                day, schedule_check.check_events(week, day, found, info.get("not_needed") or ()))
+            r = schedule_check.check_events(week, day, found, info.get("not_needed") or ())
+            problems += schedule_check.describe(day, r)
+            notes += schedule_check.note_lines(day, r)
         else:
             problems.append(f"MISSING {day}: {w['child']}'s reminder is no longer in the calendar")
+    if notes:
+        print("\n".join(notes))
     if problems:
         _stop(problems, "MISMATCH")
     print(f"OK: {n} checked" if n else f"NO_PLAN: no timetable kept for {day}")

@@ -126,6 +126,10 @@ class TestCheck(unittest.TestCase):
         self.assertEqual(self.one("קריאה, מחברות וטושים", "קריאה")["missing"], ["מחברת", "טוש"])
         self.assertEqual(self.one("קריאה ובמחברת כחולה", "קריאה")["missing"], ["מחברת כחולה"])
 
+    def test_singular_for_a_plural(self):
+        self.assertEqual(self.one("reading, notebooks", "reading, notebook"), CLEAN)
+        self.assertEqual(self.one("קריאה, מחברות", "קריאה, מחברת"), CLEAN)
+
     def test_the_next_line_may_not_be_a_name(self):
         self.assertEqual(self.one("להביא מחברת\nכתיבת תרגילים", "מחברת"), CLEAN)
         self.assertEqual(self.one("לוח הכפל\nמחק", "מחק"), CLEAN)
@@ -223,6 +227,13 @@ class TestCommands(unittest.TestCase):
         self.assertEqual(self.done(short, plan=plan)[0], 3)
         self.assertEqual(self.done(short, "--not-needed", "2027-03-08|מחברת משבצות", plan=plan)[0], 0)
         self.assertEqual(self.tomorrow("2027-03-08", short)[0], 0)
+
+    def test_a_changed_reminder_says_what_it_leaves_out(self):
+        events = [event(d, t) for d, t in GOOD.items()]
+        events[1].update(summary="דנה מחר (שני): מחברת ירוקה", description="(עודכן 07.03 לפי הודעה)")
+        for code, out in (self.done(events), self.tomorrow("2027-03-08", events)):
+            self.assertEqual(code, 0)
+            self.assertEqual(out.count("NOTE 2027-03-08"), 2)
 
     def test_an_approved_day_with_no_event(self):
         events = [event(d, t) for d, t in GOOD.items()][:2]
