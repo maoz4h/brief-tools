@@ -11,6 +11,7 @@
     "projects/*.md (Status sections)",
     "data repo: config.md, feedback.md, influencers.md, seen.md, issues/",
     "feedback folder named in config.md (read only)",
+    "extra source files in the data repo that config.md names (read only)",
     "worth-it log and lessons when config.md names them (read only)",
     "public web pages and posts, through web search (read only)"
   ],

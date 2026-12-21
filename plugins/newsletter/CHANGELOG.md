@@ -2,6 +2,10 @@
 
 Newest first. The first line under each date is what Morning shows after an update, so keep it to one plain sentence.
 
+## 2026-12-21 (0.5.0)
+Your newsletter can read posts another job of yours collected: name the file in `config.md` under `Extra sources`.
+- Nothing to do. Without that line, nothing changes.
+
 ## 2026-12-17 (0.4.1)
 On your weekly Morning, ratings go to your feedback folder however your newsletter config words that line.
 - Nothing to do.

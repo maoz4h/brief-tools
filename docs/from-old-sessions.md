@@ -300,3 +300,8 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Found on a real run: the frame drew with no text in it. The app had decoded the backslash-u escapes in the widget code on its way to show_widget, so raw line separators landed inside a regex and the script didn't parse. The code as the helper printed it was fine, which is why the node tests passed.
 - The same decoding would also have undone the escaping of `<` in titles (they come from email), so the widget data now uses `\x` escapes for quotes, backslashes, `<`, `>`, `&` and control characters. Rule: no backslash-u in anything `cards --widget` prints; tests decode the output and check it still runs and can't be broken out of.
 - Where it stopped: PR open, waiting for the owner's yes to merge.
+
+## 2026-12-21 · newsletter 0.5.0: extra sources (branch newsletter-extra-sources)
+- A generic hook only: a job of the user's own writes a file in their data repo, and `config.md` names it.
+- The file needs `Updated: YYYY-MM-DD HH:MM` and `Status: ok` lines. A missing, old or stopped file is said in the issue, because a job that silently stops is the likely failure.
+- RUN.md is instructions, so there is no unit test for it; check it on the first weekly run after the merge.
