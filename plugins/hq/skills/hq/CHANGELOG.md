@@ -2,6 +2,10 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-20
+HQ can now leave out a tool that's installed but not switched on yet, lets you set when it counts the computer as back online, and stays quiet about a stuck item until the check date it names.
+- hq 1.2.0. Two optional lines in `config/hq.md`: `Skip heartbeats: <plugin, plugin>` and `Back online after: <minutes> minutes` (60 to 1440, default 120). `hq.py last-run` adds ` away` when the gap is longer; `hq.py stuck-due` lists the Stuck items to mention today. No config change needed: without the new lines the 2-hour default stays. A cloud note already filed in `outbox/done/` is no longer copied back from an old `claude/*` branch (`hq.py outbox-known`), and "Archive it?" is asked once per session, never about the main chat. An empty optional line no longer reads the next line as its value.
+
 ## 2026-12-17
 HQ no longer lists the outbox's README as a cloud note, and checks each note item by its own words, not just its project's name.
 - hq 1.1.1. `outbox-check` reads notes written one item per line (`- type: ... · subject: ...`) as separate items, like brief-learn 0.9.1.
