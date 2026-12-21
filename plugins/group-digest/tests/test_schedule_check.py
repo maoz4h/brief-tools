@@ -50,6 +50,8 @@ GOOD = {"2027-03-07": "דנה מחר (ראשון): ארנב וחברים 2, תי
         "2027-03-08": "דנה מחר (שני): ארנב וחברים 2, מחברת ירוקה, מחברת משבצות סגולה",
         "2027-03-09": "דנה מחר (שלישי): שבילון 1, מחברת, תיקייה, לוח מחיק + טוש + מחק"}
 
+CLEAN = {"wrong": [], "missing": [], "notes": []}
+
 
 def event(day, title, desc=""):
     from datetime import date, timedelta
@@ -69,7 +71,7 @@ class TestCheck(unittest.TestCase):
 
     def test_right_reminders_pass(self):
         for day, title in GOOD.items():
-            self.assertEqual(self.check(day, title), {"wrong": [], "missing": []}, day)
+            self.assertEqual(self.check(day, title), CLEAN, day)
 
     def test_another_days_item_is_caught(self):
         """The bug: Sunday's skills folder in Monday's reminder, and Monday's own things left out."""
@@ -97,12 +99,48 @@ class TestCheck(unittest.TestCase):
         week = sc.parse_days("===== Monday 8/3\nReading\nred notebook\n===== Tuesday 9/3\nMath\nblue notebook\n",
                              "2027-03-07")
         self.assertEqual(sc.check_day(week, "2027-03-08", "Dana tomorrow (Monday): red notebook"),
-                         {"wrong": [], "missing": []})
+                         CLEAN)
         r = sc.check_day(week, "2027-03-08", "Dana tomorrow (Monday): blue notebook")
         self.assertEqual((len(r["wrong"]), len(r["missing"])), (1, 1))
 
     def test_year_change(self):
         self.assertEqual(list(sc.parse_days("===== שישי 1/1\nx\n", "2026-12-27")), ["2027-01-01"])
+
+    # from the code review: each of these passed, or raised a false alarm, in the first version
+    def test_the_same_thing_every_day_is_not_the_lesson_line(self):
+        text = "".join(f"===== {d}\nמחברת ירוקה\nשיעור {k}\n" for k, d in
+                       enumerate(("ראשון 7/3", "שני 8/3", "שלישי 9/3")))
+        week = sc.parse_days(text, "2027-03-07")
+        self.assertEqual(sc.check_day(week, "2027-03-08", "דנה מחר (שני): מחברת ירוקה"), CLEAN)
+        self.assertEqual(sc.check_day(week, "2027-03-08", "דנה מחר (שני): שיעור")["missing"], ["מחברת ירוקה"])
+
+    def one(self, lesson, title):
+        return sc.check_day({"2027-03-08": lesson}, "2027-03-08", "דנה מחר (שני): " + title)
+
+    def test_two_things_with_one_name(self):
+        self.assertEqual(self.one("red notebook and red folder", "red notebook")["missing"], ["red folder"])
+        self.assertEqual(self.one("מחברת ירוקה + חוברת ירוקה", "מחברת ירוקה")["missing"], ["חוברת ירוקה"])
+
+    def test_plurals_and_double_prefixes(self):
+        self.assertEqual(len(self.one("reading, notebooks and folders", "reading")["missing"]), 2)
+        self.assertEqual(self.one("קריאה, מחברות וטושים", "קריאה")["missing"], ["מחברת", "טוש"])
+        self.assertEqual(self.one("קריאה ובמחברת כחולה", "קריאה")["missing"], ["מחברת כחולה"])
+
+    def test_the_next_line_may_not_be_a_name(self):
+        self.assertEqual(self.one("להביא מחברת\nכתיבת תרגילים", "מחברת"), CLEAN)
+        self.assertEqual(self.one("לוח הכפל\nמחק", "מחק"), CLEAN)
+
+    def test_bring_is_not_part_of_the_item(self):
+        self.assertEqual(self.one("red notebook", "bring red notebook"), CLEAN)
+
+    def test_a_message_that_cancelled_an_item(self):
+        r = self.check("2027-03-08", "דנה מחר (שני): ארנב וחברים 2, מחברת ירוקה", "(עודכן 07.03 לפי הודעה)")
+        self.assertEqual((r["missing"], r["notes"]), ([], ["מחברת משבצות"]))
+
+    def test_a_day_without_a_date(self):
+        self.assertEqual(sc.parse_days(DAYS.replace("שני 8/3 ב׳", "שני"), "2027-03-07"), self.week)
+        with self.assertRaises(ValueError):
+            sc.parse_days("===== ???\nx\n", "2027-03-07")
 
 
 class TestCommands(unittest.TestCase):
@@ -129,14 +167,15 @@ class TestCommands(unittest.TestCase):
                 code = e.code
         return code, out.getvalue()
 
-    def file(self, data):
-        p = self.tmp / "in.json"
+    def file(self, data, name="in.json"):
+        p = self.tmp / name
         p.write_text(json.dumps(data, ensure_ascii=False), "utf-8")
         return p
 
-    def done(self, events, *extra):
+    def done(self, events, *extra, plan=None):
         return self.run_cli("schedule-done", "--work", self.work, "--doc", 1, "--week", "2027-03-07",
-                            "--child", "דנה", "--events", self.file(events), *extra)
+                            "--child", "דנה", "--reminders", self.file(GOOD if plan is None else plan, "plan.json"),
+                            "--events", self.file(events), *extra)
 
     def tomorrow(self, day, events):
         return self.run_cli("schedule-tomorrow", "--day", day, "--events", self.file(events))
@@ -174,14 +213,56 @@ class TestCommands(unittest.TestCase):
         self.assertEqual(self.tomorrow("2027-03-10", events)[1].split(":")[0], "NO_PLAN")
 
     def test_a_day_left_without_a_reminder_stays_quiet(self):
-        self.assertEqual(self.done([event("2027-03-07", GOOD["2027-03-07"])])[0], 0)
+        self.assertEqual(self.done([event("2027-03-07", GOOD["2027-03-07"])],
+                                   plan={"2027-03-07": GOOD["2027-03-07"]})[0], 0)
         self.assertEqual(self.tomorrow("2027-03-08", [])[0], 0)
 
     def test_accepted_missing(self):
         short = [event("2027-03-08", "דנה מחר (שני): ארנב וחברים 2, מחברת ירוקה")]
-        self.assertEqual(self.done(short)[0], 3)
-        self.assertEqual(self.done(short, "--not-needed", "2027-03-08|מחברת משבצות")[0], 0)
+        plan = {"2027-03-08": "x"}
+        self.assertEqual(self.done(short, plan=plan)[0], 3)
+        self.assertEqual(self.done(short, "--not-needed", "2027-03-08|מחברת משבצות", plan=plan)[0], 0)
         self.assertEqual(self.tomorrow("2027-03-08", short)[0], 0)
+
+    def test_an_approved_day_with_no_event(self):
+        events = [event(d, t) for d, t in GOOD.items()][:2]
+        code, out = self.done(events)
+        self.assertEqual(code, 3)
+        self.assertIn("MISSING 2027-03-09", out)
+
+    def test_events_in_utc(self):
+        events = [event(d, t.replace("(שני)", "(יום ב׳)")) for d, t in GOOD.items()]
+        for e in events:
+            e["start"] = {"dateTime": e["start"]["dateTime"].replace("T20:00:00+02:00", "T18:00:00Z"),
+                          "timeZone": "Asia/Jerusalem"}
+        self.assertEqual(self.done(events)[0], 0)
+        events[1]["summary"] = "דנה מחר (יום ב׳): תיקיית כישורים"
+        self.assertEqual(self.done(events)[0], 3)
+
+    def test_other_evening_events(self):
+        events = [event(d, t) for d, t in GOOD.items()]
+        events += [event("2027-03-08", "דנה חוג: קרמיקה"), event("2027-03-08", "דנה לי מחר (שני): כובע")]
+        self.assertEqual(self.done(events)[0], 0)
+
+    def test_two_reminders_for_one_day(self):
+        events = [event(d, t) for d, t in GOOD.items()]
+        events[1]["summary"] = "דנה מחר (שני): ארנב וחברים 2, מחברת ירוקה"
+        events.append(event("2027-03-08", "דנה מחר (שני): מחברת משבצות סגולה"))
+        self.assertEqual(self.done(events)[0], 0)
+
+    def test_a_scanned_replacement_drops_the_old_week(self):
+        events = [event(d, t) for d, t in GOOD.items()]
+        self.done(events)
+        (self.work / "docs/1-days.txt").unlink()
+        self.done(events)
+        self.assertEqual(self.tomorrow("2027-03-08", [])[1].split(":")[0], "NO_PLAN")
+
+    def test_damaged_files(self):
+        digest.private_dirs()
+        for bad in (None, {}, [None], [{"child": "דנה"}], [{"child": "דנה", "days": {"2027-03-08": None}}]):
+            digest.save_json(digest.STATE / "schedule-weeks.json", bad)
+            self.assertEqual(self.tomorrow("2027-03-08", [])[0], 0, bad)
+        self.assertEqual(self.tomorrow("2027-03-08", ["x"])[0], 2)
 
     def test_no_day_columns(self):
         """A scanned timetable has no day file: it can't be checked, and the output says so."""

@@ -26,7 +26,7 @@ import stat
 import subprocess
 import sys
 import zipfile
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I drops the script dir
@@ -717,9 +717,14 @@ def _doc_days(a, meta, work: Path) -> dict | None:
     if not p.is_file():
         return None
     try:
-        return schedule_check.parse_days(p.read_text("utf-8"), a.week) or None
+        datetime.strptime(a.week, "%Y-%m-%d")
     except ValueError:
         die("--week is a date: YYYY-MM-DD")
+    try:
+        return schedule_check.parse_days(p.read_text("utf-8"), a.week) or None
+    except ValueError as e:
+        print(f"NOTE: {e}")
+        return None
 
 
 def _not_needed(a) -> dict[str, list[str]]:
@@ -730,13 +735,45 @@ def _not_needed(a) -> dict[str, list[str]]:
     return out
 
 
-def _events(path: str) -> list:
+def _events(path: str) -> list[dict]:
+    """The events, each timed start in the event's own zone (a connector may answer in UTC)."""
+    from zoneinfo import ZoneInfo
     ev = load_json(Path(path).expanduser(), None)
     if isinstance(ev, dict):
         ev = ev.get("events", ev.get("items"))
-    if not isinstance(ev, list):
+    if not isinstance(ev, list) or not all(isinstance(e, dict) for e in ev):
         die("--events is the list_events result as JSON")
-    return ev
+    zone = settings.time_zone(PRIVATE)
+    out = []
+    for e in ev:
+        start = e.get("start")
+        start = dict(start) if isinstance(start, dict) else {"dateTime": str(start or "")}
+        raw = str(start.get("dateTime") or "")
+        try:
+            t = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            if t.tzinfo:
+                name = start.get("timeZone") or zone
+                start["dateTime"] = t.astimezone(ZoneInfo(name)).isoformat()
+        except (ValueError, KeyError, OSError):
+            pass
+        out.append({**e, "start": start})
+    return out
+
+
+def _weeks() -> list[dict]:
+    """The kept timetables; anything damaged is left out."""
+    data = load_json(STATE / "schedule-weeks.json", [])
+    return [w for w in data if isinstance(w, dict) and isinstance(w.get("child"), str)
+            and isinstance(w.get("days"), dict)
+            and all(isinstance(d, dict) and isinstance(d.get("text"), str) for d in w["days"].values())
+            ] if isinstance(data, list) else []
+
+
+def _reminders(path: str) -> dict:
+    plan = load_json(Path(path).expanduser(), None)
+    if not isinstance(plan, dict) or not plan:
+        die('--reminders is a JSON object: {"YYYY-MM-DD": "<the reminder title>"}')
+    return plan
 
 
 def _work_doc(a):
@@ -764,9 +801,7 @@ def cmd_schedule_check(a):
     if week is None:
         print("NOT_CHECKED: this timetable has no day columns; compare each day by eye before adding")
         return
-    plan = load_json(Path(a.reminders).expanduser(), None)
-    if not isinstance(plan, dict) or not plan:
-        die('--reminders is a JSON object: {"YYYY-MM-DD": "<the reminder title>"}')
+    plan = _reminders(a.reminders)
     skip, problems = _not_needed(a), []
     for day, title in plan.items():
         if day not in week:
@@ -788,25 +823,32 @@ def cmd_schedule_done(a):
     import schedule_check
     work, meta, pdf = _work_doc(a)
     week = _doc_days(a, meta, work)
+    plan, events, kept = _reminders(a.reminders), _events(a.events), {}
     if week is None:
         print("NOT_CHECKED: this timetable has no day columns")
+        days = {(datetime.fromisoformat(a.week) + timedelta(days=k)).date().isoformat() for k in range(7)}
     else:
-        events, skip, problems, kept = _events(a.events), _not_needed(a), [], {}
+        days, skip, problems = set(week), _not_needed(a), []
+        for day in plan:
+            if day not in week:
+                problems.append(f"WRONG {day}: not a day of this timetable")
         for day, text in week.items():
-            found = calendar_rule.same_day(events, day, a.child, reminder_time=a.reminder_time)
-            for ev in found:
-                problems += schedule_check.describe(day, schedule_check.check_day(
-                    week, day, ev.get("summary") or "", ev.get("description") or "", skip.get(day, ())))
+            found = schedule_check.own_reminders(
+                calendar_rule.same_day(events, day, a.child, reminder_time=a.reminder_time), a.child)
+            if found:
+                problems += schedule_check.describe(
+                    day, schedule_check.check_events(week, day, found, skip.get(day, ())))
+            elif day in plan:
+                problems.append(f"MISSING {day}: {a.child}'s reminder is not in these events")
             kept[day] = {"text": text, "reminder": bool(found), "not_needed": skip.get(day, [])}
-        if not any(k["reminder"] for k in kept.values()):
-            problems.append(f"MISSING: no reminder for {a.child} in these events")
         if problems:
             _stop(problems, "BLOCKED: fix the calendar, then run this again")
-        private_dirs()
-        p = STATE / "schedule-weeks.json"
-        weeks = [w for w in load_json(p, []) if w["child"] != a.child or not set(w["days"]) & set(kept)]
+    # a newer timetable replaces the child's older one for the same days, also when it can't be checked
+    weeks = [w for w in _weeks() if w["child"] != a.child or not set(w["days"]) & days]
+    if kept:
         weeks.append({"child": a.child, "days": kept})
-        save_json(p, weeks[-12:])
+    private_dirs()
+    save_json(STATE / "schedule-weeks.json", weeks[-12:])
     seen = load_json(STATE / "schedules.json", {})
     seen[_sha(pdf)] = {"group": meta.get("slug"), "week": a.week,
                        "done": datetime.now().isoformat(timespec="seconds")}
@@ -819,21 +861,21 @@ def cmd_schedule_tomorrow(a):
     """In the evening: tomorrow's reminder, as it is in the calendar now, against the kept timetable."""
     import calendar_rule
     import schedule_check
-    from datetime import timedelta
     day = a.day or (datetime.now().date() + timedelta(days=1)).isoformat()
     events, problems, n = _events(a.events), [], 0
-    for w in load_json(STATE / "schedule-weeks.json", []):
+    for w in _weeks():
         info = w["days"].get(day)
-        if not info or not info["reminder"]:
+        if not info or not info.get("reminder"):
             continue
         n += 1
         week = {d: x["text"] for d, x in w["days"].items()}
-        found = calendar_rule.same_day(events, day, w["child"], reminder_time=a.reminder_time)
-        if not found:
+        found = schedule_check.own_reminders(
+            calendar_rule.same_day(events, day, w["child"], reminder_time=a.reminder_time), w["child"])
+        if found:
+            problems += schedule_check.describe(
+                day, schedule_check.check_events(week, day, found, info.get("not_needed") or ()))
+        else:
             problems.append(f"MISSING {day}: {w['child']}'s reminder is no longer in the calendar")
-        for ev in found:
-            problems += schedule_check.describe(day, schedule_check.check_day(
-                week, day, ev.get("summary") or "", ev.get("description") or "", info["not_needed"]))
     if problems:
         _stop(problems, "MISMATCH")
     print(f"OK: {n} checked" if n else f"NO_PLAN: no timetable kept for {day}")
@@ -1085,7 +1127,6 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--group")
     p.set_defaults(fn=cmd_calendar_done)
     p = sub.add_parser("schedule-check")
-    p.add_argument("--reminders", required=True, help='JSON file: {"YYYY-MM-DD": "<reminder title>"}, by school day')
     p.set_defaults(fn=cmd_schedule_check)
     q = sub.add_parser("schedule-done")
     q.add_argument("--child", required=True, help="as the reminder titles start")
@@ -1093,6 +1134,8 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--reminder-time", default="20:00")
     q.set_defaults(fn=cmd_schedule_done)
     for x in (p, q):
+        x.add_argument("--reminders", required=True,
+                       help='JSON file: {"YYYY-MM-DD": "<reminder title>"}, the approved school days')
         x.add_argument("--work", required=True)
         x.add_argument("--doc", type=int, required=True)
         x.add_argument("--week", required=True, help="the first day, e.g. 2026-12-13")

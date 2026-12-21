@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from datetime import date
+from datetime import date, timedelta
+
+from calendar_rule import EN_DAYS, HE_DAYS
 
 HEAD = re.compile(r"^=====\s*(.*?)\s*$")
 DAY_DATE = re.compile(r"\b(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?\b")
@@ -21,6 +23,11 @@ PREFIX = "ובהלכש"
 NAMED = ("חוברת", "מחברת", "תיקיית", "תיק")
 ALONE = ("תיקייה", "תיקיה", "לוח", "טוש", "מחק", "קלמר", "כובע", "בקבוק")
 ENGLISH = ("notebook", "workbook", "folder", "binder", "booklet")   # these take the word before
+PLURAL = {"חוברות": "חוברת", "מחברות": "מחברת", "תיקיות": "תיקייה", "תיקים": "תיק", "לוחות": "לוח",
+          "טושים": "טוש", "מחקים": "מחק", "כובעים": "כובע", "בקבוקים": "בקבוק",
+          **{f"{w}s": w for w in ENGLISH}}
+NOT_A_THING = {("לוח", "הכפל"), ("לוח", "השנה")}   # a multiplication table, a calendar
+VERBS = {"להביא", "ללבוש", "לבוא", "יש", "bring", "wear"}
 NOT_A_NAME = {"מס", "מספר", "עם", "של", "את", "או", "וגם", "עמ", "עמוד"}
 EN_SKIP = {"the", "a", "an", "and", "or", "your", "bring", "with", "in", "to", "of"}
 
@@ -36,6 +43,15 @@ def _bare(word: str) -> str:
     return word[1:] if len(word) > 3 and word[0] in PREFIX else word
 
 
+def _thing(word: str) -> str:
+    """The thing a word names, in the singular and without up to two prefix letters, or ""."""
+    for w in (word, word[1:] if word[:1] in PREFIX else "", word[2:] if set(word[:2]) <= set(PREFIX) else ""):
+        w = PLURAL.get(w, w)
+        if w in NAMED + ALONE + ENGLISH:
+            return w
+    return ""
+
+
 def _has(word: str, words: set[str]) -> bool:
     return word in words or _bare(word) in words
 
@@ -46,7 +62,8 @@ def _set(text: str) -> set[str]:
 
 
 def parse_days(text: str, week: str) -> dict[str, str]:
-    """{"YYYY-MM-DD": the day's column}. The year is the one that puts the date nearest to `week`."""
+    """{"YYYY-MM-DD": the day's column}. The year is the one that puts the date nearest to `week`; a day
+    with no date in its header gets it from its name. ValueError when a day can't be placed."""
     near = date.fromisoformat(week)
     out: dict[str, list[str]] = {}
     cur = None
@@ -58,23 +75,27 @@ def parse_days(text: str, week: str) -> dict[str, str]:
             continue
         cur = None
         d = DAY_DATE.search(m.group(1))
-        if not d:
-            continue
         options = []
-        for y in (near.year - 1, near.year, near.year + 1):
+        for y in (near.year - 1, near.year, near.year + 1) if d else ():
             try:
                 options.append(date(y, int(d.group(2)), int(d.group(1))))
             except ValueError:
                 pass
-        if options:
-            cur = min(options, key=lambda x: abs((x - near).days)).isoformat()
-            out[cur] = []
+        if not options:
+            first = (_words(m.group(1)) or [""])[0]
+            options = [x for x in (near + timedelta(days=k) for k in range(7))
+                       if first in (HE_DAYS[x.weekday()], EN_DAYS[x.weekday()].lower())]
+        if not options:
+            raise ValueError(f"no date for the day {m.group(1)!r}")
+        cur = min(options, key=lambda x: abs((x - near).days)).isoformat()
+        out.setdefault(cur, [])
     return {d: "\n".join(v).strip() for d, v in out.items()}
 
 
 def _separator(week: dict[str, str]) -> str | None:
     """The line that opens every lesson (the teacher's name): by far the most repeated one."""
-    lines = Counter(ln.strip() for t in week.values() for ln in t.splitlines() if len(_words(ln)) > 1)
+    lines = Counter(ln.strip() for t in week.values() for ln in t.splitlines()
+                    if len(_words(ln)) > 1 and not things(ln))
     top = lines.most_common(1)
     return top[0][0] if top and top[0][1] >= max(3, len(week)) else None
 
@@ -94,28 +115,46 @@ def _lessons(text: str, sep: str | None) -> list[str]:
 
 
 def _in_day(part: str, lessons: list[str]) -> bool:
-    need = _words(part)
+    need = [w for w in _words(part) if w not in VERBS]
     return bool(need) and any(all(_has(w, s) for w in need) for s in map(_set, lessons))
 
 
-def things(lesson: str) -> list[tuple[str, str]]:
-    """(thing, its name or "") for each thing to bring that a lesson names."""
-    toks = re.findall(r"\w+|[^\w\s]", re.sub(r"(?<=\w)['\"׳״’](?=\w)", "", lesson.lower()))
+def things(lesson: str) -> list[tuple[str, str, bool]]:
+    """(thing, its name or "", sure) for each thing to bring that a lesson names. Not sure: the name is the
+    first word of the next line, which may be the start of something else."""
+    toks = re.findall(r"\w+|\n|[^\w\s]", re.sub(r"(?<=\w)['\"׳״’](?=\w)", "", lesson.lower()))
     out = []
     for i, t in enumerate(toks):
-        base = t if t in NAMED + ALONE + ENGLISH else _bare(t)
-        if base in NAMED:
-            nxt = toks[i + 1] if i + 1 < len(toks) else ""
-            plain = _bare(nxt) if _bare(nxt) in NAMED + ALONE else nxt
-            named = re.fullmatch(r"\w+", nxt) and not nxt.isdigit() and plain not in NAMED + ALONE \
-                and nxt not in NOT_A_NAME
-            out.append((base, nxt if named else ""))
-        elif base in ALONE:
-            out.append((base, ""))
-        elif base in ENGLISH:
+        thing = _thing(t)
+        after = toks[i + 1:i + 3]
+        broken = after[:1] == ["\n"]
+        nxt = (after[1:] if broken else after[:1] or [""]) or [""]
+        nxt = nxt[0]
+        if not thing or (thing, nxt) in NOT_A_THING:
+            continue
+        name, sure = "", True
+        if thing in NAMED:
+            if re.fullmatch(r"\w+", nxt) and not nxt.isdigit() and not _thing(nxt) and nxt not in NOT_A_NAME:
+                name, sure = nxt, not broken
+        elif thing in ENGLISH:
             prev = toks[i - 1] if i else ""
-            out.append((base, prev if re.fullmatch(r"[^\W\d]\w*", prev) and prev not in EN_SKIP else ""))
+            if re.fullmatch(r"[^\W\d]\w*", prev) and prev not in EN_SKIP and not _thing(prev):
+                name = prev
+        out.append((thing, name, sure))
     return list(dict.fromkeys(out))
+
+
+def _covered(thing: str, name: str, sure: bool, title_items: list[str]) -> bool:
+    """One item of the title names this thing: its name next to the same thing word ("מחברת ירוקה"), or its
+    name with no thing word ("ארנב וחברים 2")."""
+    for it in title_items:
+        kinds = {_thing(w)[:4] for w in _words(it)} - {""}
+        if thing[:4] in kinds:
+            if not name or _has(name, _set(it)) or (not sure and len(_words(it)) == 1):
+                return True
+        elif name and not kinds and _has(name, _set(it)):
+            return True
+    return False
 
 
 def _label(thing: str, name: str) -> str:
@@ -127,31 +166,40 @@ def items(title: str) -> list[str]:
     return [x.strip() for x in re.split(r"[,+]", rest if sep else "") if x.strip()]
 
 
+def own_reminders(events: list[dict], child: str) -> list[dict]:
+    """Only "<child> tomorrow ...: <items>" titles: not a class at 20:00, not a child with a longer name."""
+    head = re.compile(re.escape(child) + r"\s+(מחר|tomorrow)\b", re.I)
+    return [e for e in events if head.match(e.get("summary") or e.get("title") or "")]
+
+
 def check_day(week: dict[str, str], day: str, title: str, description: str = "",
               not_needed: list[str] | tuple = ()) -> dict:
+    return check_events(week, day, [{"summary": title, "description": description}], not_needed)
+
+
+def check_events(week: dict[str, str], day: str, events: list[dict], not_needed: list[str] | tuple = ()) -> dict:
+    """All of one day's reminders together. In a reminder that a newer message changed, an item the timetable
+    doesn't know is fine, and one left out is only a note: the message may have cancelled it."""
     sep = _separator(week)
     lessons = _lessons(week[day], sep)
-    updated = bool(STAMP.search(description or ""))
-    wrong = []
-    for it in items(title):
-        if _in_day(it, lessons):
-            continue
-        others = [d for d, t in week.items() if d != day and _in_day(it, _lessons(t, sep))]
-        if updated and not others:
-            continue   # a newer message added it; the timetable can't know it
-        wrong.append({"item": it, "other_days": others})
-    have = _set(" ".join(items(title)))
+    wrong, have, updated = [], [], False
+    for ev in events:
+        stamped = bool(STAMP.search(ev.get("description") or ""))
+        updated = updated or stamped
+        for it in items(ev.get("summary") or ev.get("title") or ""):
+            have.append(it)
+            if _in_day(it, lessons):
+                continue
+            others = [d for d, t in week.items() if d != day and _in_day(it, _lessons(t, sep))]
+            if not stamped or others:
+                wrong.append({"item": it, "other_days": others})
     missing = []
     for lesson in lessons:
-        for thing, name in things(lesson):
-            if name:
-                ok = _has(name, have)
-            else:   # "תיקייה" is covered by "תיקיית שירים"
-                ok = any(w[:4] == thing[:4] for w in have)
+        for thing, name, sure in things(lesson):
             label = _label(thing, name)
-            if not ok and label not in missing and label not in not_needed:
+            if not _covered(thing, name, sure, have) and label not in missing and label not in not_needed:
                 missing.append(label)
-    return {"wrong": wrong, "missing": missing}
+    return {"wrong": wrong, "missing": [] if updated else missing, "notes": missing if updated else []}
 
 
 def describe(day: str, r: dict) -> list[str]:

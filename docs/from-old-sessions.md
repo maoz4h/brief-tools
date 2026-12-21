@@ -351,3 +351,5 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - A reminder that a newer message changed carries calendar_rule's "(עודכן ...)" stamp. There, an item the schedule doesn't know is fine; an item of another day still isn't.
 - Limits: MISSING knows a fixed list of Hebrew and English things (notebook, folder, booklet, board, marker...). It can't see a mistake in the schedule itself.
 - `schedule-tomorrow` exists, but no job runs it for everyone; it needs a session with the calendar.
+- The code review found eleven things in the first version, all fixed with tests: a notebook needed every day was taken for the line that opens a lesson; an approved day with no event passed; one colour covered two things; a day header with no date was dropped; plurals weren't seen; an item a newer message cancelled was reported; a scanned replacement left the old week active; other events at the reminder time were checked too.
+- `schedule-done` therefore also takes `--reminders` (the approved days), so an event that was never created stops it.
