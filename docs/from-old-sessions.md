@@ -339,3 +339,10 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Found on the way: `tools-map.md` lacked six published tools, and `/brief:add-tool` may only list tools in it. A test now compares it with the marketplace.
 - The code review found ten things, all fixed. The ones to remember: `next --moment morning` prints every candidate, since a short list let the same few that never fit block the rest; a `tips.md` that can't be read stops the tips instead of starting over; the news records its offer before making it; `seen` keeps the old version of a tool whose settings weren't given.
 - Not verified: how often a real session judges "this fits" well. Watch `tips.md` in the first two weeks: several "no" answers in a row mean the `fits` lines are too loose.
+
+## 2026-12-21 · hq 1.3.0: the maintainer's add-ons as options (step 6c, branch hq-addons, stacked on brief-guide)
+- Decision: promises live in `promises.md` in the person's Brief, not in `queue.md`: the queue's sections move on a yes, a promise moves when mail was sent. The helper keeps the "ask once" rule (open, then asked, sent or dropped).
+- Decision: words from an email go to the helper in a JSON file, never on a command line.
+- Decision: drafts exist only in Promised updates, one per thread. When the connector can't make drafts, the text comes in the chat.
+- The list of today's meetings is part of hq, not of morning, because the prep before a call and the coaching notes are already there.
+- To move an older setup onto it: turn the options on, copy open promises from the queue into `promises.md`, then delete the matching local steps and local sections.

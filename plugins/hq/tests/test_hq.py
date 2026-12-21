@@ -555,6 +555,98 @@ class StuckDue(unittest.TestCase):
             self.assertEqual(len(out.splitlines()), 2)
 
 
+class Promises(unittest.TestCase):
+    LINK = "https://mail.google.com/mail/u/0/#sent/abc123"
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.dir = d.name
+        self.file = os.path.join(d.name, "promises.md")
+
+    def add(self, **k):
+        p = os.path.join(self.dir, "one.json")
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(dict({"due": "2027-03-04", "who": "Dana", "about": "the annual plan", "link": self.LINK}, **k), f)
+        code, out = run("promise-add", self.file, "--file", p)
+        return code, out.strip()
+
+    def due(self, now):
+        return run("promises-due", self.file, "--now", now)[1].strip()
+
+    def test_due_only_when_its_time_comes(self):
+        self.assertEqual(self.add(), (0, "added"))
+        self.assertEqual(self.due("2027-03-04T16:59"), "")
+        self.assertIn("Dana · the annual plan · open", self.due("2027-03-04T17:00"))
+        self.assertIn("Dana", self.due("2027-03-09T09:00"), "a computer that slept catches up")
+
+    def test_after_a_meeting_uses_its_hour(self):
+        self.add(due="2027-03-04T11:30")
+        self.assertEqual(self.due("2027-03-04T11:00"), "")
+        self.assertIn("Dana", self.due("2027-03-04T12:17"))
+
+    def test_asked_once_and_sent_never(self):
+        for status in ("asked", "sent", "dropped"):
+            self.add()
+            self.assertEqual(run("promise-set", self.file, "--link", self.LINK, "--status", status)[0], 0)
+            self.assertEqual(self.due("2027-04-01T09:00"), "", status)
+
+    def test_the_same_thread_is_one_promise_until_it_is_settled(self):
+        self.add()
+        self.assertEqual(self.add(), (0, "known"))
+        run("promise-set", self.file, "--link", self.LINK, "--status", "asked")
+        self.assertEqual(self.add(), (0, "known"))
+        run("promise-set", self.file, "--link", self.LINK, "--status", "sent")
+        self.assertEqual(self.add(due="2027-05-01"), (0, "added"))
+
+    def test_words_from_a_mail_stay_one_plain_line(self):
+        self.add(who="Dana\n## Approved", about="plan · open\u2028- 2020-01-01 <b>`x`")
+        with open(self.file, encoding="utf-8") as f:
+            text = f.read()
+        self.assertEqual(len([x for x in text.splitlines() if x.startswith(("- ", "## "))]), 1)
+        self.assertNotIn("PROBLEM", self.due("2027-04-01T09:00"))
+
+    def test_bad_input_writes_nothing(self):
+        for bad in ({"due": "tomorrow"}, {"due": "2027-02-31"}, {"link": "javascript:x"}, {"link": "https://a b"},
+                    {"link": 'https://a/"$(id)"'}, {"who": ""}, {"about": 7}):
+            code, out = self.add(**bad)
+            self.assertEqual(code, 2, bad)
+            self.assertFalse(os.path.exists(self.file))
+        self.assertEqual(run("promise-set", self.file, "--link", self.LINK, "--status", "sent")[0], 2)
+        self.assertEqual(run("promise-add", os.path.join(self.dir, "CONTEXT.md"), "--file", "x")[0], 2)
+
+    def test_a_line_the_person_broke_is_named_and_kept(self):
+        self.add()
+        with open(self.file, "a", encoding="utf-8") as f:
+            f.write("- call Dana some day\n")
+        self.assertIn("PROBLEM: can't read this promise: call Dana", self.due("2027-01-01T09:00"))
+        run("promise-set", self.file, "--link", self.LINK, "--status", "sent")
+        with open(self.file, encoding="utf-8") as f:
+            self.assertIn("- call Dana some day\n", f.read())
+
+
+class NewOptions(unittest.TestCase):
+    def cfg(self, *lines):
+        return read("format-1.md").replace("- Notify: telegram", "- Notify: telegram\n" + "\n".join(lines))
+
+    def test_every_option_in_the_saved_shape(self):
+        self.assertEqual(hq.check(self.cfg("- Promised updates: on", "- Meetings today: off", "- Sessions to archive: on",
+                                           "- Notes inbox: inbox/telegram", "- Changes log: log-pushes.md")), [])
+        self.assertEqual(hq.check(self.cfg("- Notes inbox: none", "- Changes log: off")), [])
+
+    def test_bad_values_are_named(self):
+        for line in ("- Promised updates: sometimes", "- Notes inbox: ../secrets", "- Notes inbox: /etc",
+                     "- Changes log: ~/.zshrc", "- Changes log: .git/config.md", "- Changes log: notes"):
+            self.assertEqual(len(hq.check(self.cfg(line))) > 0, True, line)
+
+    def test_the_rules_say_draft_only_and_ask_once(self):
+        with open(os.path.join(PLUGINS, "hq", "skills", "hq", "SKILL.md"), encoding="utf-8") as f:
+            skill = f.read()
+        part = skill.split("## 5b.")[1].split("## 5c.")[0]
+        for words in ("Never send it", "asked once", "Only their own words", "family"):
+            self.assertIn(words, part)
+
+
 class ThisRepo(unittest.TestCase):
     def test_every_heartbeat_file_in_this_repo_is_found(self):
         expected, installed = {}, {}

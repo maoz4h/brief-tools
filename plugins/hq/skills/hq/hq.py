@@ -26,6 +26,14 @@
   hq.py stuck-due <queue.md> [--today YYYY-MM-DD]
         prints the Stuck items to mention today, one per line: every one, except an item that names a later
         "check YYYY-MM-DD" (or "check on YYYY-MM-DD"), which waits for its newest such date
+  hq.py promise-add <promises.md> --file <json>
+        adds one open promise from a file holding {"due": "YYYY-MM-DD[THH:MM]", "who", "about", "link"} (a file, so
+        words from an email never pass through a shell command); prints "added", or "known" when that thread already has one that is open or asked
+  hq.py promises-due <promises.md> [--now YYYY-MM-DDTHH:MM]
+        prints the open promises whose time has come, one line each, and a PROBLEM line for one it can't read.
+        A promise with only a date is due at the end of that day's work, 17:00
+  hq.py promise-set <promises.md> --link <thread link> --status asked|sent|dropped [--today YYYY-MM-DD]
+        records what became of it, so nobody is asked twice about one promise
   hq.py outbox-list --brief <Brief> --outbox <folder>
         one line per cloud note in the outbox folder (done/, README and files with no "## For Brief" or
         "## For HQ" part left out): "for-hq <file>" (no hq: done line yet),
@@ -53,6 +61,10 @@ import sys
 CURRENT_FORMAT = 1
 REQUIRED = ["Hours", "Repos", "Meetings", "Coaching", "Meeting prep", "Notify"]
 ON_OFF = ["Meetings", "Coaching", "Meeting prep"]
+# Lines a config may leave out: a missing one means off.
+OPTIONAL = ["Skip heartbeats", "Back online after", "Promised updates", "Meetings today", "Sessions to archive",
+            "Notes inbox", "Changes log"]
+OPTIONAL_ON_OFF = ["Promised updates", "Meetings today", "Sessions to archive"]
 DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 QUEUE = ["Proposed", "Approved", "In progress", "Stuck", "Done"]
 ALERT_HOURS = 6
@@ -158,7 +170,7 @@ def check(text):
             problems.append("no '- %s:' line" % key)
     if field(text, "Hours") and hours(text) is None:
         problems.append("Hours must be HH:MM-HH:MM, the end not before the start")
-    for key in ON_OFF:
+    for key in ON_OFF + OPTIONAL_ON_OFF:
         v = (field(text, key) or "").lower()
         if v and v not in ("on", "off"):
             problems.append("%s must be on or off" % key)
@@ -175,6 +187,13 @@ def check(text):
         for name in [p.strip() for p in skip.split(",") if p.strip()]:
             if not PLUGIN_NAME.fullmatch(name.lower()):
                 problems.append("Skip heartbeats: '%s' is not a plugin name" % name)
+    for key in ("Notes inbox", "Changes log"):
+        v = field(text, key)
+        if v and v.lower() not in ("off", "none") and not inner_path(v):
+            problems.append("%s must be a path inside the repo, with no '..'" % key)
+    if (field(text, "Changes log") or "off").lower() not in ("off", "none") and \
+            not field(text, "Changes log").endswith(".md"):
+        problems.append("Changes log must be an .md file in the Brief")
     if field(text, "Back online after") is not None and away_minutes(text) is None:
         problems.append("Back online after must be <minutes> minutes, from 60 to 1440")
     if not re.search(r"^## Local steps\s*$", text or "", re.M):
@@ -193,6 +212,79 @@ def check(text):
             or re.search(r"\b\d{6,12}:[A-Za-z0-9_-]{30,}\b", text or ""):
         problems.append("looks like it holds a secret; a config may name a secret, never hold it")
     return problems
+
+
+def inner_path(raw):
+    """Is this a plain relative path that stays inside its repo?"""
+    parts = raw.strip().rstrip("/").split("/")
+    return bool(re.fullmatch(r"[\w. /-]+", raw.strip())) and all(p.strip() and not p.startswith(".") for p in parts)
+
+
+# Promised updates: one line per promise in the Brief's promises.md,
+# "- <due> · <who> · <what about> · <open | asked, sent or dropped, with the date> · <thread link>"
+PROMISE = re.compile(r"^- (\S+) · ([^·\n]+) · ([^·\n]+) · (open|(?:asked|sent|dropped) \d{4}-\d{2}-\d{2}) · (https://\S+)\s*$")
+PROMISES_HEAD = """# Promises
+
+Updates I promised people by email, found by HQ. HQ asks about each one once, when it's due and not sent.
+
+"""
+WORKDAY_END = "17:00"
+
+
+def _due(raw):
+    """The moment a promise is due, or None: 2027-03-04T15:30, or a date alone (the end of that work day)."""
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?", raw or ""):
+        return None
+    try:
+        return dt.datetime.fromisoformat(raw if "T" in raw else raw + "T" + WORKDAY_END)
+    except ValueError:
+        return None
+
+
+def _one_field(raw, limit=120):
+    """Text from an email as one safe piece of a line: no line breaks, no separator, no markup."""
+    return re.sub(r"\s+", " ", re.sub(r"[·<>`\[\]|]|[\x00-\x1f\x7f-\x9f\u2028\u2029\u200e\u200f\u202a-\u202e\u2066-\u2069]",
+                                     " ", raw or "")).strip()[:limit].strip()
+
+
+def promise_add(text, due, who, about, link):
+    """(new text, what happened). One promise per thread at a time."""
+    who, about = _one_field(who, 60), _one_field(about)
+    if _due(due) is None:
+        return text, "PROBLEM: due must be YYYY-MM-DD or YYYY-MM-DDTHH:MM"
+    if not who or not about or not re.fullmatch(r"https://[\w./:#?=&%@+~-]+", link or ""):
+        return text, "PROBLEM: a promise needs who, about and an https link"
+    for line in (text or "").splitlines():
+        m = PROMISE.match(line)
+        if m and m.group(5) == link and m.group(4).split()[0] in ("open", "asked"):
+            return text, "known"
+    text = text or PROMISES_HEAD
+    return text + ("" if text.endswith("\n") else "\n") + "- %s · %s · %s · open · %s\n" % (due, who, about, link), "added"
+
+
+def promises_due(text, now):
+    out = []
+    for line in (text or "").splitlines():
+        if not line.startswith("- "):
+            continue
+        m = PROMISE.match(line)
+        due = _due(m.group(1)) if m else None
+        if due is None:
+            out.append("PROBLEM: can't read this promise: %s" % line[2:122])
+        elif m.group(4) == "open" and due <= now:
+            out.append(line[2:].strip())
+    return out
+
+
+def promise_set(text, link, status, today):
+    """(new text, changed). Marks the newest open or asked promise of that thread."""
+    lines = (text or "").splitlines(True)
+    for i in range(len(lines) - 1, -1, -1):
+        m = PROMISE.match(lines[i])
+        if m and m.group(5) == link and m.group(4).split()[0] in ("open", "asked"):
+            lines[i] = "- %s · %s · %s · %s %s · %s\n" % (m.group(1), m.group(2), m.group(3), status, today.isoformat(), link)
+            return "".join(lines), True
+    return text, False
 
 
 def skipped(text):
@@ -725,6 +817,31 @@ def main(argv):
         for item in stuck_due(_read(argv[2]), today):
             print(item)
         return 0
+    if cmd in ("promise-add", "promises-due", "promise-set") and len(argv) > 2 and not argv[2].startswith("--"):
+        path = os.path.expanduser(argv[2])
+        if os.path.basename(path) != "promises.md" or os.path.islink(path):
+            print("PROBLEM: the file must be promises.md in the Brief, and not a link")
+            return 2
+        text = _read(path)
+        if cmd == "promises-due":
+            for line in promises_due(text, now):
+                print(line)
+            return 0
+        if cmd == "promise-add":
+            given = _load_json(_read(_opt(argv, "--file")))
+            given = {k: v for k, v in given.items() if isinstance(v, str)}
+            new, said = promise_add(text, *(given.get(k) for k in ("due", "who", "about", "link")))
+        else:
+            status = _opt(argv, "--status")
+            if status not in ("asked", "sent", "dropped"):
+                print("PROBLEM: --status is asked, sent or dropped")
+                return 2
+            new, ok = promise_set(text, _opt(argv, "--link"), status, today)
+            said = status if ok else "PROBLEM: no open promise with that link"
+        if new != text:
+            _write(path, new)
+        print(said)
+        return 2 if said.startswith("PROBLEM") else 0
     if cmd == "outbox-known" and len(argv) > 2 and _opt(argv, "--brief") and _opt(argv, "--outbox"):
         print(outbox_known(_opt(argv, "--brief"), _opt(argv, "--outbox"), argv[2]))
         return 0
