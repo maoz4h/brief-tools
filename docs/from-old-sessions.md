@@ -305,3 +305,9 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - A generic hook only: a job of the user's own writes a file in their data repo, and `config.md` names it.
 - The file needs `Updated: YYYY-MM-DD HH:MM` and `Status: ok` lines. A missing, old or stopped file is said in the issue, because a job that silently stops is the likely failure.
 - RUN.md is instructions, so there is no unit test for it; check it on the first weekly run after the merge.
+
+## 2026-12-21 · group-digest 1.1.1: a community's group skipped at night (branch group-digest-community-label)
+- Symptom: "group not found, skipped" for one group on some nights only, after about 160 seconds. The first guess (the 60-scroll limit) was wrong: the whole list took 42 scrolls.
+- Cause, seen on a real chat list: a community row has the group's name in `cell-frame-label` and its own name in `cell-frame-title`. The reader clicked the label's row, and Playwright scrolled the list back to it each time, so all 15 clicks went to the wrong row whenever the community sat above the group.
+- Decision: only the label field is ignored, not "accept only cell-frame-title", so a renamed title field doesn't stop every group. As a second guard, a place in the list that opened another chat twice is skipped (twice, because a header can still be loading). The header check after the click is unchanged.
+- Checked live: the group opened on the first click in 19 seconds (51 seconds and 4 wrong clicks before).

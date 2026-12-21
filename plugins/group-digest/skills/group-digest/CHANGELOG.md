@@ -2,6 +2,11 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-21 (1.1.1)
+A group that belongs to a WhatsApp community is no longer skipped on some nights.
+- A community's own row in the chat list shows one of its groups' names as a small label. The reader clicked that row, landed in the community chat, and after 15 tries logged "group not found". Labels are now ignored (also by `check-titles`), and a row that opened another chat is tried twice at most.
+- Rerun the night jobs install (`/group-digest:setup`, night jobs step) so their copy of the scripts has the fix.
+
 ## 2026-12-20 (1.1.0)
 A kids' group's mode is now called `photos and notices`, so the config says what it does: its notices are read too, not only its photos.
 - `mode: photos` still works and means the same; nothing to change in an older config. To switch to the new wording, first rerun the night jobs install (`/group-digest:setup`, night jobs step) so their copy of the scripts knows it; before that the night read refuses the new name. `mode: notices` (text only, nothing downloaded) is unchanged.
