@@ -2,6 +2,13 @@
 
 Newest first. The first line under each date is what Morning shows after an update, so keep it to one plain sentence.
 
+## 2026-12-21 (0.7.0)
+On a day with no new lead, Morning now says so in one line with the time of the last run, so you know job-scout ran.
+- `Quiet days: off` in your `config.md` brings back silence.
+- Optional: `Applications:` (your file of who you applied to) leaves those companies out and reminds you on dates you wrote; `Connections:` (your LinkedIn export, read only on your computer) says who you know at each company.
+- "applied 2", "skip 3" and "recruiter: <name>" work as answers in Morning.
+- With the hq plugin, two failed GotFriends fetches in a row are reported.
+
 ## 2026-12-20 (0.6.1)
 The hiring posts radar now searches Hebrew posts too, alongside the English topic words.
 - Hebrew search phrases ("אנחנו מגייסים", "מחפשים CTO", "דרוש VP R&D", "מגייסים ראש צוות"), and Hebrew hiring words and role names read from the posts.

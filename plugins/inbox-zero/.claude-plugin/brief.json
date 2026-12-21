@@ -7,15 +7,19 @@
   "reads": [
     "data repo: config.md, STATE.md, plugin/ (the pinned instructions)",
     "Gmail and Google Calendar, read only",
-    "Brief repo when config.md names it (read only): CONTEXT.md, me.md, tools.md, actions.md"
+    "Brief repo when config.md names it (read only): CONTEXT.md, me.md, tools.md, actions.md",
+    "brief-copy/ in the data repo, when config.md says so",
+    "new mail from people, read only, in Morning, when Gap check is on"
   ],
   "writes": [
     "data repo: STATE.md only",
     "Brief inbox when config.md names one: inbox/inbox-zero/<date>.md",
-    "tools.md (setup only)"
+    "tools.md (setup only)",
+    "data repo, from the optional script on your computer: brief-copy/",
+    "local: ~/.local/state/brief-inbox-zero/, ~/.cache/brief-inbox-zero/"
   ],
   "morning": "morning.md",
-  "heartbeat": "none",
+  "heartbeat": "heartbeat.md",
   "needs": [
     "brief"
   ],
@@ -71,6 +75,32 @@
       "default": "off",
       "how": "say which label you put on threads you're waiting on.",
       "since": "0.1.0"
+    },
+    {
+      "name": "Gap check",
+      "does": "Morning also looks for mail from people that inbox-zero's last run missed.",
+      "fits": "a mail from a person waited because no report mentioned it",
+      "needs": [
+        "email",
+        "plugin:morning"
+      ],
+      "setting": "Gap check",
+      "default": "off",
+      "how": "say you want inbox-zero's gap check in Morning.",
+      "since": "0.3.0"
+    },
+    {
+      "name": "Brief copy",
+      "does": "Your computer copies four Brief files into your inbox-zero repo, so the cloud run that reads strangers' mail never has your Brief repo itself.",
+      "fits": "they set up inbox-zero with their Brief as a source",
+      "needs": [
+        "mac",
+        "github"
+      ],
+      "setting": "Brief copy",
+      "default": "off",
+      "how": "say \"/inbox-zero:setup\" and ask for the Brief copy.",
+      "since": "0.3.0"
     }
   ],
   "settings": [

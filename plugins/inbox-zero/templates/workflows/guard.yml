@@ -5,6 +5,9 @@ name: Guard
 # so a run that changed plugin/guard.py can't weaken its own check.
 # A run may change only STATE.md. Any other changed path fails on purpose: that
 # is expected when you ran /inbox-zero:update or edited a file yourself.
+# A push that changes only brief-copy/ passes: that is the Brief copy from the
+# user's own computer (scripts/brief-copy.sh), which itself notices, and puts
+# back, a brief-copy/ that anything else changed.
 # Limit: GitHub runs this file as it is in the pushed commit, so a push that
 # edits or deletes it skips the check. Setup checks that the routine can't push
 # workflow files; this check also fails if guard.yml changed.
@@ -41,6 +44,10 @@ jobs:
             exit 1
           fi
           changed=$(git diff --name-only "$BEFORE" HEAD)
+          if [ -n "$changed" ] && ! echo "$changed" | grep -qv '^brief-copy/[A-Za-z]*\.md$'; then
+            echo "guard: only the Brief copy changed."
+            exit 0
+          fi
           other=$(echo "$changed" | grep -vx 'STATE.md' | grep -v '^$' || true)
           if [ -n "$other" ]; then
             echo "guard: this push changed files other than STATE.md:"

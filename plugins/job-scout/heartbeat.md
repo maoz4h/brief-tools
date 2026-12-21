@@ -1,0 +1,8 @@
+# job-scout health check
+
+Run by the hq heartbeat when it is installed. Interface v2, part 5. Read only.
+
+- **Read:** `~/.local/state/brief-job-scout/gotfriends-fails`, written by the hourly GotFriends fetch on this computer (one number: how many runs in a row failed). No such file: the fetch isn't used here, say nothing.
+- **Healthy:** `0` or `1` (one failed run is a blip).
+- **Broken:** `2` or more. Say once a day: "The GotFriends fetch on this computer failed <n> times in a row; job-scout misses those roles until it works. Run `scripts/home-gotfriends.sh <your data repo>` from the job-scout plugin to see why."
+- The daily cloud run is not checked here: its own Morning line says when it didn't run.

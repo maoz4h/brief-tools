@@ -2,6 +2,11 @@
 
 Newest first. The first line under each date is what Morning shows after an update, so keep it to one plain sentence.
 
+## 2026-12-21 (0.3.0)
+With the hq plugin, you now hear when inbox-zero stops running or its guard check flags a push.
+- Optional: `Gap check: yes` makes Morning look for mail from people that the last run missed.
+- Optional: `Brief copy`, so the cloud run gets a copy of four Brief files instead of your Brief repo. Run `/inbox-zero:update` first (the guard workflow changed), then ask for it in `/inbox-zero:setup`.
+
 ## 2026-12-17 (0.2.2)
 In Morning, you can see every follow-up, the ones still waiting too, with `- Inbox follow-ups: all` in your Morning settings.
 - Nothing to do unless you want them all.
