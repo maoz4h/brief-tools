@@ -177,6 +177,7 @@ KEYS = {
     "reminder time": "reminder_time", "album run": "album_run", "night read": "night_read",
     "night window": "night_window", "wake time": "wake_time", "auto upload": "auto_upload",
     "learn deletions": "learn_deletions", "board": "board", "board group": "board_group",
+    "board check": "board_check",
     "photos": "photos", "photos folder": "photos_folder",
 }
 # Where matched photos live (asked at setup). keep: moved to the photos folder, never deleted, not uploaded.
@@ -238,10 +239,12 @@ def parse_config(text: str) -> dict:
 
 def problems(cfg: dict) -> list[str]:
     bad = []
-    for k in ("reminder_time", "album_run", "night_read", "wake_time"):
+    for k in ("reminder_time", "album_run", "night_read", "wake_time", "board_check"):
         v = cfg.get(k)
         if v and v != "off" and not TIME.match(v):
             bad.append(f"{k.replace('_', ' ')} must be HH:MM or off")
+    if cfg.get("board_check", "off") != "off" and not (cfg.get("board") and cfg.get("board_group")):
+        bad.append("board check needs Board and Board group")
     w = cfg.get("night_window")
     if w and not re.fullmatch(r"[0-7]", w):
         bad.append("night window must be 0 to 7 hours")
@@ -308,6 +311,7 @@ def to_local(cfg: dict, local: dict) -> dict:
               "board_group", "photos", "photos_folder"):
         if cfg.get(k):  # the Brief wins when it says something; otherwise what the Mac has stays
             out[k] = cfg[k]
+    out["board_check"] = cfg.get("board_check") or "off"  # no line means off, also after it was on
     return out
 
 
