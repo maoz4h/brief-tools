@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import options  # noqa: E402
 
 # Plugins whose options come in a later change. An entry that is no longer true fails the test, so none is forgotten.
-WAITING = {"group-digest"}
+WAITING = set()
 
 
 def opt(**k):

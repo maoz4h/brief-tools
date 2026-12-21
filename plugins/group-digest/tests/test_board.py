@@ -37,6 +37,22 @@ class Config(unittest.TestCase):
         alone = settings.parse_config(ON.replace("- Board: https://board.example/x\n", ""))
         self.assertIn("board check needs Board and Board group", settings.problems(alone))
 
+    def test_known_events_is_hide_or_show(self):
+        for value, bad in (("hide", False), ("show", False), ("yes", True)):
+            cfg = settings.parse_config(CFG.replace("- Photos: keep\n", f"- Photos: keep\n- Known events: {value}\n"))
+            self.assertEqual("known events must be hide or show" in settings.problems(cfg), bad, value)
+
+    def test_a_notice_left_out_is_not_the_persons_answer(self):
+        text = (Path(__file__).resolve().parents[1] / "sections" / "morning.md").read_text("utf-8")
+        part = text.split("**Already in the calendar**")[1].split("**Shown once:**")[0]
+        for words in ("--status shown", "Known events: hide", "never hidden on a guess", "not shown"):
+            self.assertIn(words, part)
+
+    def test_every_setting_the_script_reads_is_in_the_manifest(self):
+        manifest = json.loads((Path(__file__).resolve().parents[1] / ".claude-plugin" / "brief.json").read_text("utf-8"))
+        said = {o["setting"].lower() for o in manifest["options"]} | {s.lower() for s in manifest["settings"]}
+        self.assertEqual(set(settings.KEYS), said)
+
     def test_removing_the_line_turns_it_off(self):
         on = settings.to_local(settings.parse_config(ON), {})
         self.assertEqual(on["board_check"], "19:30")

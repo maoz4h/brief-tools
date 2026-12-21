@@ -2,6 +2,11 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-21 (1.3.0)
+Morning can now leave out a notice about something that is already in your calendar.
+- New optional line in `config/group-digest.md`: `- Known events: hide` (no line means every notice shows, as before). You still see what a notice adds, and one line says how many were left out.
+- Its options are in the "what can I turn on?" list.
+
 ## 2026-12-21 (1.2.0)
 The kindergarten's board can now be checked every day by itself, and `/group-digest:board` checks it on demand.
 - New optional line in `config/group-digest.md`: `- Board check: <HH:MM or off>` (no line means off). Setup makes the scheduled task in the Claude desktop app, on your yes.
