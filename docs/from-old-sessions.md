@@ -289,3 +289,8 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Not changed: rows are not virtualized away on that page (51 of 51 still in the DOM after the scroll), so `save_pdf` still looks the row up after `load_since`. If WhatsApp starts dropping rows, the miss now shows in Morning.
 - Review fixes: any click error inside `save_pdf` now counts as a PDF not saved (reported), never a lost group; a viewer that won't close raises `ViewerStuck` and `nightly` stops the night (it would cover every later group). The Close is looked up only inside the viewer (never `#main`, `#pane-side` or the page as a whole). Python finds the bubble by the same rule as ROWS_JS. Titles in another UI language and a decimal-comma size are read. Security review: no findings.
 - After merge: the installed `app/` copy in the data folder must be refreshed the way setup does it, or the night job keeps the old reader.
+
+## 2026-12-21 · newsletter 0.5.0: extra sources (branch newsletter-extra-sources)
+- A generic hook only: a job of the user's own writes a file in their data repo, and `config.md` names it.
+- The file needs `Updated: YYYY-MM-DD HH:MM` and `Status: ok` lines. A missing, old or stopped file is said in the issue, because a job that silently stops is the likely failure.
+- RUN.md is instructions, so there is no unit test for it; check it on the first weekly run after the merge.
