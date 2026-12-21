@@ -311,3 +311,10 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Cause, seen on a real chat list: a community row has the group's name in `cell-frame-label` and its own name in `cell-frame-title`. The reader clicked the label's row, and Playwright scrolled the list back to it each time, so all 15 clicks went to the wrong row whenever the community sat above the group.
 - Decision: only the label field is ignored, not "accept only cell-frame-title", so a renamed title field doesn't stop every group. As a second guard, a place in the list that opened another chat twice is skipped (twice, because a header can still be loading). The header check after the click is unchanged.
 - Checked live: the group opened on the first click in 19 seconds (51 seconds and 4 wrong clicks before).
+
+## 2026-12-21 · group-digest 1.2.0: the daily board check (branch group-digest-board-check, on top of 1.1.1)
+- Why: the plugin could read a board, but nothing ran it. `heartbeat.md` asked the hq heartbeat to, and hq lets a heartbeat file only read state, so it would have been ignored.
+- Decision: a Claude desktop app scheduled task, not launchd (it needs a browser), off until the person sets `Board check`. `board.py` holds the bookkeeping (due, log, Morning line, health); `commands/board.md` is the one place the steps are written.
+- Album links go from a file to `auto.py` with no shell line in between, because they come from a web page.
+- Not verified: whether a scheduled run's own session gets the built-in browser. Setup tests it once and offers the main chat as the way round (`FAILED: no-browser`).
+- Known: a check that starts while the album run is still going runs a second photo pass next to it (`auto.py` has no lock). That is why the suggested time is 19:30, after the 19:00 album run.

@@ -19,6 +19,8 @@ Jobs (each "off" in the config skips it):
                         of up to Night window hours
   Wake time (HH:MM)     not a launchd job: waking a sleeping Mac needs sudo, so the person runs the
                         printed pmset line in their own terminal.
+  Board check (HH:MM)   not a launchd job either: it needs a browser, so setup makes a scheduled task in
+                        the Claude desktop app (commands/board.md, board.py).
 """
 from __future__ import annotations
 

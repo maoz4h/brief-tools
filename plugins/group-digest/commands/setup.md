@@ -27,7 +27,7 @@ In three short lines: the night read uses WhatsApp Web as a linked device, which
 3. **Calendar:** which calendar gets reminders (list them with the calendar connector's `list_calendars`; a calendar shared with the other parent works). Default primary.
 4. **Reminder time:** the evening reminder before a school day (default 20:00).
 5. **Night jobs:** the album run time (default 19:00, or off), the night read time (default 23:00, or off) and its window (a random start within up to 7 hours, default 7), and the wake time (default two minutes before the night read, or off).
-6. **Board:** does the kindergarten post albums on a board (a web page with photo album links)? If yes, its address and which group it belongs to.
+6. **Board:** does the kindergarten post albums on a board (a web page with photo album links)? If yes, its address, which group it belongs to, and whether I want it checked every day (default 19:30, after the album run; or off).
 7. **Photos:** "After your matched photos are found, where should they live? (a) upload to Google Photos, then delete the Mac copy after 12 hours, (b) keep them in a folder on this Mac (default ~/Pictures/group-digest), (c) both." That is `upload-then-delete`, `keep` or `both`. No answer means `keep` (nothing is ever deleted). For (b) or (c), ask whether the default folder is fine; another one goes in a `Photos folder:` line (inside my home folder).
 
 ## 5. Write it
@@ -53,7 +53,7 @@ Write `config/group-digest.md` in my Brief in this shape:
     - <name> | child: <label> | whatsapp: <exact title> | mode: photos and notices | album: <album title>
     - <name> | whatsapp: <exact title> | mode: notices
 
-If there is a board (step 4.6), add `- Board: <address>` and `- Board group: <group name>`. The data folder is not written here: it lives on the Mac (step 3).
+If there is a board (step 4.6), add `- Board: <address>`, `- Board group: <group name>` and `- Board check: <HH:MM or off>`. The data folder is not written here: it lives on the Mac (step 3).
 
 Run `python3 $S/settings.py check-config <file>` and fix it until it prints OK. Show it to me and fix it until I say it's right. Then `python3 $S/settings.py sync --config <file>` (it copies the settings into the data folder; the night jobs re-read the file when it changes). Commit and push my Brief ("group-digest: setup").
 
@@ -77,7 +77,13 @@ One step per message:
 ## 9. Night jobs and the wake time (only after my yes)
 Run `python3 $S/schedule.py plan --config <config/group-digest.md>` and show me its whole output: the launchd files word for word, the commands, and the wake line. Ask "Install these night jobs? yes or no". Only on my typed yes: `python3 $S/schedule.py install --config <file> --yes --load`. On no: write nothing. If there is a wake line, I run it myself in my own terminal (it asks for my Mac password); never run sudo for me.
 
-## 10. Finish
+## 10. Board check (only with a `Board check` time)
+The board needs a browser, so this is a scheduled task in the Claude desktop app and not a launchd job. If this session has no desktop app scheduled tasks, say so, set `Board check: off` and go on.
+1. Open the board in the built-in browser with me here, as text only (never a screenshot), just to see that it opens. The browser may ask me to allow the site. If the board asks for a sign-in or shows a security check, I handle it in the browser myself; never do it for me.
+2. Show me the task before making it: every day at the `Board check` time, in my Brief folder, with the prompt "Run /group-digest:board as a scheduled run. Silent." Create it only on my typed yes. Never two of them: update one from an earlier setup, and if I already have another job that checks this board, show it and ask whether to stop it first.
+3. Run the task once (this is the first real check, so don't run `/group-digest:board` before it: a check already done today makes the task stop early) and check `$PY -I $S/board.py health` prints `OK` after it. `FAILED: no-browser`: scheduled runs on this Mac can't open the browser. Then offer to have the task ask my main Brief chat to run `/group-digest:board`, or set it to off.
+
+## 11. Finish
 - Add a "## group-digest" section to my Brief's `tools.md` the way the brief skill builds it (what it does, that it runs on the Mac, where its settings are). No group names or child labels there.
 - Add one line to my Brief's `checks.md` for the day after the first night: "group-digest set up · the night read ran and Morning showed the groups' notices · Worse = a WhatsApp warning, or no log line from last night".
 - Offer a first run now: "Drop an exported chat, or run the night read once now?"
