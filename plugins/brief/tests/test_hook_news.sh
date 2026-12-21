@@ -30,6 +30,14 @@ run "a tip was offered today"     none  "Feature news: yes"
 printf '%s\n' "- 2026-12-01 · hq/Meeting prep · ab12cd34 · fits · offered" > "$B/tips.md"
 run "a tip was offered yesterday" offer "Feature news: yes"
 rm "$B/tips.md"
+# The command the news hands over works as printed, also with a space in the Brief's path.
+B2="$T/my brief"; cp -R "$B" "$B2"; printf 'Feature news: yes\n' > "$B2/.brief-tools.md"; rm -f "$B2/.onboarding.md"
+cmd="$(cd "$B2" && printf '{"source":"startup"}' | BRIEF_DIR="$B2" BRIEF_TODAY=2026-12-02 bash "$HOOK" | python3 -c '
+import re, sys
+raw = sys.stdin.read().replace("\\\"", "\"")
+m = re.search(r"python3 -I \"[^\"]+tips\.py\" .*?--answer offered", raw)
+print(m.group(0) if m else "")')"
+if [ -n "$cmd" ] && bash -c "$cmd" | grep -q recorded && [ -f "$B2/tips.md" ]; then echo "ok   news command with a space in the path"; else echo "FAIL news command with a space in the path: $cmd"; fail=1; fi
 run "resume, not startup"         none  "" resume
 run "during onboarding"           none  "" startup "Setup: done
 Next lesson: 4"

@@ -14,7 +14,7 @@ Usage (B is the Brief folder; HAVE is what this session can use, comma separated
   tips.py stop | start --brief B          "stop the tips" and back
 Also: --plugins <installed_plugins.json>, --config <tool>=<file> (as in options.py), --today YYYY-MM-DD.
 
-`next` prints `none: <why>` or up to 5 lines `<id> | <what> | <when it fits>`; the session offers at most one.
+`next` prints `none: <why>` or lines `<id> | <what> | <when it fits>`; the session offers at most one.
 Ids: <tool>/<option name>, tool/<tool to add>, habit/<slug>, feature/<name>.
 The limits live here, not in a prompt: one tip a day, only options whose needs are met and that are off, a "no" is
 final unless the option changes, and nothing after "stop the tips". Everything is kept in the person's own Brief
@@ -46,17 +46,21 @@ AGAIN_DAYS = 14   # "later", or no answer: not before this many days
 MAX_UNANSWERED = 2  # offered this many times with no answer: treated as a no
 PATH_DAYS = 42    # the first weeks
 WEEK = 6
-MAX_LINES = 5
 ID = re.compile(r"[a-z0-9][a-z0-9-]*/[^\n|·]{1,60}")
 LINE = re.compile(r"^- (\d{4}-\d{2}-\d{2}) · ([^\n·]+?) · (\S+) · (\w+) · (\w+)\s*$")
 
 
 class Tips:
-    """tips.md, read. A line that isn't in the expected shape is kept as it is and ignored."""
+    """tips.md, read. A line that isn't in the expected shape is kept as it is and ignored. A file that is there but
+    can't be read raises: treating it as empty would forget every "no" and "stop the tips"."""
 
     def __init__(self, brief):
         self.path = os.path.join(brief, FILE)
-        self.text = _read(self.path)
+        self.text = ""
+        if os.path.lexists(self.path):
+            with open(self.path, encoding="utf-8", newline="") as f:
+                self.text = f.read()
+        self.eol = "\r\n" if "\r\n" in self.text else "\n"
         self.off = bool(re.search(r"^Tips:\s*off\s*$", self.text, re.M | re.I))
         self.log = []
         for raw in self.text.splitlines():
@@ -64,14 +68,14 @@ class Tips:
             day = _day(m.group(1)) if m else None
             if day and m.group(5) in ANSWERS:
                 self.log.append((day,) + m.groups()[1:])
-        m = re.search(r"^Path started:\s*(\S+)", self.text, re.M)
+        m = re.search(r"^Path started:[ \t]*(\S+)", self.text, re.M)
         self.path_started = _day(m.group(1)) if m else None
-        m = re.search(r"^Versions seen:\s*(.*)$", self.text, re.M)
+        m = re.search(r"^Versions seen:[ \t]*([^\r\n]*)", self.text, re.M)
         self.versions = dict(p.split(" ", 1) for p in re.findall(r"[a-z0-9-]+ \d+\.\d+\.\d+", m.group(1))) if m else {}
 
     def field(self, name, value):
         line = "%s: %s" % (name, value)
-        pat = re.compile(r"^%s:[^\n]*$" % re.escape(name), re.M)
+        pat = re.compile(r"^%s:[^\r\n]*" % re.escape(name), re.M)
         text = self.text or HEADER
         if pat.search(text):
             self.text = pat.sub(lambda _: line, text, count=1)
@@ -79,17 +83,18 @@ class Tips:
             m = re.search(r"^- ", text, re.M)
             at = m.start() if m else len(text)
             gap = "" if text[:at].endswith("\n") else "\n"
-            self.text = text[:at] + gap + line + "\n" + ("\n" if m else "") + text[at:]
+            gap = gap and self.eol
+            self.text = text[:at] + gap + line + self.eol + (self.eol if m else "") + text[at:]
 
     def add(self, line):
         text = self.text or HEADER
-        self.text = text + ("" if text.endswith("\n") else "\n") + line + "\n"
+        self.text = text + ("" if text.endswith("\n") else self.eol) + line + self.eol
 
     def save(self):
         if os.path.islink(self.path):
             raise OSError("tips.md is a symlink")
         fd, tmp = tempfile.mkstemp(prefix=".tips.", dir=os.path.dirname(self.path))
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
             f.write(self.text)
         os.chmod(tmp, os.stat(self.path).st_mode & 0o7777 if os.path.exists(self.path) else 0o644)
         os.replace(tmp, self.path)
@@ -144,7 +149,7 @@ def table(text):
     out = []
     for raw in text.splitlines():
         cells = [c.strip() for c in raw.strip().strip("|").split("|")]
-        if raw.startswith("|") and len(cells) == 6 and re.fullmatch(r"[a-z0-9-]+", cells[0]):
+        if raw.startswith("|") and len(cells) == 6 and re.fullmatch(r"[a-z0-9][a-z0-9-]*", cells[0]):
             out.append((cells[0], cells[2], cells[1], cells[3]))
     return out
 
@@ -166,9 +171,10 @@ class World:
         self.installed = {name: root for name, root, _ in discover(plugins_text)[0]}
         self.versions = {n: _version(r) for n, r in self.installed.items()}
         self.have = set(have) | {"plugin:" + n for n in self.installed}
-        self.off, self.on = [], set()
+        self.off, self.on, self.unknown = [], set(), []
         for tool, _, opts in options.collect(brief, plugins_text, given):
             self.off += [(tool, o) for o, st in opts if st == "off"]
+            self.unknown += [(tool, o) for o, st in opts if st == "unknown"]
             self.on |= {(tool, o["name"].lower()) for o, st in opts if st == "on"}
 
     def can(self, tool, o):
@@ -223,18 +229,16 @@ def candidates(tips, world, today, moment, weekly=False):
     if moment == "fits":
         return usable() + better_use()
     new = [("%s/%s" % (t, o["name"]), "new: " + o["does"], o["fits"]) for t, o in new_options(tips, world, today)]
-    if new:
-        return new
     if tips.path_started and 0 <= (today - tips.path_started).days <= PATH_DAYS:
         # Tools and options in turn, so the first weeks aren't five options of one tool.
         a, b, mixed = addable(), usable(), []
         for i in range(max(len(a), len(b))):
             mixed += a[i:i + 1] + b[i:i + 1]
-        return mixed
+        return new + mixed
     if weekly and not any(m == "morning" and a == "offered" and (today - d).days <= WEEK
                           for d, _, _, m, a in tips.log):
-        return better_use()[:3] + usable()
-    return []
+        return new + better_use() + usable()
+    return new
 
 
 def main(argv):
@@ -265,7 +269,11 @@ def main(argv):
     if not brief or not os.path.isfile(os.path.join(brief, "CONTEXT.md")):
         print("PROBLEM: no Brief folder there")
         return 2
-    tips, cmd = Tips(brief), args[0]
+    try:
+        tips, cmd = Tips(brief), args[0]
+    except (OSError, UnicodeDecodeError):
+        print("PROBLEM: can't read tips.md, so no tips; nothing changed. Fix or move the file")
+        return 2
     have = [h.strip() for h in opts.get("--have", "").split(",") if h.strip()]
     if set(have) - set(options.NEEDS):
         print("PROBLEM: --have takes only: %s" % ", ".join(sorted(options.NEEDS)))
@@ -293,12 +301,17 @@ def main(argv):
             if not found:
                 print("none: %s" % (why or "nothing fits the limits now"))
                 return 0
-            shown = found if moment == "fits" else found[:MAX_LINES]
-            print("\n".join(" | ".join(p) for p in shown))
+            first = {}
+            for p in found:  # a new option is also one that is off: once, as new
+                first.setdefault(p[0], p)
+            print("\n".join(" | ".join(p) for p in first.values()))
             return 0
         if cmd == "seen":
             waiting = {t for t, _ in new_options(tips, world, today)}
-            now = {n: v for n, v in world.versions.items() if v}
+            now = dict(tips.versions)  # a tool that can't be seen today keeps what was known
+            now.update({n: v for n, v in world.versions.items() if v})
+            # Its settings weren't given or found this time, so its news can't be judged yet.
+            waiting |= {t for t, o in world.unknown if t in tips.versions and _num(o["since"]) > _num(tips.versions[t])}
             for n in waiting:  # still has a new option to mention, another day
                 now[n] = tips.versions[n]
             if now != tips.versions:

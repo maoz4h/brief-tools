@@ -51,7 +51,7 @@ news_line() {
     yes)
       for name in $(sed -n 's/^- \([a-z0-9-]*\) ·.*/\1/p' "$ROOT/features.md"); do
         case ", $offered," in *", $name,"*) ;; *)
-          printf '%s' "Feature news (Brief plugin): once in this chat, at a natural moment (not in the middle of a task), offer this one feature in one or two plain lines, from its line in $ROOT/features.md: $name. Then add $name to the \"Features offered:\" line in $state (create the line if missing) and commit only that file (git commit -m \"brief: feature news\" -- .brief-tools.md). Then run: python3 -I $ROOT/scripts/tips.py record --brief $HERE --tip feature/$name --moment news --answer offered (it counts as today's one tip), and commit tips.md with it. Offer nothing else from that list in this chat."
+          printf '%s' "Feature news (Brief plugin): once in this chat, at a natural moment (not in the middle of a task), offer this one feature in one or two plain lines, from its line in $ROOT/features.md: $name. Just before offering it, run: python3 -I \"$ROOT/scripts/tips.py\" record --brief \"$HERE\" --tip feature/$name --moment news --answer offered (it counts as today's one tip). If that prints PROBLEM, offer nothing and change nothing else. Otherwise add $name to the \"Features offered:\" line in $state (create the line if missing) and commit only those two files (git commit -m \"brief: feature news\" -- .brief-tools.md tips.md). Offer nothing else from that list in this chat."
           return 0;;
         esac
       done;;

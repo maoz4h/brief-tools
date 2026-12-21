@@ -146,6 +146,28 @@ class Guide(unittest.TestCase):
         self.assertEqual(self.ids("morning", day="2027-03-20"), [])
         self.assertIn("Versions seen: hq 1.1.0", self.file.read_text())
 
+    def test_a_new_option_that_never_fits_hides_nothing(self):
+        self.run_cli("seen")
+        self.plugin("hq", "1.1.0", [opt("Plain"), opt("First", since="1.1.0")])
+        got = self.ids("morning", "", "2027-03-01", "--weekly")
+        self.assertEqual(got[0], "hq/First")
+        self.assertIn("habit/checks", got)
+        self.assertEqual(got.count("hq/First"), 1)
+
+    def test_seen_keeps_what_it_cannot_judge(self):
+        self.run_cli("seen")
+        self.plugin("hq", "1.1.0", [opt("First", since="1.1.0")])
+        config = self.brief / "config" / "hq.md"
+        text = config.read_text()
+        config.unlink()  # its settings weren't given this time
+        self.run_cli("seen")
+        config.write_text(text)
+        self.assertEqual(self.ids("morning"), ["hq/First"])
+        installed, self.installed = self.installed, {}
+        self.run_cli("seen")
+        self.installed = installed
+        self.assertEqual(self.ids("morning"), ["hq/First"], "no plugins list doesn't wipe the versions")
+
     def test_a_tool_just_installed_has_no_news(self):
         self.run_cli("seen")
         self.plugin("quality", "2.0.0", [opt("Scan", since="2.0.0")])
@@ -155,7 +177,8 @@ class Guide(unittest.TestCase):
     def test_the_first_weeks_mix_tools_and_options_then_end(self):
         self.run_cli("begin")
         got = self.ids("morning")
-        self.assertLessEqual(len(got), 5)
+        for name in ("tool/safety-net", "tool/job-scout", "tool/quality"):
+            self.assertIn(name, got, "nothing is hidden behind the first few: most of them won't fit")
         self.assertTrue(any(i.startswith("tool/") for i in got))
         self.assertIn("hq/Plain", got)
         self.assertNotIn("tool/hq", got)
@@ -167,6 +190,7 @@ class Guide(unittest.TestCase):
         got = self.ids("morning", "", "2027-03-01", "--weekly")
         self.assertTrue(got[0].startswith("habit/"))
         self.assertIn("hq/Plain", got)
+        self.assertEqual(len([i for i in got if i.startswith("habit/")]), 7, "every habit can come up")
         self.record(got[0], "offered", moment="morning")
         self.assertEqual(self.ids("morning", "", "2027-03-05", "--weekly"), [])
         self.assertTrue(self.ids("morning", "", "2027-03-08", "--weekly"))
@@ -180,6 +204,22 @@ class Guide(unittest.TestCase):
         self.assertIn("mine\n", text)
         self.assertIn("- a note of mine\n", text)
         self.assertEqual(text.count("Tips: off"), 1)
+
+    def test_a_file_that_cannot_be_read_stops_everything(self):
+        raw = b"# Tips\n\nTips: off\n- mine \xff\n"
+        self.file.write_bytes(raw)
+        for args in (("next", "--moment", "fits"), ("begin",), ("seen",), ("start",)):
+            self.assertIn("PROBLEM", self.run_cli(*args))
+        self.assertEqual(self.file.read_bytes(), raw)
+
+    def test_windows_line_ends_stay(self):
+        self.file.write_bytes(b"# Tips\r\n\r\nTips: on\r\n- a note\r\n")
+        self.record("hq/Plain", "offered")
+        self.run_cli("begin")
+        self.run_cli("stop")
+        data = self.file.read_bytes()
+        self.assertEqual(data.count(b"\n"), data.count(b"\r\n"))
+        self.assertIn("stopped", self.run_cli("next", "--moment", "fits"))
 
     def test_a_symlinked_file_is_not_written(self):
         other = self.dir / "other.md"
@@ -210,7 +250,7 @@ class TheWords(unittest.TestCase):
     def test_every_tool_in_the_marketplace_can_be_offered(self):
         market = json.loads((ROOT.parent.parent / ".claude-plugin" / "marketplace.json").read_text())
         names = {t[0] for t in tips.table((ROOT / "tools-map.md").read_text())}
-        self.assertEqual({p["name"] for p in market["plugins"]} - {"brief"} - names, set())
+        self.assertEqual({p["name"] for p in market["plugins"]} - {"brief"}, names)
 
     def test_the_prompts_keep_the_promises(self):
         cmd = (ROOT / "commands" / "tips.md").read_text()

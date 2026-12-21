@@ -337,4 +337,5 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: a new option counts as new only when its `since` is newer than the version noted in `tips.md` (`Versions seen`), so a first install doesn't announce everything.
 - Decision: the first weeks (42 days) start only when onboarding ends (`tips.py begin`). People who already have Brief get the when-it-fits and weekly tips, not the path.
 - Found on the way: `tools-map.md` lacked six published tools, and `/brief:add-tool` may only list tools in it. A test now compares it with the marketplace.
+- The code review found ten things, all fixed. The ones to remember: `next --moment morning` prints every candidate, since a short list let the same few that never fit block the rest; a `tips.md` that can't be read stops the tips instead of starting over; the news records its offer before making it; `seen` keeps the old version of a tool whose settings weren't given.
 - Not verified: how often a real session judges "this fits" well. Watch `tips.md` in the first two weeks: several "no" answers in a row mean the `fits` lines are too loose.
