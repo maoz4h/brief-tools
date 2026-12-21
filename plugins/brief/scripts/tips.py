@@ -72,6 +72,12 @@ class Tips:
         self.path_started = _day(m.group(1)) if m else None
         m = re.search(r"^Versions seen:[ \t]*([^\r\n]*)", self.text, re.M)
         self.versions = dict(p.split(" ", 1) for p in re.findall(r"[a-z0-9-]+ \d+\.\d+\.\d+", m.group(1))) if m else {}
+        # What the feature news (the start hook) knows: its own answers from before the guide existed.
+        news = _read(os.path.join(brief, ".brief-tools.md"))
+        m = re.search(r"^Features offered:[ \t]*([^\r\n]*)", news, re.M)
+        self.told = {"brief/" + n.strip().lower() for n in m.group(1).split(",")} if m else set()
+        self.no_news = bool(re.search(r"^Feature news:[ \t]*stopped\b", news, re.M)) \
+            and not re.search(r"^Tips:", self.text, re.M | re.I)
 
     def field(self, name, value):
         line = "%s: %s" % (name, value)
@@ -104,6 +110,12 @@ class Tips:
 
     def allowed(self, tip, mark, today):
         """May this tip be offered (again)? `mark` changes when the option itself changes."""
+        if tip.lower() in self.told:
+            return False
+        # The same thing under another name (feature/x, brief/x, habit/x): its answer counts here too.
+        kin = [(d, a) for d, t, _, _, a in self.log if t.lower() != tip.lower() and same_thing(t) == same_thing(tip)]
+        if any(a in ("yes", "no") or (today - d).days < AGAIN_DAYS for d, a in kin):
+            return False
         mine = [(d, a) for d, t, k, _, a in self.log if t.lower() == tip.lower() and k == mark]
         if any(a in ("yes", "no") for _, a in mine):
             return False
@@ -118,6 +130,11 @@ class Tips:
             if trailing >= MAX_UNANSWERED:
                 return False
         return (today - max(d for d, _ in mine)).days >= AGAIN_DAYS
+
+
+def same_thing(tip):
+    kind, _, name = tip.lower().partition("/")
+    return name if kind in ("feature", "brief", "habit") else tip.lower()
 
 
 def _day(raw):
@@ -202,9 +219,11 @@ def new_options(tips, world, today):
     return out
 
 
-def blocked(brief, tips, today):
+def blocked(brief, tips, today, moment):
     if tips.off:
         return "the tips are stopped"
+    if moment == "morning" and tips.no_news:
+        return "they said no to feature news twice, and never turned the tips on"
     if re.search(r"Setup: at step|Next lesson: [0-9]", _read(os.path.join(brief, ".onboarding.md"))):
         return "onboarding is still running"
     if tips.offered_on(today):
@@ -296,7 +315,7 @@ def main(argv):
             if moment not in ("fits", "morning"):
                 print("PROBLEM: --moment is fits or morning")
                 return 2
-            why = blocked(brief, tips, today)
+            why = blocked(brief, tips, today, moment)
             found = [] if why else candidates(tips, world, today, moment, opts.get("--weekly", False))
             if not found:
                 print("none: %s" % (why or "nothing fits the limits now"))
@@ -325,7 +344,7 @@ def main(argv):
                   % ("|".join(MOMENTS), "|".join(ANSWERS)))
             return 2
         if answer == "offered":
-            why = blocked(brief, tips, today)
+            why = blocked(brief, tips, today, moment)
             mark = world.marks().get(tip.lower())
             if not why and not mark:
                 why = "there is no such tip, or it is already on"
