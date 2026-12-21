@@ -88,7 +88,8 @@ def state(option, text):
         return "off"
     if option.get("names"):
         word = option["names"].lower()  # "in Morning, no phone push" names it only to say no
-        if word not in re.sub(r"\([^)]*\)|\bno (?:\w+ )?" + re.escape(word), "", low):
+        low = low.split("other choice:")[0]
+        if word not in re.sub(r"\([^)]*\)|\b(?:no|not|without) (?:an? )?(?:\w+ )?" + re.escape(word), "", low):
             return "off"
     return "on"
 
