@@ -338,3 +338,8 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - job-scout's template used to say every new person gets leads on Telegram, before any bot existed. It now says leads.md and Morning, and setup writes the Telegram line after the first real send.
 - Limit: the check can't see a setting whose name a RUN.md only describes in prose. Add those to the template.
 - The options-check workflow is new: plugin tests did not run on GitHub before. It runs only this one test file.
+
+## 2026-12-21 · brief options: second review of `set` (branch brief-options)
+- Decision: the list shows what a line says now (`Now:`) next to what it would become (`Line:`), and `set` prints what was there. A person's own words in a line are never replaced without a question.
+- Decision: when a line isn't plainly one setting (a value that runs onto the next line, the same setting twice, a linked config folder), `set` refuses and the person changes it by hand.
+- Known and left: a setting written under its own `## Settings` heading reads as not set.

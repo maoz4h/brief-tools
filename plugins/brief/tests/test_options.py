@@ -97,7 +97,9 @@ class TheList(Home):
 
     def test_off_words_only_when_they_are_the_answer(self):
         for value, want in (("off for now", "off"), ("none. (Or: a file)", "off"), ("no (maybe later)", "off"),
-                            ("no politics, please", "on"), ("No Reply Yet", "on"), ("<a file>", "off")):
+                            ("no - office only", "off"), ("none – later", "off"),
+                            ("not for now", "off"), ("not yet", "off"), ("off-site, padel", "on"),
+                            ("nothing after 22:00", "on"), ("no politics, please", "on"), ("No Reply Yet", "on"), ("<a file>", "off")):
             self.assertEqual(options.state(opt(value=None, how="x"), "- Meeting prep: %s\n" % value), want, value)
         self.assertEqual(options.state(opt(value=None, how="x", off="not attached"), "- Meeting prep: not attached.\n"), "off")
         self.assertEqual(options.state(opt(), "- Meeting prep (optional): on\n"), "on")
@@ -106,6 +108,20 @@ class TheList(Home):
         o = opt(value=None, how="x", names="telegram")
         self.assertEqual(options.state(o, "- Meeting prep: in leads.md. (Or: Telegram.)\n"), "off")
         self.assertEqual(options.state(o, "- Meeting prep: Telegram workflow\n"), "on")
+
+    def test_naming_it_to_say_no_is_off(self):
+        o = opt(value=None, how="x", names="push")
+        for value, want in (("no push, Morning shows it", "off"), ("no phone push", "off"), ("in Morning only", "off"),
+                            ("in Morning, no phone push", "off"), ("phone push with the top 3 picks. Other choice: none.", "on")):
+            self.assertEqual(options.state(o, "- Meeting prep: %s\n" % value), want, value)
+
+    def test_the_real_deliver_options_read_a_plain_no(self):
+        for name in ("binge-scout", "events-scout", "newsletter"):
+            manifest = json.loads((ROOT.parent / name / ".claude-plugin" / "brief.json").read_text("utf-8"))
+            o = [o for o in manifest["options"] if o.get("setting") == "Deliver"][0]
+            self.assertEqual(options.state(o, "- Deliver: no phone push\n"), "off", name)
+            template = (ROOT.parent / name / "templates" / "config.md").read_text("utf-8")
+            self.assertEqual(options.state(o, template), "on", name)
 
     def test_a_line_in_a_later_section_is_not_the_setting(self):
         self.assertEqual(options.state(opt(), "- Hours: 1\n\n## Local steps\n- Meeting prep: on\n"), "off")
@@ -136,7 +152,7 @@ class TurnOn(Home):
 
     def test_only_that_line_changes(self):
         r = self.run_cli("set", "hq", "meeting prep", "on")
-        self.assertEqual((r.returncode, r.stdout.strip()), (0, "Meeting prep is now on"))
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "Meeting prep is now on; was: - Meeting prep: off"))
         self.assertEqual(self.file.read_text(), self.TEXT.replace("prep: off", "prep: on", 1))
         self.run_cli("set", "hq", "Meeting prep", "off")
         self.assertEqual(self.file.read_text(), self.TEXT)
@@ -204,6 +220,51 @@ class TurnOn(Home):
 
     def test_the_list_shows_the_line_a_yes_would_write(self):
         self.assertIn("  Line: - Meeting prep: on", self.run_cli("list").stdout)
+
+    def test_the_list_shows_what_the_line_says_now_and_how_off_looks(self):
+        self.assertIn("  Now: - Meeting prep: off", self.run_cli("list").stdout)
+        self.file.write_text(self.TEXT.replace("Notify: chat", "Notify: my-bot (loud)"))
+        out = self.run_cli("list").stdout
+        self.assertIn("  Line: - Notify: chat\n  Now: - Notify: my-bot (loud)", out)
+        self.assertIn("was: - Notify: my-bot (loud)", self.run_cli("set", "hq", "Alerts", "off").stdout)
+
+    def test_a_value_that_goes_on_in_the_next_line_stays_whole(self):
+        text = "# hq\n\n- Meeting prep: off\n- Hours: 1,\n  2\n\n## Notes\n"
+        self.file.write_text(text)
+        self.assertEqual(self.run_cli("set", "hq", "Inbox", "on").returncode, 0)
+        self.assertEqual(self.file.read_text(), text.replace("  2\n", "  2\n- What's new to inbox: yes\n"))
+        text = "# hq\n\n- Notify: a,\n  b\n"
+        self.file.write_text(text)
+        self.assertEqual(self.run_cli("set", "hq", "Alerts", "off").returncode, 2)
+        self.assertEqual(self.file.read_text(), text)
+
+    def test_the_same_setting_twice_is_left_alone(self):
+        text = "# hq\n\n- Meeting prep: off\n- Meeting prep: off\n"
+        self.file.write_text(text)
+        self.assertEqual(self.run_cli("set", "hq", "Meeting prep", "on").returncode, 2)
+        self.assertEqual(self.file.read_text(), text)
+
+    def test_says_which_options_stop_working(self):
+        self.plugin("hq", [opt(), opt(name="Coaching", setting="Coaching", needs=["option:Meeting prep"])])
+        self.file.write_text("# hq\n\n- Meeting prep: on\n- Coaching: on\n")
+        self.assertIn("does nothing until it's on again: Coaching", self.run_cli("set", "hq", "Meeting prep", "off").stdout)
+        self.assertIn("Does nothing until this is on: Meeting prep.", self.run_cli("list").stdout)
+
+    def test_set_changes_only_the_briefs_own_file(self):
+        self.assertEqual(self.run_cli("set", "hq", "Meeting prep", "on", "--config", "hq=/x.md").returncode, 2)
+        elsewhere = self.dir / "elsewhere"
+        (self.brief / "config").rename(elsewhere)
+        (self.brief / "config").symlink_to(elsewhere)
+        self.assertEqual(self.run_cli("set", "hq", "Meeting prep", "on").returncode, 2)
+        self.assertEqual((elsewhere / "hq.md").read_text(), self.TEXT)
+
+    def test_a_failed_write_is_a_problem_line_and_leaves_nothing(self):
+        from unittest import mock
+        with mock.patch.object(options.os, "replace", side_effect=OSError("disk full")):
+            code, said = options.set_option(str(self.brief), self.plugins_text(), "hq", "Meeting prep", "on")
+        self.assertEqual((code, said.startswith("PROBLEM")), (2, True))
+        self.assertEqual([p.name for p in (self.brief / "config").iterdir()], ["hq.md"])
+        self.assertEqual(self.file.read_text(), self.TEXT)
 
     def test_never_writes_through_a_symlink_or_makes_a_config(self):
         real = self.dir / "elsewhere.md"
