@@ -296,3 +296,7 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Rollout: the night jobs run the `<data>/app` copy, which keeps the old parser until `schedule.py install` runs again. A config switched to the new wording before that reinstall is refused at night (the old names keep working). CHANGELOG says so.
 - Not done: `notices` was not renamed (e.g. `notices only`); add it the same way if it ever confuses someone.
 
+## 2026-12-21 · morning 1.3.2: cards that came up empty (branch morning-cards-escapes)
+- Found on a real run: the frame drew with no text in it. The app had decoded the backslash-u escapes in the widget code on its way to show_widget, so raw line separators landed inside a regex and the script didn't parse. The code as the helper printed it was fine, which is why the node tests passed.
+- The same decoding would also have undone the escaping of `<` in titles (they come from email), so the widget data now uses `\x` escapes for quotes, backslashes, `<`, `>`, `&` and control characters. Rule: no backslash-u in anything `cards --widget` prints; tests decode the output and check it still runs and can't be broken out of.
+- Where it stopped: PR open, waiting for the owner's yes to merge.
