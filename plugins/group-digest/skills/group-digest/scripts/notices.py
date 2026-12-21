@@ -164,10 +164,11 @@ def add_upload(count: int, album: str, url: str) -> None:
     _append({"type": "upload", "count": count, "album": album, "url": url}, "upload")
 
 
-def add_messages(group: str, count: int, folder: Path, mode: str = "photos") -> None:
-    """New WhatsApp messages (text + PDFs) waiting in private/wa-inbox for Morning."""
-    _append({"type": "messages", "group": group[:80], "count": count, "folder": str(folder), "mode": mode},
-            "messages", group)
+def add_messages(group: str, count: int, folder: Path, mode: str = "photos", pdfs: int = 0) -> None:
+    """New WhatsApp messages (text + PDFs) waiting in private/wa-inbox for Morning. `pdfs`: how many
+    PDFs are in the folder, so Morning runs the schedule steps on them."""
+    _append({"type": "messages", "group": group[:80], "count": count, "folder": str(folder), "mode": mode,
+             "pdfs": pdfs}, "messages", group)
 
 
 def add_status(text: str) -> None:

@@ -23,7 +23,8 @@ Work with me one short question per message, and end each with the choices in wo
    If telegram: walk me through it, one step per message. I make a bot with Telegram's BotFather and send it one message. Then I run, in my own terminal (never paste the token in the chat):
    `security add-generic-password -a "$USER" -s brief-hq-telegram-token -w`
    and the same with `-s brief-hq-telegram-chat` for my chat id. Each command asks for the value, so it never lands in my shell history. Then run `${CLAUDE_PLUGIN_ROOT}/scripts/notify.sh --silent "HQ is connected"` and ask whether it arrived.
-7. **Local steps:** "Anything you want checked every hour, or once a day, that no tool covers yet?" For each one, write a `### <title>` block saying what to read, what counts as wrong, when (hourly, daily, daily after HH:MM, or days of the week, optionally after HH:MM), and what to say when all is fine (usually nothing).
+7. **Only when I'm moving an older heartbeat of my own onto HQ, or a tool is installed but not switched on yet** (don't ask otherwise): which installed tools' health checks to leave out for now (`Skip heartbeats`), and after how many minutes off HQ should treat the computer as back online (`Back online after`, 60 to 1440, default 120).
+8. **Local steps:** "Anything you want checked every hour, or once a day, that no tool covers yet?" For each one, write a `### <title>` block saying what to read, what counts as wrong, when (hourly, daily, daily after HH:MM, or days of the week, optionally after HH:MM), and what to say when all is fine (usually nothing).
 
 ## 3. Write it
 - Write `config/hq.md` in my Brief in this shape:
@@ -39,6 +40,8 @@ Work with me one short question per message, and end each with the choices in wo
       - Coaching: on or off
       - Meeting prep: on or off
       - Notify: chat or telegram
+      - Skip heartbeats: <plugin, plugin> (optional; leave the line out when none)
+      - Back online after: <minutes> minutes (optional; default 120)
 
       ## Local steps
 
