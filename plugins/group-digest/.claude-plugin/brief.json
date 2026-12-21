@@ -3,7 +3,7 @@
   "interface": 2,
   "summary": "Reads a parent's kindergarten and school WhatsApp groups (an exported chat, or a nightly read in WhatsApp Web on their Mac) and turns them into a short list of what to know and do, offers calendar reminders (and updates of a reminder already there, never a second one) only on their yes, and finds their own children's photos by face matching that runs only on their Mac.",
   "runs": "mac",
-  "schedule": "on demand; optional night jobs by launchd at the Album run and Night read times in config/group-digest.md",
+  "schedule": "on demand; optional night jobs by launchd at the Album run and Night read times in config/group-digest.md, and an optional daily board check (a Claude desktop app scheduled task) at its Board check time",
   "reads": [
     "config/brief.md",
     "config/group-digest.md",

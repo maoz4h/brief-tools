@@ -312,6 +312,15 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: only the label field is ignored, not "accept only cell-frame-title", so a renamed title field doesn't stop every group. As a second guard, a place in the list that opened another chat twice is skipped (twice, because a header can still be loading). The header check after the click is unchanged.
 - Checked live: the group opened on the first click in 19 seconds (51 seconds and 4 wrong clicks before).
 
+## 2026-12-21 · group-digest 1.2.0: the daily board check (branch group-digest-board-check, on top of 1.1.1)
+- Why: the plugin could read a board, but nothing ran it. `heartbeat.md` asked the hq heartbeat to, and hq lets a heartbeat file only read state, so it would have been ignored.
+- Decision: a Claude desktop app scheduled task, not launchd (it needs a browser), off until the person sets `Board check`. `board.py` holds the bookkeeping (due, log, Morning line, health); `commands/board.md` is the one place the steps are written.
+- Album links go from a file to `auto.py` with no shell line in between, because they come from a web page.
+- Not verified: whether a scheduled run's own session gets the built-in browser. Setup tests it once and offers the main chat as the way round (`FAILED: no-browser`).
+- Known: a check that starts while the album run is still going runs a second photo pass next to it (`auto.py` has no lock). That is why the suggested time is 19:30, after the 19:00 album run.
+- Found by trying it on a real board: the page draws only the posts near the screen, and scrolling every column gave a different number of posts on each run. The page itself fetches the full list (`/api/10/wishes`, in pages of 100), so `board.js` asks for that. It is Padlet's own undocumented address: when it changes, the check ends as `failed --why error` and Morning says so.
+- Found in review, fixed with tests: the same post came back in other words every day (posts are now remembered by the board's id and last edit time, kept only when the check finishes; a hash of text a model copied was tried first and changed with its layout); one dead album made the whole check "failed"; `Auto upload: no` skipped albums silently; album links with sharing extras were dropped; the "no faces" gate ignored faces under 24 pixels, so the board check opens no image at all, and the unused `board-image` command is gone.
+
 ## 2026-12-21 · Developer tools: no plugin (step 4 of the single-source plan)
 - Checked the maintainer's own scripts for a `dev-loop` plugin: leak scans, model review, a roadmap of all projects, repo coverage. Decision: no plugin.
 - Repo coverage is already quality's `Repo check`. The build loop (branch, test, review, ask) is already in the brief plugin's rules. The leak scans and the model review only guard this public repo with the maintainer's own word list. The roadmap script is hand-written readers for one person's repos; there is nothing general in it.
