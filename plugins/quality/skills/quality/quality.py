@@ -596,7 +596,11 @@ def main(argv, stdin=None):
             print("clean")
         return 1 if new or gone else 0
     if cmd == "public" and _opt(argv, "--config"):
-        found = open_repos(_read(_opt(argv, "--config")), stdin.read().splitlines())
+        listed = [l for l in stdin.read().splitlines() if l.strip()]
+        found = open_repos(_read(_opt(argv, "--config")), listed)
+        if found is not None and not listed:
+            print("PROBLEM: no repos listed; is gh signed in?")
+            return 2
         print("off" if found is None else "\n".join("OPEN %s" % r for r in found) or "clean")
         return 1 if found else 0
     if cmd == "settings" and _opt(argv, "--config") and _opt(argv, "--id"):

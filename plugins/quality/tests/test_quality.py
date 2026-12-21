@@ -4,6 +4,7 @@ import datetime as dt
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -630,6 +631,18 @@ class PublicRepos(unittest.TestCase):
     def test_what_it_cannot_read_is_never_clean(self):
         self.assertEqual(q.open_repos(self.TEXT, ["dana-example/notes", "dana-example/x SECRET", "<html> error"]),
                          ["dana-example/notes", "dana-example/x", "unreadable line"])
+
+    def test_an_empty_list_is_a_problem_not_clean(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = os.path.join(t, "quality.md")
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(self.TEXT)
+            for given, code, said in (("\n", 2, "PROBLEM"), ("dana-example/notes PRIVATE\n", 0, "clean"),
+                                      ("dana-example/diary PUBLIC\n", 1, "OPEN dana-example/diary")):
+                r = subprocess.run([sys.executable, q.__file__, "public", "--config", p], input=given,
+                                   capture_output=True, text=True)
+                self.assertEqual(r.returncode, code, r.stdout)
+                self.assertIn(said, r.stdout)
 
     def test_bad_values_are_named(self):
         for line in ("- Public repos: my site", "- Auto facts: maybe", "- About me checklist: 1"):
