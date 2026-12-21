@@ -117,6 +117,14 @@ class GuardWorkflow(Repos):
                 (self.data / "brief-copy" / "x").mkdir(), self.push(name, "x\n"))
             self.assertNotEqual(self.guard(before), 0, name)
 
+    def test_a_file_moved_into_the_copy_fails(self):
+        before = self.head()
+        (self.data / "brief-copy").mkdir(exist_ok=True)
+        self.git("mv", "plugin/guard.py", "brief-copy/me.md", cwd=self.data)
+        self.git("commit", "-qm", "move", cwd=self.data)
+        self.git("push", "-q", "origin", "HEAD:main", cwd=self.data)
+        self.assertNotEqual(self.guard(before), 0)
+
     def test_state_alone_still_passes_and_a_bad_one_fails(self):
         before = self.head()
         self.push("STATE.md", "Updated: 2027-03-02\nInbox: 1\n")

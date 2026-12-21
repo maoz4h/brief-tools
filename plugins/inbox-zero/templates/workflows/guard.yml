@@ -43,8 +43,8 @@ jobs:
             echo "guard: this push rewrote history (force push). The run never does that; check the repo."
             exit 1
           fi
-          changed=$(git diff --name-only "$BEFORE" HEAD)
-          if [ -n "$changed" ] && ! echo "$changed" | grep -qv '^brief-copy/[A-Za-z]*\.md$'; then
+          changed=$(git diff --no-renames --name-only "$BEFORE" HEAD)
+          if [ -n "$changed" ] && ! echo "$changed" | grep -qvE '^brief-copy/(CONTEXT|me|tools|actions)\.md$'; then
             echo "guard: only the Brief copy changed."
             exit 0
           fi

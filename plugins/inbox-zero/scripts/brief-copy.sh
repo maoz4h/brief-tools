@@ -22,7 +22,6 @@ now="$(git rev-parse -q --verify HEAD:brief-copy || true)"
 if [ -f "$STATE/copy-tree" ] && [ "$now" != "$(cat "$STATE/copy-tree")" ]; then
   note="PROBLEM: brief-copy/ was changed by something other than this copy; put back. See: git log -- brief-copy"
 fi
-[ ! -L brief-copy ] || fail "brief-copy is a link"
 rm -rf brief-copy; mkdir brief-copy
 for f in CONTEXT.md me.md tools.md actions.md; do
   if [ -f "$BRIEF/$f" ] && [ ! -L "$BRIEF/$f" ]; then cp "$BRIEF/$f" "brief-copy/$f"; fi

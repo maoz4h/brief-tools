@@ -349,6 +349,6 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 
 ## 2026-12-21 · job-scout 0.7.0, events-scout 0.5.0, inbox-zero 0.3.0 (step 6c, branch scout-addons, stacked on hq-addons)
 - Decision: what needs files on the person's own computer (applications, LinkedIn export) is read only in Morning there, never by the cloud run.
-- Decision: the guard workflow passes a push that touches only `brief-copy/*.md`. The other choice, the Brief repo as a source of the cloud run, gives that run a repo it can push to. A run that changed the copy is caught by `brief-copy.sh`, which compares the folder with what it last wrote.
+- Decision: the guard workflow passes a push that touches only the four copied files in `brief-copy/`. The other choice, the Brief repo as a source of the cloud run, gives that run a repo it can push to. A run that changed the copy is caught by `brief-copy.sh`, which compares the folder with what it last wrote.
 - Limit: an events newsletter that lands after Morning shows in the next day's Morning, not the same afternoon; a heartbeat file may only report health.
 - job-scout and inbox-zero have a `heartbeat.md` now, so hq checks them once updated.
