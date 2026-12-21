@@ -21,7 +21,7 @@ The list comes only from what my installed tools say about themselves. Never add
 - Only on my own words in this chat, one option at a time.
 - A need I'm missing: say what's missing and how to get it, and stop there. Never turn on something that can't work.
 - Turning on with a "how" in the list: do that (often the tool's own setup, asking only about this option).
-- Otherwise say the exact line that will change in `config/<tool>.md` and ask "Change it? yes or no", unless I already asked for exactly this option by name. Then run `python3 -I ${CLAUDE_PLUGIN_ROOT}/scripts/options.py set <tool> "<option name>" on --brief <Brief>` (`off` to turn it off). It changes that line only; a PROBLEM line means nothing changed: show it to me.
+- Otherwise say the exact line that will change in `config/<tool>.md` (the list's `Line:`) and ask "Change it? yes or no", unless I already asked for exactly this option by name. Then run `python3 -I ${CLAUDE_PLUGIN_ROOT}/scripts/options.py set <tool> "<option name>" on --brief <Brief>` (`off` to turn it off). It changes that line only; a PROBLEM line means nothing changed: show it to me.
 - Check it: run the tool's own `check-config` when it has one. If that finds a problem the change made, set it back and tell me.
 - Commit only that file in my Brief ("<tool>: <option> on") and push if the Brief has a remote. Add the usual line to `checks.md`, dated for when the option will first have done something.
 - Say when I'll first see it work.

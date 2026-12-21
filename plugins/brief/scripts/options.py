@@ -53,6 +53,7 @@ NEEDS = {
 KEYS = {"name", "does", "fits", "needs", "setting", "default", "value", "off", "names", "how", "since"}
 VERSION = re.compile(r"\d+\.\d+\.\d+")
 NOTE = r"(?: \([^)\n]*\))?"  # "- Extra sources (optional): ..."
+NAME = r"[\w][\w' -]{0,59}"
 _LINE = re.compile(r"(?:^|\n)- ([^:\n]{1,60}):[ \t]*([^\n]*)")
 
 
@@ -109,8 +110,10 @@ def problems_in(o):
     for key in ("name", "does", "fits"):
         if not isinstance(o.get(key), str) or not o[key].strip():
             bad.append("no %s" % key)
+    if isinstance(o.get("name"), str) and not re.fullmatch(NAME, o["name"]):
+        bad.append("name may have letters, digits, spaces, ' and - only")  # it's typed into a command
     if not isinstance(o.get("needs"), list) or \
-            any(not isinstance(n, str) or (n not in NEEDS and not re.fullmatch(r"plugin:[a-z0-9-]+|option:[\w' -]+", n))
+            any(not isinstance(n, str) or (n not in NEEDS and not re.fullmatch(r"plugin:[a-z0-9-]+|option:" + NAME, n))
                 for n in o["needs"]):
         bad.append("needs must be a list of %s, plugin:<name> or option:<name>" % ", ".join(sorted(NEEDS)))
     if o.get("default") not in ("on", "off"):
@@ -169,6 +172,8 @@ def show(tools):
             if st != "on":
                 line += " To turn it on: %s" % (o["how"] or 'say "turn on %s".' % o["name"].lower())
             lines.append(line)
+            if st != "on" and o.get("value"):
+                lines.append("  Line: - %s: %s" % (clean(o["setting"], 60), clean(o["value"], 120)))
         lines.append("")
     return "\n".join(lines).rstrip("\n") or "None of your installed tools has options to turn on."
 
@@ -179,7 +184,12 @@ def set_line(text, setting, value):
     rest = text[len(head):]
     pat = re.compile(r"^- " + re.escape(setting) + NOTE + r":[^\r\n]*", re.M)
     new = "- %s: %s" % (setting, value)
-    if pat.search(head):
+    found = pat.search(head)
+    if found and re.search(r"\. [A-Z][^:.\r\n]{1,40}:(?=\s|$)", re.sub(r"\([^)\r\n]*\)", "", found.group(0))):
+        raise ValueError("that line holds several settings; change it by hand")
+    if not found and value_of(text, setting) is not None:
+        raise ValueError("this setting shares a line with others; change it by hand")
+    if found:
         return pat.sub(lambda _: new, head, count=1) + rest
     last = None
     for last in re.finditer(r"^- [^\r\n]*", head, re.M):

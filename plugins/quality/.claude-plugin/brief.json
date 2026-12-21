@@ -105,7 +105,8 @@
       "does": "The weekly tools check sends its one-line result as a push.",
       "fits": "they don't open the weekly check's result",
       "needs": [
-        "phone-push"
+        "phone-push",
+        "option:Weekly tools check"
       ],
       "setting": "Weekly check notify",
       "default": "off",
@@ -116,7 +117,9 @@
       "name": "Find the ask elsewhere",
       "does": "For a pull request with no Ask line, the blind sample looks for your words in files you name, such as your queue.",
       "fits": "the blind sample often says it found no ask",
-      "needs": [],
+      "needs": [
+        "option:Blind sample"
+      ],
       "setting": "Ask fallback",
       "default": "off",
       "how": "say \"/quality:setup\" and name the files.",
@@ -127,7 +130,8 @@
       "does": "What's new also sends its suggestions to your Brief inbox, so they reach your Brief on your yes.",
       "fits": "they liked a what's new suggestion and it got lost",
       "needs": [
-        "inbox"
+        "inbox",
+        "option:What's new in Claude"
       ],
       "setting": "What's new to inbox",
       "default": "off",

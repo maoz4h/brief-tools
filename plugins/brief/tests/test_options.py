@@ -193,6 +193,18 @@ class TurnOn(Home):
         self.assertIn(b"- What's new to inbox: yes\r\n", data)
         self.assertEqual(data.count(b"prep"), 2)
 
+    def test_a_line_with_several_settings_is_left_alone(self):
+        self.plugin("hq", [opt(), opt(name="Second", setting="Second")])
+        for line in ("- Meeting prep: off. Second: off.", "- Second: off. Meeting prep: off."):
+            text = "# hq\n\n- Hours: 1\n%s\n" % line
+            self.file.write_text(text)
+            r = self.run_cli("set", "hq", "Meeting prep", "on")
+            self.assertEqual(r.returncode, 2, line)
+            self.assertEqual(self.file.read_text(), text)
+
+    def test_the_list_shows_the_line_a_yes_would_write(self):
+        self.assertIn("  Line: - Meeting prep: on", self.run_cli("list").stdout)
+
     def test_never_writes_through_a_symlink_or_makes_a_config(self):
         real = self.dir / "elsewhere.md"
         real.write_text(self.TEXT)
@@ -225,7 +237,8 @@ class TheCheck(Home):
     def test_a_badly_written_option_fails(self):
         for bad in (opt(needs=["magic"]), opt(default="maybe"), opt(how="and a how too"), opt(value=None),
                     opt(since="soon"), opt(extra="x"), opt(fits=None), opt(does="two\nlines", value="a\nb"),
-                    opt(value="a\rb"), opt(value="a\u2028- X: on"), opt(value="a\x85b"), opt(needs=["option:"])):
+                    opt(value="a\rb"), opt(value="a\u2028- X: on"), opt(value="a\x85b"), opt(needs=["option:"]),
+                    opt(name="x $(id)"), opt(name='a"b')):
             self.assertTrue(options.problems_in(bad), bad)
         self.assertEqual(options.problems_in(opt()), [])
 

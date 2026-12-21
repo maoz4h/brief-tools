@@ -81,11 +81,9 @@
     },
     {
       "name": "Ringing alerts",
-      "does": "A Telegram message that rings your phone when something is stuck or needs your yes.",
+      "does": "A Telegram message that rings your phone when something is stuck or needs your yes. Uses a Telegram bot you make yourself.",
       "fits": "something waited for hours because they didn't see it",
-      "needs": [
-        "telegram"
-      ],
+      "needs": [],
       "setting": "Notify",
       "default": "off",
       "off": "chat",
