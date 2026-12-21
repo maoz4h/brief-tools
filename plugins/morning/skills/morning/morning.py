@@ -732,11 +732,15 @@ def load_cards(raw):
 
 
 def _script_json(obj):
-    """JSON that is safe inside a <script> element: no '<', '>', '&' or line separators left as they are."""
-    s = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
-    for ch, esc in (("<", "\\u003c"), (">", "\\u003e"), ("&", "\\u0026"), (" ", "\\u2028"), (" ", "\\u2029")):
-        s = s.replace(ch, esc)
-    return s
+    """JSON that is safe inside a <script> element. Quotes, backslashes, '<', '>', '&' and control characters
+    inside the text become \\x escapes, never \\u ones: some apps decode \\u on the way to show_widget, which would
+    turn an escaped '<' in a title back into a real one."""
+    def esc(found):
+        t = found.group(0)
+        ch = json.loads('"%s"' % t) if t[0] == "\\" else t
+        return "\\x%02x" % ord(ch) if ord(ch) < 256 else " "
+    return re.sub("\\\\(?:u[0-9a-f]{4}|.)|[<>&\u2028\u2029]", esc,
+                  json.dumps(obj, ensure_ascii=False, separators=(",", ":")))
 
 
 def cards_widget(doc):
@@ -746,6 +750,7 @@ def cards_widget(doc):
             .replace("__DATA__", _script_json(doc)))
 
 
+# No \u escape may reach the printed code (see _script_json): the ones below are Python's, printed as characters.
 WIDGET = """<h2 class="sr-only">Morning, one card at a time, with a Send answers button at the end.</h2>
 <style>
 #mc{padding:1rem 0}#mc .bar{height:6px;border-radius:3px;background:var(--bg-neutral);overflow:hidden}
@@ -772,9 +777,9 @@ function btn(text,fn,pressed){var b=el("button",null,text);b.type="button";if(pr
 function done(){return A.filter(function(a){return a!==null&&a!==SKIP}).length}
 function nextOpen(from){for(var k=from;k<C.length;k++)if(A[k]===null)return k;return C.length}
 function answer(v){A[i]=v;i=nextOpen(i+1);draw()}
-function clean(t){return String(t).replace(/[\\u0000-\\u001f\\u007f\\u2028\\u2029]+/g," ").replace(/\\s+/g," ").trim().slice(0,__NOTEMAX__)}
+function clean(t){return String(t).replace(/[\\x00-\\x1f\\x7f\\s]+/g," ").trim().slice(0,__NOTEMAX__)}
 function shown(k){var a=A[k],t=clean(N[k]);if(a===null||a===SKIP)return L.skipped;var b=Array.isArray(a)?(a.length?a.join(" | "):L.none):a;
- if(a===NOTE)return L.note+": "+t;return t?b+" \\u00b7 "+L.note+": "+t:b}
+ if(a===NOTE)return L.note+": "+t;return t?b+" \u00b7 "+L.note+": "+t:b}
 function draw(){
  var n=done();$("mc-p").textContent=L.progress.replace("{done}",n).replace("{total}",C.length);
  $("mc-f").style.width=Math.round(100*n/C.length)+"%";
@@ -783,11 +788,11 @@ function draw(){
  var body=$("mc-body");body.textContent="";var card=el("div","card");body.appendChild(card);
  if(i>=C.length){
   card.appendChild(el("h3",null,L.summary));var s=el("div","sum");
-  C.forEach(function(c,k){var r=el("div",null,c.n+". "+c.title+" \\u2014 "+shown(k));r.addEventListener("click",function(){i=k;draw()});s.appendChild(r)});
-  card.appendChild(s);var row=el("div","row");row.appendChild(btn(L.send+" \\u2197",send));card.appendChild(row);return}
+  C.forEach(function(c,k){var r=el("div",null,c.n+". "+c.title+" \u2014 "+shown(k));r.addEventListener("click",function(){i=k;draw()});s.appendChild(r)});
+  card.appendChild(s);var row=el("div","row");row.appendChild(btn(L.send+" \u2197",send));card.appendChild(row);return}
  var c=C[i];card.appendChild(el("span","tag t-"+c.tier,c.tag));card.appendChild(el("h3",null,c.n+". "+c.title));
  if(c.context.length){var u=el("ul");c.context.forEach(function(x){u.appendChild(el("li",null,x))});card.appendChild(u)}
- if(c.links.length){var ls=el("div","links");c.links.forEach(function(l){if(!/^https?:\\/\\//.test(l.url))return;var a=el("a",null,l.label+" \\u2197");a.setAttribute("href",l.url);a.setAttribute("target","_blank");a.setAttribute("rel","noopener noreferrer");ls.appendChild(a)});card.appendChild(ls)}
+ if(c.links.length){var ls=el("div","links");c.links.forEach(function(l){if(!/^https?:\\/\\//.test(l.url))return;var a=el("a",null,l.label+" \u2197");a.setAttribute("href",l.url);a.setAttribute("target","_blank");a.setAttribute("rel","noopener noreferrer");ls.appendChild(a)});card.appendChild(ls)}
  var row=el("div","row");
  if(c.kind==="pick"){var sel=T[i];
   c.options.forEach(function(o){var b=btn(o,function(){var k=sel.indexOf(o);if(k<0)sel.push(o);else sel.splice(k,1);b.setAttribute("aria-pressed",k<0?"true":"false")},sel.indexOf(o)>=0);row.appendChild(b)});
@@ -801,7 +806,7 @@ function draw(){
  inp.addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.isComposing){e.preventDefault();reply()}});
  nr.appendChild(inp);nr.appendChild(btn(L.reply,reply,A[k]===NOTE?true:null));card.appendChild(nr);card.appendChild(err)}
 function send(){var out=[L.header+(D.date?" "+D.date:"")+":"];
- C.forEach(function(c,k){out.push(c.n+". ["+c.tag+"] "+(c.title.length>70?c.title.slice(0,69)+"\\u2026":c.title)+" \\u2014 "+shown(k))});
+ C.forEach(function(c,k){out.push(c.n+". ["+c.tag+"] "+(c.title.length>70?c.title.slice(0,69)+"\u2026":c.title)+" \u2014 "+shown(k))});
  var text=out.join("\\n");if(typeof sendPrompt==="function"){sendPrompt(text);return}
  var card=$("mc-body").firstChild;card.appendChild(el("p",null,L.copy));var pre=el("pre",null,text);pre.style.whiteSpace="pre-wrap";card.appendChild(pre)}
 $("mc-back").addEventListener("click",function(){if(i>0){i--;draw()}});

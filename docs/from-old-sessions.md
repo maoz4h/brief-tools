@@ -281,3 +281,8 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: a push-log line is not a ledger item (it is the main chat's own log in the Brief, not something read in), so it needs no destination; it becomes a repo-checked fact only when the run opens the commit or PR it names and sees it merged.
 - Left as is: hq's back-online trigger is 2 hours; an hourly private heartbeat may use a shorter one in its own routine. A person-specific hand-off (e.g. a lead into a tool's data repo) belongs in hq's `## Local steps`, not in code.
 - Where it stopped: PR open, waiting for the owner's yes.
+
+## 2026-12-21 · morning 1.3.2: cards that came up empty (branch morning-cards-escapes)
+- Found on a real run: the frame drew with no text in it. The app had decoded the backslash-u escapes in the widget code on its way to show_widget, so raw line separators landed inside a regex and the script didn't parse. The code as the helper printed it was fine, which is why the node tests passed.
+- The same decoding would also have undone the escaping of `<` in titles (they come from email), so the widget data now uses `\x` escapes for quotes, backslashes, `<`, `>`, `&` and control characters. Rule: no backslash-u in anything `cards --widget` prints; tests decode the output and check it still runs and can't be broken out of.
+- Where it stopped: branch ready, waiting for the owner's yes to open the PR.

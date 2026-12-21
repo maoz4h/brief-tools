@@ -25,6 +25,17 @@ def run(args):
     return code, buf.getvalue()
 
 
+def decoded(html):
+    """What some apps do to a tool's text on the way to show_widget: every backslash-u escape becomes its character."""
+    return re.sub(r"\\u([0-9a-fA-F]{4})", lambda x: chr(int(x.group(1), 16)), html)
+
+
+def data_of(html):
+    """The cards object inside the widget's script, as Python reads it."""
+    data = re.search(r"var D=(\{.*?\}),L=", html, re.S).group(1)
+    return json.loads(re.sub(r"\\x([0-9a-f]{2})", r"\\u00\1", data))
+
+
 def card(**kw):
     c = {"tag": "Inbox", "title": "A thing"}
     c.update(kw)
@@ -146,8 +157,24 @@ class Widget(unittest.TestCase):
         self.assertEqual(html.count("</script>"), 1)
         self.assertNotIn("<img", html)
         self.assertNotIn(" ", html)
-        data = re.search(r"var D=(\{.*?\}),L=", html, re.S).group(1)
-        self.assertEqual(json.loads(data)["cards"][0]["title"], evil)
+        self.assertEqual(data_of(html)["cards"][0]["title"], evil)
+
+    def test_no_escape_that_an_app_may_decode(self):
+        # Before: an app decoded the backslash-u escapes, a raw line separator landed in a regex, and the frame was empty.
+        html = m.cards_widget(m.load_cards(DANA)[0])
+        self.assertNotIn("\\u", html)
+        self.assertEqual(decoded(html), html)
+
+    def test_text_cannot_break_out_after_an_app_decodes_escapes(self):
+        for evil in ("</script><img src=x onerror=alert(1)>", "\\u003c/script\\u003e\\u003cimg src=x\\u003e",
+                     "\\\\u003c/script>", 'a "quoted" \\ slash', "\\x3c/script\\x3e", "\\u0022,x:alert(1),y:\\u0022"):
+            doc, problems = load([card(title=evil, context=[evil])])
+            self.assertEqual(problems, [])
+            html = m.cards_widget(doc)
+            self.assertEqual(decoded(html), html, evil)
+            self.assertEqual(html.count("</script"), 1, evil)
+            self.assertNotIn("<img", html)
+            self.assertEqual(data_of(html)["cards"][0]["title"], evil)
 
     def test_shown_only_as_text(self):
         html = m.cards_widget(m.load_cards(DANA)[0])
@@ -177,6 +204,21 @@ class ClickThrough(unittest.TestCase):
             out = subprocess.run(args + (["nosend"] if nosend else []),
                                  capture_output=True, text=True, check=True).stdout
         return json.loads(out)
+
+    def test_draws_after_an_app_decodes_escapes(self):
+        real = m.cards_widget
+        try:
+            m.cards_widget = lambda doc: decoded(real(doc))
+            r = self.clicks(["<type>fine\u2028x", "Reply", "<skip>", "<skip>", "<skip>", "Send"])
+        finally:
+            m.cards_widget = real
+        self.assertEqual(r["log"][0]["title"], "1. Approve the Q1 roadmap draft")
+        self.assertTrue(r["sent"].splitlines()[1].endswith("\u2014 note: fine x"))
+
+    def test_special_characters_show_as_written(self):
+        title = 'R&D <b> "quote" \\ \\u003c \\x3c'
+        r = self.clicks([], doc=load([card(title=title)])[0])
+        self.assertEqual(r["log"][0]["title"], "1. " + title)
 
     def test_one_by_one_then_send(self):
         r = self.clicks(["Approve", "<skip>", "Robot", "Add selected", "<back>", "Add selected", "Got it", "Send"])
