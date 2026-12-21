@@ -587,6 +587,8 @@ class Promises(unittest.TestCase):
 
     def test_asked_once_and_sent_never(self):
         for status in ("asked", "sent", "dropped"):
+            if os.path.exists(self.file):
+                os.remove(self.file)
             self.add()
             self.assertEqual(run("promise-set", self.file, "--link", self.LINK, "--status", status)[0], 0)
             self.assertEqual(self.due("2027-04-01T09:00"), "", status)
@@ -610,6 +612,16 @@ class Promises(unittest.TestCase):
         run("promise-set", self.file, "--link", self.LINK, "--due", "2027-03-11", "--status", "asked")
         self.assertEqual(self.due("2027-03-12T09:00"), "")
         self.assertEqual(run("promise-set", self.file, "--link", self.LINK, "--due", "2030-01-01", "--status", "sent")[0], 2)
+
+    def test_remind_me_later_while_another_promise_is_open(self):
+        self.add()
+        run("promise-set", self.file, "--link", self.LINK, "--status", "asked")
+        self.assertEqual(self.add(due="2027-05-01", about="the contract"), (0, "added"))
+        run("promise-set", self.file, "--link", self.LINK, "--due", "2027-03-04", "--status", "dropped")
+        self.assertEqual(self.add(due="2027-03-24"), (0, "added"))
+        self.assertIn("the annual plan", self.due("2027-03-25T09:00"))
+        self.assertEqual(self.add(due="2027-03-24", about="annual plan, reworded"), (0, "known"))
+        self.assertEqual(self.add(due="2027-06-01", about="The contract"), (0, "known"))
 
     def test_words_from_a_mail_stay_one_plain_line(self):
         self.add(who="Dana\n## Approved", about="plan · open\u2028- 2020-01-01 <b>`x`")
