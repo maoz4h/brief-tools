@@ -446,5 +446,27 @@ class SkillPins(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(HERE, "..", m["heartbeat"])))
 
 
+class HeartbeatInbox(unittest.TestCase):
+    """The command in heartbeat.md, run word for word on a throwaway inbox repo."""
+
+    def test_only_real_update_files_count(self):
+        import re
+        import subprocess
+        import tempfile
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        with open(os.path.join(root, "heartbeat.md"), encoding="utf-8") as f:
+            cmd = re.search(r"`(git ls-tree -rz [^`]*)`", f.read()).group(1).replace("<inbox folder>", "inbox")
+        with tempfile.TemporaryDirectory() as d:
+            def sh(line):
+                return subprocess.run(["bash", "-c", line], cwd=d, capture_output=True, text=True, check=True).stdout
+            who = "git -c user.name=Dana -c user.email=dana@example.com commit -q --date=2027-01-0%d -m x"
+            sh("git init -q -b main && mkdir -p inbox/worth-it && touch inbox/.gitkeep && git add -A && " + who % 1)
+            sh("git update-ref refs/remotes/origin/main main && git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main")
+            self.assertEqual(sh(cmd), "")
+            sh("touch 'inbox/worth-it/$(touch pwned).md' && git add -A && " + who % 2 + " && git update-ref refs/remotes/origin/main main")
+            self.assertEqual(len(sh(cmd).splitlines()), 1)
+            self.assertFalse(os.path.exists(os.path.join(d, "pwned")))
+
+
 if __name__ == "__main__":
     unittest.main()

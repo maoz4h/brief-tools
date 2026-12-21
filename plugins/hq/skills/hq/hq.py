@@ -32,7 +32,7 @@
   hq.py promises-due <promises.md> [--now YYYY-MM-DDTHH:MM]
         prints the open promises whose time has come, one line each, and a PROBLEM line for one it can't read.
         A promise with only a date is due at the end of that day's work, 17:00
-  hq.py promise-set <promises.md> --link <thread link> --status asked|sent|dropped [--today YYYY-MM-DD]
+  hq.py promise-set <promises.md> --link <thread link> --status asked|sent|dropped [--due <its due>] [--today YYYY-MM-DD]
         records what became of it, so nobody is asked twice about one promise
   hq.py outbox-list --brief <Brief> --outbox <folder>
         one line per cloud note in the outbox folder (done/, README and files with no "## For Brief" or
@@ -276,15 +276,22 @@ def promises_due(text, now):
     return out
 
 
-def promise_set(text, link, status, today):
-    """(new text, changed). Marks the newest open or asked promise of that thread."""
+def promise_set(text, link, status, today, due=None):
+    """(new text, changed). Marks the thread's promise with that due time. Without one, the promise HQ asked about
+    when it is dropped, else the newest open or asked one."""
     lines = (text or "").splitlines(True)
-    for i in range(len(lines) - 1, -1, -1):
-        m = PROMISE.match(lines[i])
-        if m and m.group(5) == link and m.group(4).split()[0] in ("open", "asked"):
-            lines[i] = "- %s · %s · %s · %s %s · %s\n" % (m.group(1), m.group(2), m.group(3), status, today.isoformat(), link)
-            return "".join(lines), True
-    return text, False
+    found = []
+    for i, line in enumerate(lines):
+        m = PROMISE.match(line)
+        if m and m.group(5) == link and m.group(4).split()[0] in ("open", "asked") and due in (None, m.group(1)):
+            found.append((i, m))
+    if due is None and status == "dropped":
+        found = [f for f in found if f[1].group(4) != "open"] or found
+    if not found:
+        return text, False
+    i, m = found[-1]
+    lines[i] = "- %s · %s · %s · %s %s · %s\n" % (m.group(1), m.group(2), m.group(3), status, today.isoformat(), link)
+    return "".join(lines), True
 
 
 def skipped(text):
@@ -836,7 +843,7 @@ def main(argv):
             if status not in ("asked", "sent", "dropped"):
                 print("PROBLEM: --status is asked, sent or dropped")
                 return 2
-            new, ok = promise_set(text, _opt(argv, "--link"), status, today)
+            new, ok = promise_set(text, _opt(argv, "--link"), status, today, _opt(argv, "--due"))
             said = status if ok else "PROBLEM: no open promise with that link"
         if new != text:
             _write(path, new)

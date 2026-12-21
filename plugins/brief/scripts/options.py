@@ -82,11 +82,14 @@ def state(option, text):
     if not raw:
         return option.get("default", "off")
     low = raw.lower()
-    # "off", "off for now", "none.", "no (maybe later)"; but "no politics, please" is a real answer.
-    if re.match(re.escape(off_value(option).lower()) + r"(?!\w)", low) or re.match(r"off\b|(?:no|none)\s*(?:$|[.,;(])", low):
+    # "off", "off for now", "none.", "no - office only", "not yet"; but "no politics, please" is a real answer.
+    if re.match(re.escape(off_value(option).lower()) + r"(?!-?\w)", low) or \
+            re.match(r"off(?!-?\w)|(?:no|none)\s*(?:$|[.,;(]|[–—]|-\s)|not (?:for )?(?:now|yet)\b", low):
         return "off"
-    if option.get("names") and option["names"].lower() not in re.sub(r"\([^)]*\)", "", low):
-        return "off"
+    if option.get("names"):
+        word = option["names"].lower()  # "in Morning, no phone push" names it only to say no
+        if word not in re.sub(r"\([^)]*\)|\bno (?:\w+ )?" + re.escape(word), "", low):
+            return "off"
     return "on"
 
 
@@ -151,8 +154,15 @@ def collect(brief, plugins_text, given=None):
         opts = options_of(manifest)
         if opts:
             text = _config(config_path(brief, name, given or {}))
-            out.append((name, text is not None, [(o, state(o, text)) for o in opts]))
+            out.append((name, text is not None, [
+                (dict(o, now=value_of(text, o["setting"]) if text and o.get("setting") else None), state(o, text))
+                for o in opts]))
     return out
+
+
+def waiting_for(option, states):
+    """The options this one needs that aren't on."""
+    return [n[7:] for n in option["needs"] if n.startswith("option:") and states.get(n[7:].lower()) != "on"]
 
 
 def need_words(needs):
@@ -165,15 +175,21 @@ def show(tools):
     for tool, read, opts in tools:
         lines.append("## " + tool + ("" if read else " (no settings file found: not set up yet, or its data is in "
                                      "its own repo; pass --config %s=<file>)" % tool))
+        states = {o["name"].lower(): st for o, st in opts}
         for o, st in sorted(opts, key=lambda p: {"off": 0, "unknown": 1, "on": 2}[p[1]]):
             line = "- [%s] %s: %s" % (st, o["name"], o["does"])
             if o["needs"]:
                 line += " Needs %s." % need_words(o["needs"])
             if st != "on":
                 line += " To turn it on: %s" % (o["how"] or 'say "turn on %s".' % o["name"].lower())
+            elif waiting_for(o, states):
+                line += " Does nothing until this is on: %s." % ", ".join(waiting_for(o, states))
             lines.append(line)
-            if st != "on" and o.get("value"):
-                lines.append("  Line: - %s: %s" % (clean(o["setting"], 60), clean(o["value"], 120)))
+            new = o.get("value") if st != "on" else off_value(o) if "value" in o or "off" in o else None
+            if new:
+                lines.append("  Line: - %s: %s" % (clean(o["setting"], 60), clean(new, 120)))
+                if o["now"]:
+                    lines.append("  Now: - %s: %s" % (clean(o["setting"], 60), clean(o["now"], 220)))
         lines.append("")
     return "\n".join(lines).rstrip("\n") or "None of your installed tools has options to turn on."
 
@@ -184,7 +200,11 @@ def set_line(text, setting, value):
     rest = text[len(head):]
     pat = re.compile(r"^- " + re.escape(setting) + NOTE + r":[^\r\n]*", re.M)
     new = "- %s: %s" % (setting, value)
+    if len(pat.findall(head)) > 1:
+        raise ValueError("that setting is there twice; keep one line and try again")
     found = pat.search(head)
+    if found and re.match(r"\r?\n[ \t]+\S", head[found.end():]):
+        raise ValueError("its value goes on in the next line; change it by hand")
     if found and re.search(r"\. [A-Z][^:.\r\n]{1,40}:(?=\s|$)", re.sub(r"\([^)\r\n]*\)", "", found.group(0))):
         raise ValueError("that line holds several settings; change it by hand")
     if not found and value_of(text, setting) is not None:
@@ -192,7 +212,7 @@ def set_line(text, setting, value):
     if found:
         return pat.sub(lambda _: new, head, count=1) + rest
     last = None
-    for last in re.finditer(r"^- [^\r\n]*", head, re.M):
+    for last in re.finditer(r"^- [^\r\n]*(?:\r?\n[ \t]+\S[^\r\n]*)*", head, re.M):
         pass
     if last is None:
         raise ValueError("the config has no settings lines to add to")
@@ -210,7 +230,7 @@ def set_option(brief, plugins_text, tool, name, want):
                 continue
             if st == want:  # never write over the person's own value with the default one
                 return 0, "%s is already %s; nothing changed" % (o["name"], want)
-            missing = [n[7:] for n in o["needs"] if n.startswith("option:") and states.get(n[7:].lower()) != "on"]
+            missing = waiting_for(o, states)
             if want == "on" and missing:
                 return 2, "PROBLEM: it does nothing until this is on: %s" % ", ".join(missing)
             if want == "on" and "value" not in o:
@@ -218,22 +238,32 @@ def set_option(brief, plugins_text, tool, name, want):
             if want == "off" and "value" not in o and "off" not in o:
                 return 2, "PROBLEM: one line can't turn this off; change it in the tool's setup"
             path = os.path.join(brief, "config", tool + ".md")
-            if os.path.islink(path) or not os.path.isfile(path):
-                return 2, "PROBLEM: no config/%s.md yet: run /%s:setup first" % (tool, tool)
+            inside = os.path.join(os.path.realpath(brief), "config", tool + ".md")
+            if not os.path.isfile(path) or os.path.realpath(path) != inside:
+                return 2, "PROBLEM: no config/%s.md in your Brief: run /%s:setup first, or change the line by hand if " \
+                    "this tool keeps its settings in its own data folder" % (tool, tool)
+            tmp = None
             try:
                 with open(path, encoding="utf-8", newline="") as f:
                     text = f.read()
                 new = set_line(text, o["setting"], o["value"] if want == "on" else off_value(o))
+                if new == text:
+                    return 0, "unchanged"
+                fd, tmp = tempfile.mkstemp(prefix=".options.", dir=os.path.dirname(path))
+                with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+                    f.write(new)
+                os.chmod(tmp, os.stat(path).st_mode & 0o7777)
+                os.replace(tmp, path)
             except (OSError, UnicodeDecodeError, ValueError) as err:
+                if tmp and os.path.exists(tmp):
+                    os.remove(tmp)
                 return 2, "PROBLEM: %s; nothing changed" % err
-            if new == text:
-                return 0, "unchanged"
-            fd, tmp = tempfile.mkstemp(prefix=".options.", dir=os.path.dirname(path))
-            with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
-                f.write(new)
-            os.chmod(tmp, os.stat(path).st_mode & 0o7777)
-            os.replace(tmp, path)
-            return 0, "%s is now %s" % (o["name"], want)
+            said = "%s is now %s" % (o["name"], want)
+            if o["now"]:
+                said += "; was: - %s: %s" % (clean(o["setting"], 60), clean(o["now"], 220))
+            after = dict(states, **{o["name"].lower(): want})
+            idle = [p["name"] for p, was in opts if want == "off" and was == "on" and o["name"] in waiting_for(p, after)]
+            return 0, said + ("; does nothing until it's on again: %s" % ", ".join(idle) if idle else "")
         return 2, "PROBLEM: %s has no option called %s" % (tool, clean(name, 60))
     return 2, "PROBLEM: %s isn't installed, or has no options" % clean(tool, 60)
 
@@ -331,6 +361,9 @@ def main(argv):
         return 2
     plugins = _read(opts.get("--plugins", DEFAULT_PLUGINS))
     if args[0] == "set":
+        if given:
+            print("PROBLEM: set only changes config files in the Brief, not one given with --config")
+            return 2
         if len(args) != 4 or args[3] not in ("on", "off"):
             print(__doc__.strip(), file=sys.stderr)
             return 2
