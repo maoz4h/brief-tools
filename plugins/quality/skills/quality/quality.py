@@ -287,9 +287,10 @@ def check(text):
         v = field(text, key)
         if v is not None and v.strip().lower() not in ("yes", "no"):
             problems.append("%s must be yes or no" % key)
-    for r in repo_list(field(text, "Public repos")):
+    public = (field(text, "Public repos") or "off").strip()
+    for r in [] if public.lower() in ("on", "off") else repo_list(public) or [public]:
         if not REPO.fullmatch(r):
-            problems.append("Public repos: '%s' is not owner/repo" % r)
+            problems.append("Public repos: '%s' is not owner/repo, on (none should be public) or off" % r)
     for f in ask_fallback(text):
         if _brief_rel(f) is None:
             problems.append("Ask fallback: '%s' must be a file inside the Brief, like queue.md" % f)
@@ -431,11 +432,13 @@ def repos_report(text, listed):
 
 
 def open_repos(text, listed):
-    """Public repos that aren't on the 'Public repos' line; None when the config has no such line. A line that can't
+    """Public repos that aren't on the 'Public repos' line ('on' means none should be public); None when it is off or
+    missing. A line that can't
     be read counts as open: a check about privacy never passes on what it didn't understand."""
-    if field(text, "Public repos") is None:
+    raw = (field(text, "Public repos") or "off").strip()
+    if raw.lower() == "off":
         return None
-    meant = {r.lower() for r in repo_list(field(text, "Public repos"))}
+    meant = set() if raw.lower() == "on" else {r.lower() for r in repo_list(raw)}
     out = []
     for line in listed:
         parts = line.split()

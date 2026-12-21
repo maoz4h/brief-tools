@@ -623,7 +623,32 @@ class PublicRepos(unittest.TestCase):
         listed = ["Dana-Example/Kestrel-Site PUBLIC", "dana-example/notes PRIVATE", "dana-example/diary PUBLIC",
                   "dana-example/team INTERNAL", ""]
         self.assertEqual(q.open_repos(self.TEXT, listed), ["dana-example/diary"])
-        self.assertEqual(q.open_repos(CFG + "\n- Public repos: none\n", ["dana-example/a PUBLIC"]), ["dana-example/a"])
+        self.assertEqual(q.open_repos(CFG + "\n- Public repos: on\n", ["dana-example/a PUBLIC"]), ["dana-example/a"])
+
+    def test_the_options_command_turns_it_off_cleanly(self):
+        """Through the real "turn it off" command: the config stays valid and the check stops."""
+        with tempfile.TemporaryDirectory() as t:
+            os.mkdir(os.path.join(t, "config"))
+            cfg, plugins = os.path.join(t, "config", "quality.md"), os.path.join(t, "installed.json")
+            with open(cfg, "w", encoding="utf-8") as f:
+                f.write(CFG.replace("\n- ", "\n- Public repos: on\n- ", 1))
+            with open(plugins, "w", encoding="utf-8") as f:
+                json.dump({"plugins": {"quality@brief-tools": [{"installPath": os.path.join(PLUGINS, "quality")}]}}, f)
+
+            def options(*args):
+                r = subprocess.run([sys.executable, os.path.join(PLUGINS, "brief", "scripts", "options.py"), *args,
+                                    "--brief", t, "--plugins", plugins], capture_output=True, text=True)
+                return r.stdout + r.stderr
+            line = [x for x in options("list").splitlines() if "Repo public by mistake" in x]
+            self.assertEqual(len(line), 1)
+            self.assertIn("[on]", line[0])
+            options("set", "quality", "Repo public by mistake", "off")
+            with open(cfg, encoding="utf-8") as f:
+                text = f.read()
+        self.assertIn("- Public repos: off", text)
+        self.assertEqual(q.check(text), [])
+        self.assertIsNone(q.open_repos(text, ["dana-example/kestrel-site PUBLIC"]))
+        self.assertEqual(len(q.check(CFG + "\n- Public repos: none\n")), 1)
 
     def test_off_without_the_line(self):
         self.assertIsNone(q.open_repos(CFG, ["dana-example/diary PUBLIC"]))
