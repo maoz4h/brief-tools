@@ -156,6 +156,44 @@ class TestInBrowser(unittest.TestCase):
         finally:
             wa_browser.pause = old
 
+    def _community_list(self, label_testid):
+        # a community's own row carries the sub-group's name as a small label over the
+        # community's name; the sub-group's real row is further down the list
+        self.load('<style>#pane-side{height:600px;overflow:auto}.r{height:70px}span{display:block;height:20px}</style>'
+                  '<div id="pane-side"><div class="r" role="row" onclick="show(\'Oak community\')">'
+                  f'<div data-testid="{label_testid}"><span title="Oak notices">Oak notices</span></div>'
+                  '<div data-testid="cell-frame-title"><span title="Oak community">Oak community</span></div></div>'
+                  + "".join(f'<div class="r" role="row"><div data-testid="cell-frame-title"><span title="c{i}">c{i}</span>'
+                            '</div></div>' for i in range(60)) +
+                  '<div class="r" role="row" id="real" onclick="show(\'Oak notices\')"></div></div>'
+                  '<div id="main"><header></header></div><script>window.opened=[];'
+                  'const p=document.querySelector("#pane-side");p.addEventListener("scroll",()=>{'  # like WhatsApp, the far
+                  'document.querySelector("#real").innerHTML=p.scrollTop>2500?'  # row exists only when scrolled near it
+                  '"<div data-testid=\\"cell-frame-title\\"><span title=\\"Oak notices\\">Oak notices</span></div>":""});'
+                  'function show(t){opened.push(t);'
+                  'document.querySelector("#main header").innerHTML='
+                  '"<span data-testid=\\"conversation-info-header-chat-title\\">"+t+"</span>"}</script>')
+        wa = wa_browser.WA(["Oak notices"])
+        wa.page = self.page
+        old = wa_browser.pause
+        wa_browser.pause = lambda *a: self.page.wait_for_timeout(30)
+        try:
+            return wa.open_group("Oak notices"), self.page.evaluate("opened"), wa.list_titles()
+        finally:
+            wa_browser.pause = old
+
+    def test_open_group_skips_the_label_on_a_community_row(self):
+        ok, opened, titles = self._community_list("cell-frame-label")
+        self.assertTrue(ok)
+        self.assertEqual(opened, ["Oak notices"])  # the community's chat was never opened
+        self.assertIn("Oak community", titles)
+
+    def test_open_group_does_not_spend_every_click_on_one_wrong_row(self):
+        # the same row, if WhatsApp renames the label field: tried twice at most, then left alone
+        ok, opened, _ = self._community_list("renamed")
+        self.assertTrue(ok)
+        self.assertEqual(opened, ["Oak community"] * 2 + ["Oak notices"])
+
     def test_open_group_still_refuses_a_different_title(self):
         self._chat_list(["Pine class only extra", "Pine class", "x Pine class only"])
         wa = wa_browser.WA(["Pine class only"])
