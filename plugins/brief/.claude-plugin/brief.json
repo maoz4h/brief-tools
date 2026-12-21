@@ -89,6 +89,32 @@
       "off": "none",
       "how": "say \"/brief:setup\" and name the log file.",
       "since": "0.10.0"
+    },
+    {
+      "name": "Proposals in Morning",
+      "does": "brief-learn's proposals as numbered lines in Morning; your answer there merges them.",
+      "fits": "brief-learn's pull request has waited for days",
+      "needs": [
+        "github",
+        "plugin:morning",
+        "option:brief-learn"
+      ],
+      "setting": "Proposals in Morning",
+      "default": "off",
+      "value": "on",
+      "since": "0.13.0"
+    },
+    {
+      "name": "Weekly review",
+      "does": "Once a week, the Brief lines older than a week, to keep or drop.",
+      "fits": "an old line in the Brief misled a chat",
+      "needs": [
+        "plugin:morning"
+      ],
+      "setting": "Weekly review",
+      "default": "off",
+      "value": "on",
+      "since": "0.13.0"
     }
   ],
   "settings": [

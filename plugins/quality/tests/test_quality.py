@@ -614,6 +614,28 @@ class RepoCheck(unittest.TestCase):
                              os.path.join(brief, "docs", "quality", "repo-check", "2026-12-17.md"))
 
 
+class PublicRepos(unittest.TestCase):
+    """Optional: say when a repo is public and the person didn't list it as public on purpose."""
+    TEXT = CFG + "\n- Public repos: dana-example/kestrel-site\n"
+
+    def test_only_the_unlisted_public_one(self):
+        listed = ["Dana-Example/Kestrel-Site PUBLIC", "dana-example/notes PRIVATE", "dana-example/diary PUBLIC",
+                  "dana-example/team INTERNAL", ""]
+        self.assertEqual(q.open_repos(self.TEXT, listed), ["dana-example/diary"])
+        self.assertEqual(q.open_repos(CFG + "\n- Public repos: none\n", ["dana-example/a PUBLIC"]), ["dana-example/a"])
+
+    def test_off_without_the_line(self):
+        self.assertIsNone(q.open_repos(CFG, ["dana-example/diary PUBLIC"]))
+
+    def test_what_it_cannot_read_is_never_clean(self):
+        self.assertEqual(q.open_repos(self.TEXT, ["dana-example/notes", "dana-example/x SECRET", "<html> error"]),
+                         ["dana-example/notes", "dana-example/x", "unreadable line"])
+
+    def test_bad_values_are_named(self):
+        for line in ("- Public repos: my site", "- Auto facts: maybe", "- About me checklist: 1"):
+            self.assertEqual(len(q.check(CFG + "\n" + line + "\n")), 1, line)
+
+
 class Language(unittest.TestCase):
     """Gap 3: an optional report language and a push for the weekly check."""
 

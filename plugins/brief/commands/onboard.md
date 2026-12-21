@@ -116,6 +116,10 @@ On the second yes only: write the two lines to a temporary file and run `gh issu
 
 Record the outcome in the progress file as "Told maker: yes <date>", "Told maker: no" or "Told maker: skipped", so it's never asked again.
 
+## 6b. Optional: the full setup
+
+Ask once: "Want me to set up everything that fits you, the way the person who made this runs it? It takes a while and you can stop after any tool. Or add tools one at a time when you need them. everything, or one at a time". On "everything", do section 2b of `${CLAUDE_PLUGIN_ROOT}/commands/options.md` after section 7. "One at a time" is the normal way; don't push. Note the answer in the progress file.
+
 ## 7. Finish
 
 Then mark everything done in the progress file ("Next lesson: none"). In `.brief-tools.md` (create it if missing), add every feature from `${CLAUDE_PLUGIN_ROOT}/features.md` marked "taught in onboarding: yes" to the "Features offered:" line, so the monthly feature news never offers them again. Run `python3 -I ${CLAUDE_PLUGIN_ROOT}/scripts/tips.py begin --brief <Brief>`: for the first six weeks, Morning (or the weekly tidy-up) offers one next step at a time, chosen from my answers here. Commit, and close in at most 5 lines:

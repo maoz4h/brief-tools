@@ -352,3 +352,9 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: the guard workflow passes a push that touches only the four copied files in `brief-copy/`. The other choice, the Brief repo as a source of the cloud run, gives that run a repo it can push to. A run that changed the copy is caught by `brief-copy.sh`, which compares the folder with what it last wrote.
 - Limit: an events newsletter that lands after Morning shows in the next day's Morning, not the same afternoon; a heartbeat file may only report health.
 - job-scout and inbox-zero have a `heartbeat.md` now, so hq checks them once updated.
+
+## 2026-12-21 · brief 0.13.0, quality 1.2.0, safety-net 1.1.3 (step 6c, branch care-addons, stacked on scout-addons)
+- Decision: "set it up like the maker's" is not a list of what one person uses. It is every tool and option that can work for this person, built from the manifests, so it never goes stale and tells nothing about anyone.
+- Decision: a proposals pull request is merged only on the person's typed answer. A private setup that merges sure items by itself keeps that rule in its own local section; it is not an option here, since the house rules say nothing merges without a yes.
+- Decision: `config/brief.md` can have optional lines (`OPTIONAL` in `config.py`), so a new option needs no format change.
+- Checked, nothing to add: safety-net's settings copy already holds the global CLAUDE.md, scheduled-task prompts, memory, skills, agents and commands. morning's heartbeat already offers a run when the computer slept through it.

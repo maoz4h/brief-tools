@@ -2,6 +2,10 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-21
+quality can now tell you when one of your GitHub repos is public and you didn't mean it to be.
+- quality 1.2.0. Three new options, off until you turn them on (`/quality:setup`): `Public repos`, `Auto facts` (checks what brief-learn wrote on its own) and `About me checklist` (which parts about you are empty).
+
 ## 2026-12-17 (1.1.0)
 Quality 1.1.0: options for setups that need more, each off until you set it.
 - A check can read its own repos (`Blind sample repos`, `Coverage repos`, `Alignment repos`); the rest read `Repos`.
