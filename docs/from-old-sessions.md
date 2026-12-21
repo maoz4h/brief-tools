@@ -290,6 +290,11 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Review fixes: any click error inside `save_pdf` now counts as a PDF not saved (reported), never a lost group; a viewer that won't close raises `ViewerStuck` and `nightly` stops the night (it would cover every later group). The Close is looked up only inside the viewer (never `#main`, `#pane-side` or the page as a whole). Python finds the bubble by the same rule as ROWS_JS. Titles in another UI language and a decimal-comma size are read. Security review: no findings.
 - After merge: the installed `app/` copy in the data folder must be refreshed the way setup does it, or the night job keeps the old reader.
 
+## 2026-12-21 · morning 1.3.2: cards that came up empty (branch morning-cards-escapes)
+- Found on a real run: the frame drew with no text in it. The app had decoded the backslash-u escapes in the widget code on its way to show_widget, so raw line separators landed inside a regex and the script didn't parse. The code as the helper printed it was fine, which is why the node tests passed.
+- The same decoding would also have undone the escaping of `<` in titles (they come from email), so the widget data now uses `\x` escapes for quotes, backslashes, `<`, `>`, `&` and control characters. Rule: no backslash-u in anything `cards --widget` prints; tests decode the output and check it still runs and can't be broken out of.
+- Where it stopped: PR open, waiting for the owner's yes to merge.
+
 ## 2026-12-21 · newsletter 0.5.0: extra sources (branch newsletter-extra-sources)
 - A generic hook only: a job of the user's own writes a file in their data repo, and `config.md` names it.
 - The file needs `Updated: YYYY-MM-DD HH:MM` and `Status: ok` lines. A missing, old or stopped file is said in the issue, because a job that silently stops is the likely failure.
