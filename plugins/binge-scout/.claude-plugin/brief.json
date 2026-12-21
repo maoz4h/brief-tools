@@ -32,6 +32,7 @@
       ],
       "setting": "Deliver",
       "default": "off",
+      "names": "push",
       "how": "say you want the month's picks as a phone push. A cloud routine also needs PushNotification added to its tools.",
       "since": "0.1.0"
     }

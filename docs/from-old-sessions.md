@@ -339,6 +339,11 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Limit: the check can't see a setting whose name a RUN.md only describes in prose. Add those to the template.
 - The options-check workflow is new: plugin tests did not run on GitHub before. It runs only this one test file.
 
+## 2026-12-21 · brief options: second review of `set` (branch brief-options)
+- Decision: the list shows what a line says now (`Now:`) next to what it would become (`Line:`), and `set` prints what was there. A person's own words in a line are never replaced without a question.
+- Decision: when a line isn't plainly one setting (a value that runs onto the next line, the same setting twice, a linked config folder), `set` refuses and the person changes it by hand.
+- Known and left: a setting written under its own `## Settings` heading reads as not set.
+
 ## 2026-12-21 · brief 0.12.0: the guide (step 6c, branch brief-guide, on top of brief-options)
 - Asked for: Brief guides people without their asking, but doesn't nag. Three moments: when it fits, the first weeks, once a week.
 - Decision: the limits are code (`scripts/tips.py`), not a prompt: one offer a day, needs met, option off (never "unknown"), a no is final until the option's text or needs change, two unanswered offers count as a no, "later" waits 14 days, nothing during onboarding or after "stop the tips". Whether a tip fits is the model's call; it can only pick from what the code allows.
