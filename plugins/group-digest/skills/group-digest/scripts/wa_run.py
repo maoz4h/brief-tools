@@ -28,6 +28,7 @@ from digest import CONFIG, PRIVATE, STATE, load_json, private_dirs, save_json, s
 import notices  # noqa: E402
 import wa_export  # noqa: E402
 from auto import grab, log, run  # noqa: E402
+from wa_browser import ViewerStuck  # noqa: E402  (no browser is started by importing it)
 
 INBOX = PRIVATE / "wa-inbox"
 MAX_GROUPS = 10          # the kids' groups plus a few town/event groups
@@ -201,7 +202,7 @@ def read_group(wa, title: str, since: datetime, media_dir: Path, mode: str = "ph
         pins[title] = ids[-ANCHORS:]
         private_dirs()
         save_json(PINS, pins)
-    out, lost = [], 0
+    out, lost, lost_docs = [], 0, 0
     for r in rows:
         p = wa_export.parse_pre(r.get("pre", ""))
         if not p or p[0] < since - timedelta(minutes=1):
@@ -220,9 +221,15 @@ def read_group(wa, title: str, since: datetime, media_dir: Path, mode: str = "ph
             f = wa.save_pdf(r.get("id", ""), title_pdf, media_dir)
             if f:
                 media.append(f.name)
+            else:
+                lost_docs += 1
         out.append({"pre": r["pre"], "text": r.get("text", ""), "media": media})
     if lost:
         log(f"WA {slug(title)}: {lost} photos could not be read")
+    if lost_docs:  # a weekly plan is missed otherwise without a word (2026-12-19)
+        log(f"WA {slug(title)}: {lost_docs} PDFs could not be saved")
+        notices.add_status(f"WhatsApp: {lost_docs} PDF file(s) in '{title}' could not be downloaded tonight. "
+                           "Open them in WhatsApp (a weekly plan needs its reminders).")
     return out
 
 
@@ -232,7 +239,7 @@ def process(group: str, rows: list[dict], media_dir: Path, tmp: Path, cfg: dict,
     work = tmp / "work"
     out = run("prepare", str(z), "--work", str(work), "--group", group)
     new = int(grab(r"MESSAGES: (\d+) new", out, "0"))
-    res = {"messages": new, "uploaded": 0, "inbox": 0}
+    res = {"messages": new, "uploaded": 0, "inbox": 0, "pdfs": 0}
     if new == 0:
         run("finish", "--work", str(work))
         return res
@@ -255,12 +262,14 @@ def process(group: str, rows: list[dict], media_dir: Path, tmp: Path, cfg: dict,
     box = INBOX / f"{slug(group)}-{datetime.now():%Y%m%d-%H%M}"
     box.mkdir(mode=0o700)
     shutil.copyfile(work / "messages.txt", box / "messages.txt")
+    pdfs = 0
     for f in (work / "export").glob("*.pdf"):
         shutil.copyfile(f, box / f.name)
+        pdfs += 1
     for f in box.iterdir():
         f.chmod(0o600)
-    notices.add_messages(group, new, box, mode)
-    res["inbox"] = 1
+    notices.add_messages(group, new, box, mode, pdfs)
+    res["inbox"], res["pdfs"] = 1, pdfs
     run("finish", "--work", str(work))
     return res
 
@@ -335,7 +344,8 @@ def nightly(wa, cfg: dict, dry: bool = False) -> int:
                 log(f"WA {slug(group)}: DRY {len(rows)} messages, {sum(len(r['media']) for r in rows)} media")
                 continue
             r = process(group, rows, media_dir, tmp, cfg, mode)
-            log(f"WA {slug(group)}: {r['messages']} new messages, {r['uploaded']} photos uploaded")
+            log(f"WA {slug(group)}: {r['messages']} new messages, {r['uploaded']} photos uploaded"
+                + (f", {r['pdfs']} PDFs for Morning" if r.get("pdfs") else ""))
             s = wa.ready_state()
             if s != "ready":
                 return stop(wa, s, f"after {slug(group)}")
@@ -343,6 +353,9 @@ def nightly(wa, cfg: dict, dry: bool = False) -> int:
             failed += 1
             log(f"WA {slug(group)}: not read, dates unclear: {e}")
             notices.add_status(f"WhatsApp group '{group}' was not read tonight: its dates could not be read for sure.")
+        except ViewerStuck as e:  # the viewer would cover every later group: stop the night here
+            log(f"WA {slug(group)}: {e}")
+            return stop(wa, "viewer", f"in {slug(group)}")
         except NotTheSameGroup as e:
             failed += 1
             log(f"WA {slug(group)}: refused: {e}")
