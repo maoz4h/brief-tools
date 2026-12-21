@@ -1,6 +1,6 @@
 {
   "name": "quality",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Scheduled self-checks that keep your Brief and your tools honest: are your tools still running, does merged work match what you asked for, what about you is missing or stale in your Brief, do your rules contradict each other, and what's new in Claude that could help. Results go to your Morning as questions; nothing is changed without your yes.",
   "license": "MIT",
   "author": { "name": "brief-tools" },

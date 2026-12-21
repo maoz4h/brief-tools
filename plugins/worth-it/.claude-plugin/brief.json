@@ -30,5 +30,48 @@
     "browser sign-in cookies, read locally on a Mac, only for the big social sites"
   ],
   "config_format": 1,
-  "sample": "sample.md"
+  "sample": "sample.md",
+  "options": [
+    {
+      "name": "Tell your Brief",
+      "does": "When a post touches one of your projects, one line goes to your Brief inbox for your yes.",
+      "fits": "a link they sent fits a project in their Brief",
+      "needs": [
+        "inbox"
+      ],
+      "setting": "Brief pushes",
+      "default": "on",
+      "value": "on",
+      "since": "1.0.0"
+    },
+    {
+      "name": "worth-it on your phone",
+      "does": "Paste a link in Claude on your phone and get the same verdict and the same log.",
+      "fits": "they send links from their phone, or save them for later",
+      "needs": [
+        "github"
+      ],
+      "setting": "Phone",
+      "default": "off",
+      "how": "say \"/worth-it:setup\" and yes to the phone step.",
+      "since": "1.0.0"
+    },
+    {
+      "name": "Posts to never show",
+      "does": "Kinds of posts worth-it skips without a verdict.",
+      "fits": "they reject the same kind of post again and again",
+      "needs": [],
+      "setting": "Never show",
+      "default": "off",
+      "how": "say which kinds of posts you never want.",
+      "since": "1.0.0"
+    }
+  ],
+  "settings": [
+    "Data",
+    "Data repo",
+    "Auto-updates",
+    "Answers",
+    "Weekly review"
+  ]
 }

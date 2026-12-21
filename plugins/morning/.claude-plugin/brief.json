@@ -35,5 +35,87 @@
     "today's Morning items as cards, for the one-at-a-time view"
   ],
   "config_format": 1,
-  "sample": "sample.md"
+  "sample": "sample.md",
+  "options": [
+    {
+      "name": "Morning cards",
+      "does": "In the desktop app, Morning comes as cards you answer one at a time, most urgent first.",
+      "fits": "they answer Morning's items in long typed messages",
+      "needs": [
+        "desktop"
+      ],
+      "setting": "Cards",
+      "default": "on",
+      "value": "auto",
+      "since": "1.2.0"
+    },
+    {
+      "name": "Morning on your phone",
+      "does": "A push notification when Morning is ready, with the number of items.",
+      "fits": "they open Morning late in the day",
+      "needs": [
+        "phone-push"
+      ],
+      "setting": "Phone push",
+      "default": "on",
+      "value": "on",
+      "since": "1.0.0"
+    },
+    {
+      "name": "Every inbox follow-up",
+      "does": "Morning shows all of inbox-zero's follow-ups, not only the ones to nudge or already answered.",
+      "fits": "they ask what they are still waiting for",
+      "needs": [
+        "plugin:inbox-zero"
+      ],
+      "setting": "Inbox follow-ups",
+      "default": "off",
+      "value": "all",
+      "off": "marked",
+      "since": "1.1.2"
+    },
+    {
+      "name": "Words to leave out",
+      "does": "Morning never shows an item that names a word on your list.",
+      "fits": "they skip or dismiss items about the same thing again and again",
+      "needs": [],
+      "setting": "Leave out",
+      "default": "off",
+      "how": "say which words Morning should never show.",
+      "since": "1.1.0"
+    },
+    {
+      "name": "Pull request that waits for you",
+      "does": "One pull request you name goes to the top of Morning when it has waited a few days.",
+      "fits": "a pull request they must approve keeps waiting for days",
+      "needs": [
+        "github"
+      ],
+      "setting": "Waiting PR",
+      "default": "off",
+      "how": "say \"/morning:setup\" and name the repo and branch.",
+      "since": "1.1.0"
+    },
+    {
+      "name": "Count from a push log",
+      "does": "Morning also reports what your main chat logged as built, not only merged pull requests.",
+      "fits": "they keep a file that logs what was built",
+      "needs": [],
+      "setting": "Push log",
+      "default": "off",
+      "how": "say \"/morning:setup\" and name the log file.",
+      "since": "1.1.0"
+    }
+  ],
+  "settings": [
+    "Time",
+    "Runs",
+    "Weekly day",
+    "Order",
+    "Shipped from",
+    "Log",
+    "State",
+    "Reminders from",
+    "Waiting PR first after"
+  ]
 }

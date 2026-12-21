@@ -29,5 +29,51 @@
   "secrets": [],
   "local_data": [],
   "config_format": 0,
-  "sample": "sample.md"
+  "sample": "sample.md",
+  "options": [
+    {
+      "name": "worth-it lessons",
+      "does": "The newsletter filters stories with the lessons worth-it learned from your ratings.",
+      "fits": "they rate newsletter items the way they already rated links",
+      "needs": [
+        "plugin:worth-it"
+      ],
+      "setting": "worth-it lessons",
+      "default": "off",
+      "how": "say \"use my worth-it lessons in the newsletter\".",
+      "since": "0.3.0"
+    },
+    {
+      "name": "Extra sources",
+      "does": "A file another job of yours writes before the weekly run is read as leads.",
+      "fits": "they collect posts or links with a job of their own",
+      "needs": [],
+      "setting": "Extra sources",
+      "default": "off",
+      "how": "say which file in your newsletter data the run should read.",
+      "since": "0.5.0"
+    },
+    {
+      "name": "Newsletter on your phone",
+      "does": "A push with the first line and the Focus titles.",
+      "fits": "they miss the weekly issue",
+      "needs": [
+        "phone-push"
+      ],
+      "setting": "Deliver",
+      "default": "on",
+      "how": "say you want the newsletter as a phone push.",
+      "since": "0.3.0"
+    }
+  ],
+  "settings": [
+    "Runs",
+    "Brief",
+    "Topics",
+    "Language",
+    "Issues folder",
+    "Title",
+    "Closing line",
+    "Ratings arrive"
+  ]
 }

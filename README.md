@@ -48,7 +48,7 @@ Brief is also a way of working with Claude: one main chat you talk to, separate 
 
 | Tool | What it does | Install |
 |---|---|---|
-| brief | the base: `/brief:onboard` sets up your Brief and teaches it; `/brief:setup` sets or changes its settings (and `/brief:remove` undoes it, keeping your files); `/brief:status` shows what's happening; `/brief:remember` writes what a session learned into your Brief, after you see each change; `/brief:add-tool` lists the tools and adds the ones you pick | `/plugin install brief@brief-tools` |
+| brief | the base: `/brief:onboard` sets up your Brief and teaches it; `/brief:setup` sets or changes its settings (and `/brief:remove` undoes it, keeping your files); `/brief:status` shows what's happening; `/brief:remember` writes what a session learned into your Brief, after you see each change; `/brief:add-tool` lists the tools and adds the ones you pick; `/brief:options` ("what can I turn on?") lists the options of the tools you have | `/plugin install brief@brief-tools` |
 | worth-it | paste a social-media link, get Focus, Later or Skip and what to do with it; its ideas name your own projects from your Brief; your log and to-do stay in your own data folder | `/plugin install worth-it@brief-tools`, then `/worth-it:setup` |
 | humanizer | writes or rewrites text people will read (emails, posts, bot replies) so it doesn't read as AI-written; English and Hebrew; nothing to set up | `/plugin install humanizer@brief-tools` |
 | events-scout | once a week, 3 to 8 events near home for the coming week; learns your taste from your ratings; your profile stays in your own private repo | `/plugin install events-scout@brief-tools`, then `/events-scout:setup` |

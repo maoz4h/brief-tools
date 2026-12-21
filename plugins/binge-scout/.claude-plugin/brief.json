@@ -21,5 +21,26 @@
   "secrets": [],
   "local_data": [],
   "config_format": 0,
-  "sample": "sample.md"
+  "sample": "sample.md",
+  "options": [
+    {
+      "name": "Picks on your phone",
+      "does": "A push with the month's top 3 picks.",
+      "fits": "they miss the month's picks",
+      "needs": [
+        "phone-push"
+      ],
+      "setting": "Deliver",
+      "default": "on",
+      "how": "say you want the month's picks as a phone push.",
+      "since": "0.3.0"
+    }
+  ],
+  "settings": [
+    "Country",
+    "Runs",
+    "Picks",
+    "Language for the picks",
+    "Replies arrive"
+  ]
 }

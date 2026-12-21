@@ -311,3 +311,18 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Cause, seen on a real chat list: a community row has the group's name in `cell-frame-label` and its own name in `cell-frame-title`. The reader clicked the label's row, and Playwright scrolled the list back to it each time, so all 15 clicks went to the wrong row whenever the community sat above the group.
 - Decision: only the label field is ignored, not "accept only cell-frame-title", so a renamed title field doesn't stop every group. As a second guard, a place in the list that opened another chat twice is skipped (twice, because a header can still be loading). The header check after the click is unchanged.
 - Checked live: the group opened on the first click in 19 seconds (51 seconds and 4 wrong clicks before).
+
+## 2026-12-21 · Developer tools: no plugin (step 4 of the single-source plan)
+- Checked the maintainer's own scripts for a `dev-loop` plugin: leak scans, model review, a roadmap of all projects, repo coverage. Decision: no plugin.
+- Repo coverage is already quality's `Repo check`. The build loop (branch, test, review, ask) is already in the brief plugin's rules. The leak scans and the model review only guard this public repo with the maintainer's own word list. The roadmap script is hand-written readers for one person's repos; there is nothing general in it.
+- The one general idea left is "tell me when a repo of mine became public by mistake". It fits quality's `Repo check` as an optional setting, not a plugin.
+
+## 2026-12-21 · brief 0.11.0: "what can I turn on?" (step 4b, branch brief-options)
+- Asked for: one list of options built from each plugin's own descriptions, never written by hand, and a test that fails when a setting has no description.
+- Decision: the descriptions sit in each manifest (`.claude-plugin/brief.json`): `options` for what a person can turn on, `settings` for the names of plain settings (times, folders). Every setting must be in one of them, so a new one can't slip in. The two fields aren't in the interface document yet; its owner adds them (as with `sample`).
+- Decision: `options.py check` finds a plugin's settings itself: the shape in `commands/setup.md`, `templates/config.md`, and the names its helper reads (`REQUIRED`, `OPTIONAL`, `field(text, "...")`). A config written in another shape would be missed, so a test also requires that every plugin with a config shows some.
+- Decision: `fits` (when an option is worth suggesting) ships now, because the guide reads it next and a second version bump of ten plugins would be noise.
+- Decision: the ten plugins that only got descriptions have no line in their own CHANGELOG, since Morning shows each plugin's newest line; the root CHANGELOG says it once. Their versions are bumped because installs only refresh on a new version.
+- `set` changes one line, only for options with a `value`; anything needing a schedule or a sign-in points to the tool's setup.
+- group-digest is on the test's WAITING list until its open pull request is merged; the test fails when that stops being true.
+- The options-check workflow is new: plugin tests did not run on GitHub before. It runs only this one test file.
