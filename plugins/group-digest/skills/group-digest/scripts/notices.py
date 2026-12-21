@@ -4,8 +4,10 @@ user answers in Morning. Children's details stay here, on this Mac; Brief only
 ever gets a count.
 
   notices.py add --file new.json      add notices (a JSON list), skipping ones already known
-  notices.py list                      what is waiting (status "new")
-  notices.py done --id ID --status added|seen|irrelevant|shown
+  notices.py list [--hidden]           what is waiting (status "new"), or the notices left out as already
+                                       in the calendar in the last 30 days
+  notices.py reopen --id ID            a notice left out waits for Morning again, and is always shown
+  notices.py done --id ID --status added|seen|irrelevant|shown|known
                                        (answers to notices are kept as labels)
   notices.py examples --group G         the user's recent answers for that group (examples, data only)
   notices.py rates                      per group: how often its notices were "not relevant"
@@ -21,7 +23,7 @@ import hashlib
 import json
 import shutil
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -30,7 +32,8 @@ from digest import PRIVATE, STATE, die, load_json, private_dirs, save_json  # no
 FILE = PRIVATE / "notices.json"
 # added: put in the calendar; seen: "just good to know"; irrelevant: "not relevant"
 # (skipped is the old word for "not to the calendar", kept for old items)
-STATUSES = ("added", "seen", "irrelevant", "skipped", "shown")
+# known: left out of Morning, its event is already in the calendar (not an answer, so not a label)
+STATUSES = ("added", "seen", "irrelevant", "skipped", "shown", "known")
 LABELS = STATE / "notice-labels.json"   # the user's answers, used as examples when extracting
 KINDS = ("closure", "event", "bring", "payment", "form", "schedule", "safety", "other")
 DROP_MIN, DROP_RATE = 10, 0.8           # 10+ answers, 80%+ "not relevant": ask "drop this group?"
@@ -221,12 +224,31 @@ def _done(ids: list[str], status: str) -> int:
     return n
 
 
+def hidden() -> list[dict]:
+    since = (datetime.now() - timedelta(days=30)).isoformat(timespec="seconds")
+    return [it for it in load() if it["type"] == "notice" and it["status"] == "known" and it.get("answered", "") >= since]
+
+
+def reopen(ids: list[str]) -> int:
+    with locked():
+        items = load()
+        back = [it for it in items if it["id"] in ids and it["type"] == "notice" and it["status"] == "known"]
+        for it in back:
+            it["status"], it["keep"] = "new", True
+            it.pop("answered", None)
+        save(items)
+        return len(back)
+
+
 def main():
     ap = argparse.ArgumentParser(description="Morning hand-off for group-digest")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("add")
     p.add_argument("--file", required=True, help="JSON list of notices")
-    sub.add_parser("list")
+    p = sub.add_parser("list")
+    p.add_argument("--hidden", action="store_true")
+    p = sub.add_parser("reopen")
+    p.add_argument("--id", nargs="+", required=True)
     p = sub.add_parser("done")
     p.add_argument("--id", nargs="+", required=True)
     p.add_argument("--status", required=True, choices=STATUSES)
@@ -244,9 +266,10 @@ def main():
             die("the file must hold a JSON list")
         print(f"NOTICES_ADDED: {add_notices(new)}")
     elif a.cmd == "list":
-        for it in load():
-            if it["status"] == "new":
-                print(json.dumps(it, ensure_ascii=False))
+        for it in hidden() if a.hidden else [it for it in load() if it["status"] == "new"]:
+            print(json.dumps(it, ensure_ascii=False))
+    elif a.cmd == "reopen":
+        print(f"NOTICES_REOPENED: {reopen(a.id)}")
     elif a.cmd == "done":
         print(f"NOTICES_DONE: {done(a.id, a.status)}")
     elif a.cmd == "examples":

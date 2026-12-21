@@ -45,9 +45,23 @@ class Config(unittest.TestCase):
     def test_a_notice_left_out_is_not_the_persons_answer(self):
         text = (Path(__file__).resolve().parents[1] / "sections" / "morning.md").read_text("utf-8")
         part = text.split("**Already in the calendar**")[1].split("**Shown once:**")[0]
-        for words in ("--status shown", "Known events: hide", "never hidden on a guess", "not shown: <event>", "accepted",
-                      "same child or group", "`safety` notice always shows"):
+        for words in ("--status known", "reopen --id", "Known events: hide", "never hidden on a guess", "not shown: <event>", "accepted",
+                      "same child or group", "`keep`"):
             self.assertIn(words, part)
+
+    def test_a_notice_left_out_can_come_back_and_be_answered(self):
+        notices.add_notices([{"type": "notice", "date": "2027-03-04", "group": "Class 2B", "text": "Known sports day",
+                              "kind": "event"}])
+        nid = [it["id"] for it in notices.load() if it.get("text") == "Known sports day"][0]
+        labels = notices.load_json(notices.LABELS, [])
+        self.assertEqual(notices.done([nid], "known"), 1)
+        self.assertEqual(notices.load_json(notices.LABELS, []), labels, "not the person's answer")
+        self.assertIn(nid, [it["id"] for it in notices.hidden()])
+        self.assertEqual(notices.reopen([nid]), 1)
+        it = [it for it in notices.load() if it["id"] == nid][0]
+        self.assertEqual((it["status"], it["keep"]), ("new", True))
+        self.assertEqual(notices.done([nid], "irrelevant"), 1)
+        self.assertEqual(notices.reopen([nid]), 0, "an answered notice stays answered")
 
     def test_every_setting_the_script_reads_is_in_the_manifest(self):
         manifest = json.loads((Path(__file__).resolve().parents[1] / ".claude-plugin" / "brief.json").read_text("utf-8"))

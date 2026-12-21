@@ -374,6 +374,6 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Checked, nothing to add: safety-net's settings copy already holds the global CLAUDE.md, scheduled-task prompts, memory, skills, agents and commands. morning's heartbeat already offers a run when the computer slept through it.
 
 ## 2026-12-21 · group-digest 1.3.0: known events (step 6c, branch digest-options, stacked on care-addons)
-- Decision: a notice left out is marked `shown`, not `seen`. `seen` is the person's own answer and is kept as an example of what matters to them.
+- Decision: a notice left out gets its own status, `known`, not `seen`, and `notices.py reopen` brings it back. `seen` is the person's own answer and is kept as an example of what matters to them.
 - Decision: in doubt the notice shows, and the ones left out are always named, so a wrong guess can be noticed.
 - `options.py check` now also reads a config shape indented by four spaces, as group-digest's setup writes it; before, that plugin would have passed with nothing described. The WAITING list in its test is empty.
