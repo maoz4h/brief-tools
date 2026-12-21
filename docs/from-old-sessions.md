@@ -318,3 +318,5 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Album links go from a file to `auto.py` with no shell line in between, because they come from a web page.
 - Not verified: whether a scheduled run's own session gets the built-in browser. Setup tests it once and offers the main chat as the way round (`FAILED: no-browser`).
 - Known: a check that starts while the album run is still going runs a second photo pass next to it (`auto.py` has no lock). That is why the suggested time is 19:30, after the 19:00 album run.
+- Found by trying it on a real board: the page loads only the posts near the screen (7 of 59 in one read), so the steps go column by column.
+- Found in review, fixed with tests: the same post came back in other words every day (posts are now remembered by a hash of their own text, kept only when the check finishes); one dead album made the whole check "failed"; `Auto upload: no` skipped albums silently; album links with sharing extras were dropped; the "no faces" gate ignored faces under 24 pixels, so the board check opens no image at all and the gate itself is stricter.
