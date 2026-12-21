@@ -123,6 +123,13 @@ class Problems(unittest.TestCase):
             _, problems = load([card()], labels={"header": bad[:60]})
             self.assertTrue(any("header" in p for p in problems), repr(bad))
 
+    def test_half_an_emoji_is_a_problem_not_a_crash(self):
+        # A subject cut in the middle of an emoji. Before: it passed the check and printing the widget crashed.
+        _, problems = load([card(title="Lunch \ud83d today")])
+        self.assertTrue(any("title" in p for p in problems))
+        _, problems = load([card(title="Lunch \U0001f600 today")])
+        self.assertEqual(problems, [])
+
     def test_info_answers_are_checked(self):
         # Before: "answers": 5 crashed the helper, and a dict or a long text passed.
         for bad in (5, [{"a": 1}], {"k": 1}, ["x" * 5000], ["a", "b"]):

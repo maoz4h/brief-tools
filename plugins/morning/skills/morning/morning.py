@@ -591,7 +591,8 @@ def cards_path(opts):
 
 
 def _text(v, limit):
-    """Non-empty text on one line: a line break in a title or button could add a fake line to the answers."""
+    """Non-empty text on one line: a line break in a title or button could add a fake line to the answers.
+    Half an emoji (a subject cut in the middle of one) is refused too: it can't be printed."""
     return (isinstance(v, str) and v.strip() != "" and len(v) <= limit
             and not re.search(r"[\x00-\x1f\x7f\u2028\u2029]", v))
 
