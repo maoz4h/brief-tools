@@ -343,3 +343,11 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: the list shows what a line says now (`Now:`) next to what it would become (`Line:`), and `set` prints what was there. A person's own words in a line are never replaced without a question.
 - Decision: when a line isn't plainly one setting (a value that runs onto the next line, the same setting twice, a linked config folder), `set` refuses and the person changes it by hand.
 - Known and left: a setting written under its own `## Settings` heading reads as not set.
+
+## 2026-12-21 · group-digest 1.2.1: reminders checked against their own day (branch digest-schedule-check)
+- Why: a schedule read with another PDF tool mixed the columns, and reminders carried another day's things. The skill already said to use the day file; an instruction wasn't enough, so code checks it now.
+- Decision: `schedule-done` reads the events back from the calendar. A check only before adding would miss an event written some other way.
+- Decision: the items of a title must all appear in one lesson of that day, in the schedule's words. Stricter than needed at times (a book the teacher shortens one day), but it doesn't let a wrong item through quietly.
+- A reminder that a newer message changed carries calendar_rule's "(עודכן ...)" stamp. There, an item the schedule doesn't know is fine; an item of another day still isn't.
+- Limits: MISSING knows a fixed list of Hebrew and English things (notebook, folder, booklet, board, marker...). It can't see a mistake in the schedule itself.
+- `schedule-tomorrow` exists, but no job runs it for everyone; it needs a session with the calendar.
