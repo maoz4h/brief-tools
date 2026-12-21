@@ -45,7 +45,8 @@ class Config(unittest.TestCase):
     def test_a_notice_left_out_is_not_the_persons_answer(self):
         text = (Path(__file__).resolve().parents[1] / "sections" / "morning.md").read_text("utf-8")
         part = text.split("**Already in the calendar**")[1].split("**Shown once:**")[0]
-        for words in ("--status shown", "Known events: hide", "never hidden on a guess", "not shown"):
+        for words in ("--status shown", "Known events: hide", "never hidden on a guess", "not shown: <event>", "accepted",
+                      "same child or group", "`safety` notice always shows"):
             self.assertIn(words, part)
 
     def test_every_setting_the_script_reads_is_in_the_manifest(self):
