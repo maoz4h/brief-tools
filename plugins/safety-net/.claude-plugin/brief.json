@@ -45,7 +45,7 @@
         "mac"
       ],
       "setting": "Settings copy",
-      "default": "on",
+      "default": "off",
       "value": "yes",
       "since": "1.0.0"
     },
@@ -57,7 +57,7 @@
         "mac"
       ],
       "setting": "Drill",
-      "default": "on",
+      "default": "off",
       "value": "monthly 1",
       "since": "1.0.0"
     },

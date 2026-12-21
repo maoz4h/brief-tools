@@ -41,7 +41,7 @@
       "fits": "a tool stopped and nobody noticed",
       "needs": [],
       "setting": "Weekly check",
-      "default": "on",
+      "default": "off",
       "value": "weekly sunday",
       "since": "1.0.0"
     },
@@ -53,7 +53,7 @@
         "github"
       ],
       "setting": "Blind sample",
-      "default": "on",
+      "default": "off",
       "value": "weekly sunday",
       "since": "1.0.0"
     },
@@ -63,7 +63,7 @@
       "fits": "a session gets a basic fact about them wrong",
       "needs": [],
       "setting": "Coverage",
-      "default": "on",
+      "default": "off",
       "value": "weekly sunday",
       "since": "1.0.0"
     },
@@ -73,7 +73,7 @@
       "fits": "two of their rules pull in different directions",
       "needs": [],
       "setting": "Alignment",
-      "default": "on",
+      "default": "off",
       "value": "monthly first sunday",
       "since": "1.0.0"
     },
@@ -83,20 +83,21 @@
       "fits": "they ask what's new, or build something Claude now does itself",
       "needs": [],
       "setting": "What's new",
-      "default": "on",
+      "default": "off",
       "value": "weekly monday",
       "since": "1.0.0"
     },
     {
       "name": "New repo check",
-      "does": "Says when a repo on your account is neither read nor skipped on purpose.",
+      "does": "Says when a repo on your GitHub account is neither read nor skipped on purpose.",
       "fits": "they start a new repo",
       "needs": [
         "github"
       ],
       "setting": "Repo check",
       "default": "off",
-      "value": "daily",
+      "off": "off",
+      "how": "say \"/quality:setup\", and name the GitHub account to watch.",
       "since": "1.1.0"
     },
     {
@@ -143,6 +144,11 @@
     "Coverage repos",
     "Alignment repos",
     "Language",
-    "Weekly check language"
+    "Weekly check language",
+    "Blind sample language",
+    "Coverage language",
+    "Alignment language",
+    "What's new language",
+    "Repo check language"
   ]
 }

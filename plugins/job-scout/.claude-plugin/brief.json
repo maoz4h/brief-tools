@@ -39,9 +39,10 @@
         "email"
       ],
       "setting": "Gmail",
-      "default": "on",
+      "default": "off",
+      "off": "not attached",
       "how": "say \"/job-scout:setup\"; the daily routine needs the connector.",
-      "since": "0.5.0"
+      "since": "0.1.0"
     },
     {
       "name": "Quick checks",
@@ -51,7 +52,7 @@
       "setting": "Quick checks",
       "default": "off",
       "how": "say \"/job-scout:setup\" and pick the times; each one is an extra routine run a day.",
-      "since": "0.5.0"
+      "since": "0.2.0"
     },
     {
       "name": "CV tips per lead",
@@ -61,7 +62,7 @@
       "setting": "CV",
       "default": "off",
       "how": "say \"/job-scout:setup\" and give your CV file.",
-      "since": "0.5.0"
+      "since": "0.2.0"
     },
     {
       "name": "Posts worth a comment",
@@ -71,7 +72,7 @@
       "setting": "Posts",
       "default": "off",
       "how": "say \"/job-scout:setup\" and name your topics.",
-      "since": "0.5.0"
+      "since": "0.2.0"
     },
     {
       "name": "Founding roles",
@@ -79,9 +80,9 @@
       "fits": "they say they'd join as a founder",
       "needs": [],
       "setting": "Founding roles",
-      "default": "on",
+      "default": "off",
       "how": "say you want founding roles in your job scout.",
-      "since": "0.5.0"
+      "since": "0.1.0"
     },
     {
       "name": "Hiring posts",
@@ -99,9 +100,9 @@
       "fits": "they ask who is growing or just raised",
       "needs": [],
       "setting": "Funding radar",
-      "default": "on",
+      "default": "off",
       "how": "say you want the funding radar.",
-      "since": "0.5.0"
+      "since": "0.1.0"
     },
     {
       "name": "Acquisitions radar",
@@ -109,9 +110,9 @@
       "fits": "they ask about a company that was just bought",
       "needs": [],
       "setting": "Acquisitions radar",
-      "default": "on",
+      "default": "off",
       "how": "say you want the acquisitions radar.",
-      "since": "0.5.0"
+      "since": "0.1.0"
     },
     {
       "name": "Recruiter radar",
@@ -119,9 +120,9 @@
       "fits": "a recruiter wrote to them",
       "needs": [],
       "setting": "Recruiter radar",
-      "default": "on",
+      "default": "off",
       "how": "say you want the recruiter radar; it needs headhunters.md in your job-scout data.",
-      "since": "0.5.0"
+      "since": "0.4.0"
     },
     {
       "name": "Remote roles",
@@ -129,9 +130,9 @@
       "fits": "they say they'd work remotely",
       "needs": [],
       "setting": "Remote",
-      "default": "on",
+      "default": "off",
       "how": "say you're open to remote roles.",
-      "since": "0.5.0"
+      "since": "0.1.0"
     },
     {
       "name": "Leads on Telegram",
@@ -143,8 +144,9 @@
       ],
       "setting": "Leads reach me",
       "default": "off",
+      "names": "telegram",
       "how": "say \"/job-scout:setup\"; it walks you through making your own bot.",
-      "since": "0.5.0"
+      "since": "0.1.0"
     },
     {
       "name": "Leads as a phone push",
@@ -155,8 +157,8 @@
       ],
       "setting": "Push from the run",
       "default": "off",
-      "how": "say you want a push from the job scout.",
-      "since": "0.5.0"
+      "how": "say you want a push from the job scout. A cloud routine also needs PushNotification added to its tools.",
+      "since": "0.1.0"
     }
   ],
   "settings": [

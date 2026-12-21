@@ -40,9 +40,9 @@
         "phone-push"
       ],
       "setting": "Deliver",
-      "default": "on",
-      "how": "say you want the week's picks as a phone push.",
-      "since": "0.3.0"
+      "default": "off",
+      "how": "say you want the week's picks as a phone push. A cloud routine also needs PushNotification added to its tools.",
+      "since": "0.1.0"
     }
   ],
   "settings": [

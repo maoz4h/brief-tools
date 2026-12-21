@@ -40,7 +40,7 @@
         "inbox"
       ],
       "setting": "Brief pushes",
-      "default": "on",
+      "default": "off",
       "value": "on",
       "since": "1.0.0"
     },
@@ -63,6 +63,7 @@
       "needs": [],
       "setting": "Never show",
       "default": "off",
+      "off": "none",
       "how": "say which kinds of posts you never want.",
       "since": "1.0.0"
     }

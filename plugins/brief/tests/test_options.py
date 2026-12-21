@@ -35,7 +35,7 @@ class Home(unittest.TestCase):
 
     def plugin(self, name, opts, settings=()):
         root = self.dir / "plugins" / name
-        (root / ".claude-plugin").mkdir(parents=True)
+        (root / ".claude-plugin").mkdir(parents=True, exist_ok=True)
         (root / ".claude-plugin" / "brief.json").write_text(json.dumps(
             {"name": name, "interface": 2, "summary": "x", "options": opts, "settings": list(settings)}))
         self.installed[name + "@brief-tools"] = [{"installPath": str(root)}]
@@ -95,6 +95,18 @@ class TheList(Home):
         self.assertEqual(options.state(opt(value=None, how="x", off="chat"), "- Meeting prep: chat\n"), "off")
         self.assertEqual(options.state(opt(), "- Meeting prep: notes only\n"), "on", "'notes' isn't 'no'")
 
+    def test_off_words_only_when_they_are_the_answer(self):
+        for value, want in (("off for now", "off"), ("none. (Or: a file)", "off"), ("no (maybe later)", "off"),
+                            ("no politics, please", "on"), ("No Reply Yet", "on"), ("<a file>", "off")):
+            self.assertEqual(options.state(opt(value=None, how="x"), "- Meeting prep: %s\n" % value), want, value)
+        self.assertEqual(options.state(opt(value=None, how="x", off="not attached"), "- Meeting prep: not attached.\n"), "off")
+        self.assertEqual(options.state(opt(), "- Meeting prep (optional): on\n"), "on")
+
+    def test_a_value_that_must_name_something(self):
+        o = opt(value=None, how="x", names="telegram")
+        self.assertEqual(options.state(o, "- Meeting prep: in leads.md. (Or: Telegram.)\n"), "off")
+        self.assertEqual(options.state(o, "- Meeting prep: Telegram workflow\n"), "on")
+
     def test_a_line_in_a_later_section_is_not_the_setting(self):
         self.assertEqual(options.state(opt(), "- Hours: 1\n\n## Local steps\n- Meeting prep: on\n"), "off")
 
@@ -117,7 +129,7 @@ class TurnOn(Home):
 
     def setUp(self):
         super().setUp()
-        self.plugin("hq", [opt(), opt(name="Alerts", setting="Notify", value=None, how="say /hq:setup"),
+        self.plugin("hq", [opt(), opt(name="Alerts", setting="Notify", value=None, off="chat", how="say /hq:setup"),
                            opt(name="Inbox", setting="What's new to inbox", value="yes")])
         self.config("hq", self.TEXT)
         self.file = self.brief / "config" / "hq.md"
@@ -143,6 +155,43 @@ class TurnOn(Home):
             self.assertEqual(r.returncode, 2)
             self.assertIn(words, r.stdout)
         self.assertEqual(self.file.read_text(), self.TEXT)
+
+    def test_already_on_keeps_the_persons_own_value(self):
+        self.file.write_text(self.TEXT.replace("prep: off", "prep: weekly friday", 1))
+        before = self.file.read_text()
+        r = self.run_cli("set", "hq", "Meeting prep", "on")
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("already on", r.stdout)
+        self.assertEqual(self.file.read_text(), before)
+
+    def test_a_how_option_can_be_turned_off_when_one_word_does_it(self):
+        self.file.write_text(self.TEXT.replace("Notify: chat", "Notify: my-bot"))
+        self.assertEqual(self.run_cli("set", "hq", "Alerts", "off").returncode, 0)
+        self.assertEqual(self.file.read_text(), self.TEXT)
+        self.plugin("hq", [opt(value=None, how="say so")])
+        self.file.write_text(self.TEXT.replace("prep: off", "prep: x", 1))
+        r = self.run_cli("set", "hq", "Meeting prep", "off")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("can't turn this off", r.stdout)
+
+    def test_needs_another_option_on_first(self):
+        self.plugin("hq", [opt(), opt(name="Coaching", setting="Coaching", needs=["option:Meeting prep"])])
+        r = self.run_cli("set", "hq", "Coaching", "on")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("Meeting prep", r.stdout)
+        self.run_cli("set", "hq", "Meeting prep", "on")
+        self.assertEqual(self.run_cli("set", "hq", "Coaching", "on").returncode, 0)
+
+    def test_windows_line_ends_and_bracket_notes_are_kept_clean(self):
+        self.file.write_bytes(self.TEXT.replace("Meeting prep: off", "Meeting prep (optional): off", 1)
+                              .replace("\n", "\r\n").encode())
+        self.run_cli("set", "hq", "Meeting prep", "on")
+        self.run_cli("set", "hq", "Inbox", "on")
+        data = self.file.read_bytes()
+        self.assertEqual(data.count(b"\n"), data.count(b"\r\n"))
+        self.assertIn(b"- Meeting prep: on\r\n", data)
+        self.assertIn(b"- What's new to inbox: yes\r\n", data)
+        self.assertEqual(data.count(b"prep"), 2)
 
     def test_never_writes_through_a_symlink_or_makes_a_config(self):
         real = self.dir / "elsewhere.md"
@@ -175,7 +224,8 @@ class TheCheck(Home):
 
     def test_a_badly_written_option_fails(self):
         for bad in (opt(needs=["magic"]), opt(default="maybe"), opt(how="and a how too"), opt(value=None),
-                    opt(since="soon"), opt(extra="x"), opt(fits=None), opt(does="two\nlines", value="a\nb")):
+                    opt(since="soon"), opt(extra="x"), opt(fits=None), opt(does="two\nlines", value="a\nb"),
+                    opt(value="a\rb"), opt(value="a\u2028- X: on"), opt(value="a\x85b"), opt(needs=["option:"])):
             self.assertTrue(options.problems_in(bad), bad)
         self.assertEqual(options.problems_in(opt()), [])
 

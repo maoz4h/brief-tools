@@ -59,7 +59,8 @@
       "does": "After a call, up to 3 private tips on how you came across, only when they would change your next call.",
       "fits": "they ask how a call went",
       "needs": [
-        "meeting-notes"
+        "meeting-notes",
+        "option:Meeting notes"
       ],
       "setting": "Coaching",
       "default": "off",
@@ -87,8 +88,8 @@
       ],
       "setting": "Notify",
       "default": "off",
-      "how": "say \"/hq:setup\"; it walks you through making your own bot.",
       "off": "chat",
+      "how": "say \"/hq:setup\"; it walks you through making your own bot.",
       "since": "1.0.0"
     }
   ],

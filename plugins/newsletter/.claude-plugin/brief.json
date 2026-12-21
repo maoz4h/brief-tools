@@ -44,6 +44,18 @@
       "since": "0.3.0"
     },
     {
+      "name": "New voices from worth-it",
+      "does": "People whose posts you rated well in worth-it are added to who the newsletter follows.",
+      "fits": "they keep sending worth-it links by the same person",
+      "needs": [
+        "plugin:worth-it"
+      ],
+      "setting": "worth-it log",
+      "default": "off",
+      "how": "say \"use my worth-it log in the newsletter\".",
+      "since": "0.3.0"
+    },
+    {
       "name": "Extra sources",
       "does": "A file another job of yours writes before the weekly run is read as leads.",
       "fits": "they collect posts or links with a job of their own",
@@ -61,9 +73,9 @@
         "phone-push"
       ],
       "setting": "Deliver",
-      "default": "on",
-      "how": "say you want the newsletter as a phone push.",
-      "since": "0.3.0"
+      "default": "off",
+      "how": "say you want the newsletter as a phone push. A cloud routine also needs PushNotification added to its tools.",
+      "since": "0.1.0"
     }
   ],
   "settings": [

@@ -57,7 +57,7 @@
         "phone-push"
       ],
       "setting": "Phone push",
-      "default": "on",
+      "default": "off",
       "value": "on",
       "since": "1.0.0"
     },

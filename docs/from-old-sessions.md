@@ -325,4 +325,7 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: the ten plugins that only got descriptions have no line in their own CHANGELOG, since Morning shows each plugin's newest line; the root CHANGELOG says it once. Their versions are bumped because installs only refresh on a new version.
 - `set` changes one line, only for options with a `value`; anything needing a schedule or a sign-in points to the tool's setup.
 - group-digest is on the test's WAITING list until its open pull request is merged; the test fails when that stops being true.
+- The code review found ten things, all fixed: `set` could write the default over the person's own value ("weekly friday"); it now changes nothing when the option is already on. A line with a note in brackets, a template line not filled in and Windows line ends are read right. "off" and "no" count only when they are the whole answer. Options that do nothing alone name the one they need (`option:<name>`). `names` marks a value that must hold a word ("telegram").
+- job-scout's template used to say every new person gets leads on Telegram, before any bot existed. It now says leads.md and Morning, and setup writes the Telegram line after the first real send.
+- Limit: the check can't see a setting whose name a RUN.md only describes in prose. Add those to the template.
 - The options-check workflow is new: plugin tests did not run on GitHub before. It runs only this one test file.

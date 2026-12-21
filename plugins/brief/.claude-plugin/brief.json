@@ -58,6 +58,7 @@
       ],
       "setting": "Brief inbox",
       "default": "off",
+      "off": "none",
       "how": "say \"/brief:setup\"; it can make the repo for you.",
       "since": "0.8.0"
     },
@@ -81,6 +82,7 @@
       "needs": [],
       "setting": "Push log",
       "default": "off",
+      "off": "none",
       "how": "say \"/brief:setup\" and name the log file.",
       "since": "0.10.0"
     }
