@@ -74,6 +74,12 @@ class Guide(unittest.TestCase):
         self.plugin("morning", "1.0.0", [])
         self.assertEqual(self.options(), ["hq/Joint"])
 
+    def test_a_need_for_another_option(self):
+        self.plugin("hq", "1.0.0", [opt("Notes"), opt("Coaching", ["option:Notes"])])
+        self.assertEqual(self.options(), ["hq/Notes"])
+        (self.brief / "config" / "hq.md").write_text("- Hours: 1\n- Notes: on\n")
+        self.assertEqual(self.options(), ["hq/Coaching"])
+
     def test_never_what_is_on_or_unknown(self):
         self.assertNotIn("hq/Running", self.ids())
         self.assertIn("PROBLEM", self.record("hq/Running", "offered"))

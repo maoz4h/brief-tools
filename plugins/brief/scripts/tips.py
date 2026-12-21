@@ -166,11 +166,14 @@ class World:
         self.installed = {name: root for name, root, _ in discover(plugins_text)[0]}
         self.versions = {n: _version(r) for n, r in self.installed.items()}
         self.have = set(have) | {"plugin:" + n for n in self.installed}
-        self.off = [(tool, o) for tool, _, opts in options.collect(brief, plugins_text, given)
-                    for o, st in opts if st == "off"]
+        self.off, self.on = [], set()
+        for tool, _, opts in options.collect(brief, plugins_text, given):
+            self.off += [(tool, o) for o, st in opts if st == "off"]
+            self.on |= {(tool, o["name"].lower()) for o, st in opts if st == "on"}
 
-    def can(self, o):
-        return set(o["needs"]) <= self.have
+    def can(self, tool, o):
+        """Everything it needs is here, and the option of the same tool it builds on is already on."""
+        return all((tool, n[7:].lower()) in self.on if n.startswith("option:") else n in self.have for n in o["needs"])
 
     def marks(self):
         """{tip id, lowercase: mark} for every tip that exists now."""
@@ -187,7 +190,7 @@ def new_options(tips, world, today):
     out = []
     for tool, o in world.off:
         seen = tips.versions.get(tool)
-        if seen and _num(o["since"]) > _num(seen) and world.can(o) \
+        if seen and _num(o["since"]) > _num(seen) and world.can(tool, o) \
                 and tips.allowed("%s/%s" % (tool, o["name"]), option_mark(o), today):
             out.append((tool, o))
     return out
@@ -206,7 +209,7 @@ def blocked(brief, tips, today):
 def candidates(tips, world, today, moment, weekly=False):
     def usable():
         return [("%s/%s" % (t, o["name"]), o["does"], o["fits"]) for t, o in world.off
-                if world.can(o) and tips.allowed("%s/%s" % (t, o["name"]), option_mark(o), today)]
+                if world.can(t, o) and tips.allowed("%s/%s" % (t, o["name"]), option_mark(o), today)]
 
     def addable():
         return [("tool/" + n, "%s (runs %s)" % (does, runs), when)
