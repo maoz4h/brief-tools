@@ -117,6 +117,41 @@ class Guide(unittest.TestCase):
         self.assertTrue(self.ids(day="2027-04-01"))
         self.assertIn("hq/Plain", self.file.read_text(), "the history stays")
 
+    def test_a_no_counts_under_every_name_of_the_same_thing(self):
+        self.plugin("brief", "1.0.0", [opt("brief-learn")])
+        (self.brief / "config" / "brief.md").write_text("- Hours: 1\n")
+        self.assertIn("brief/brief-learn", self.ids())
+        self.record("brief/brief-learn", "offered")
+        self.record("brief/brief-learn", "no")
+        self.assertIn("PROBLEM", self.record("feature/brief-learn", "offered", day="2028-03-01", moment="news"))
+        self.assertEqual(self.record("feature/options", "offered", day="2028-03-01", moment="news"), "recorded")
+
+    def test_a_feature_already_offered_as_news_is_not_a_tip(self):
+        self.plugin("brief", "1.0.0", [opt("brief-learn")])
+        (self.brief / "config" / "brief.md").write_text("- Hours: 1\n")
+        (self.brief / ".brief-tools.md").write_text("Feature news: yes\nFeatures offered: remember, brief-learn\n")
+        self.assertNotIn("brief/brief-learn", self.ids())
+        self.assertIn("habit/remember", self.ids(), "a habit is about what is true now")
+
+    def test_two_noes_to_the_news_keep_morning_quiet(self):
+        (self.brief / ".brief-tools.md").write_text("Feature news: stopped\n")
+        self.assertIn("none: they said no", self.run_cli("next", "--moment", "morning", "--weekly"))
+        self.assertTrue(self.ids(), "one that fits what just happened is still fine")
+        self.run_cli("start")
+        self.assertTrue(self.ids("morning", "", "2027-03-01", "--weekly"))
+
+    def test_an_option_of_a_tool_with_its_own_folder_can_be_offered(self):
+        self.plugin("scout", "1.0.0", [opt("Extra")])
+        own = self.dir / "scout-data.md"
+        own.write_text("- Hours: 1\n")
+        given = ("--config", "scout=%s" % own)
+        self.assertIn("scout/Extra", self.ids("fits", "", "2027-03-01", *given))
+        args = ("record", "--tip", "scout/Extra", "--moment", "fits", "--answer", "offered")
+        self.assertIn("PROBLEM", self.run_cli(*args))
+        self.assertEqual(self.run_cli(*args, *given), "recorded")
+        offering = (ROOT / "commands" / "tips.md").read_text("utf-8").split("## Offering it")[1].split("## My answer")[0]
+        self.assertIn("the same `--config`", offering)
+
     def test_nothing_during_onboarding(self):
         (self.brief / ".onboarding.md").write_text("Setup: done\nNext lesson: 4\n")
         self.assertIn("onboarding", self.run_cli("next", "--moment", "fits"))

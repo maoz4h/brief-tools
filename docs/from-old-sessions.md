@@ -354,6 +354,12 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - The code review found ten things, all fixed. The ones to remember: `next --moment morning` prints every candidate, since a short list let the same few that never fit block the rest; a `tips.md` that can't be read stops the tips instead of starting over; the news records its offer before making it; `seen` keeps the old version of a tool whose settings weren't given.
 - Not verified: how often a real session judges "this fits" well. Watch `tips.md` in the first two weeks: several "no" answers in a row mean the `fits` lines are too loose.
 
+## 2026-12-21 · brief 0.12.0: second review of the guide (branch brief-guide)
+- Decision: `feature/x`, `brief/x` and `habit/x` are one thing. A no to one is a no to all, and an option the monthly news already offered isn't a tip as well.
+- Decision: someone who said no to the feature news twice gets no tips in Morning unless they say "start the tips". A tip about what just happened is still allowed.
+- Decision: no tips in a cloud chat, because it must not write `tips.md`.
+- Open, older than this: a Brief folder with a space in its path isn't found by the start hook outside that folder.
+
 ## 2026-12-21 · hq 1.3.0: the maintainer's add-ons as options (step 6c, branch hq-addons, stacked on brief-guide)
 - Decision: promises live in `promises.md` in the person's Brief, not in `queue.md`: the queue's sections move on a yes, a promise moves when mail was sent. The helper keeps the "ask once" rule (open, then asked, sent or dropped).
 - Decision: words from an email go to the helper in a JSON file, never on a command line.
