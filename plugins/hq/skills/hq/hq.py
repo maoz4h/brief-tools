@@ -248,7 +248,7 @@ def _one_field(raw, limit=120):
 
 
 def promise_add(text, due, who, about, link):
-    """(new text, what happened). One promise per thread at a time."""
+    """(new text, what happened). One open promise per thread: a new one after HQ asked about the last still counts."""
     who, about = _one_field(who, 60), _one_field(about)
     if _due(due) is None:
         return text, "PROBLEM: due must be YYYY-MM-DD or YYYY-MM-DDTHH:MM"
@@ -256,7 +256,7 @@ def promise_add(text, due, who, about, link):
         return text, "PROBLEM: a promise needs who, about and an https link"
     for line in (text or "").splitlines():
         m = PROMISE.match(line)
-        if m and m.group(5) == link and m.group(4).split()[0] in ("open", "asked"):
+        if m and m.group(5) == link and m.group(4) == "open":
             return text, "known"
     text = text or PROMISES_HEAD
     return text + ("" if text.endswith("\n") else "\n") + "- %s · %s · %s · open · %s\n" % (due, who, about, link), "added"

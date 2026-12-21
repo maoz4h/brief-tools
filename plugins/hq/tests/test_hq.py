@@ -591,11 +591,13 @@ class Promises(unittest.TestCase):
             self.assertEqual(run("promise-set", self.file, "--link", self.LINK, "--status", status)[0], 0)
             self.assertEqual(self.due("2027-04-01T09:00"), "", status)
 
-    def test_the_same_thread_is_one_promise_until_it_is_settled(self):
+    def test_a_new_promise_after_the_question_is_not_lost(self):
         self.add()
         self.assertEqual(self.add(), (0, "known"))
         run("promise-set", self.file, "--link", self.LINK, "--status", "asked")
-        self.assertEqual(self.add(), (0, "known"))
+        self.assertEqual(self.add(due="2027-03-11"), (0, "added"))
+        self.assertEqual(self.due("2027-03-05T09:00"), "")
+        self.assertIn("2027-03-11", self.due("2027-03-12T09:00"))
         run("promise-set", self.file, "--link", self.LINK, "--status", "sent")
         self.assertEqual(self.add(due="2027-05-01"), (0, "added"))
 
