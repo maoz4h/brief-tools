@@ -289,3 +289,8 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Not changed: rows are not virtualized away on that page (51 of 51 still in the DOM after the scroll), so `save_pdf` still looks the row up after `load_since`. If WhatsApp starts dropping rows, the miss now shows in Morning.
 - Review fixes: any click error inside `save_pdf` now counts as a PDF not saved (reported), never a lost group; a viewer that won't close raises `ViewerStuck` and `nightly` stops the night (it would cover every later group). The Close is looked up only inside the viewer (never `#main`, `#pane-side` or the page as a whole). Python finds the bubble by the same rule as ROWS_JS. Titles in another UI language and a decimal-comma size are read. Security review: no findings.
 - After merge: the installed `app/` copy in the data folder must be refreshed the way setup does it, or the night job keeps the old reader.
+
+## 2026-12-21 · morning 1.3.2: cards that came up empty (branch morning-cards-escapes)
+- Found on a real run: the frame drew with no text in it. The app had decoded the backslash-u escapes in the widget code on its way to show_widget, so raw line separators landed inside a regex and the script didn't parse. The code as the helper printed it was fine, which is why the node tests passed.
+- The same decoding would also have undone the escaping of `<` in titles (they come from email), so the widget data now uses `\x` escapes for quotes, backslashes, `<`, `>`, `&` and control characters. Rule: no backslash-u in anything `cards --widget` prints; tests decode the output and check it still runs and can't be broken out of.
+- Where it stopped: PR open, waiting for the owner's yes to merge.
