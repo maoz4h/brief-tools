@@ -33,7 +33,7 @@ from wa_browser import ViewerStuck  # noqa: E402  (no browser is started by impo
 INBOX = PRIVATE / "wa-inbox"
 MAX_GROUPS = 10          # the kids' groups plus a few town/event groups
 TIME_LIMIT = 20 * 60     # seconds; groups not reached are read the next night
-MODES = ("photos", "notices")  # photos: photos + notices; notices: text only, no media at all
+MODES = ("photos", "notices")  # photos: photos + notices ("photos and notices" in the config); notices: text only, no media at all
 
 
 def group_list(cfg: dict) -> list[tuple[str, str, str]]:

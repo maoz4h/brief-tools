@@ -37,7 +37,12 @@ from pathlib import Path
 
 ENV = "GROUP_DIGEST_DATA"
 APP = "brief-group-digest"
-MODES = ("photos", "notices")
+MODES = ("photos", "notices")  # internal values, as config.json and the night read store them
+# What config/group-digest.md may say for a group's mode, and the internal value each one means.
+# "photos and notices" (a kids' group) reads the notices AND matches the photos; "notices" (a town or
+# events group) reads text only and downloads nothing. "photos" is the old name of "photos and notices",
+# still accepted so an older config keeps working (it never meant photos only).
+MODE_NAMES = {"photos and notices": "photos", "photos": "photos", "notices": "notices"}
 MAX_GROUPS = 10
 
 
@@ -216,6 +221,8 @@ def parse_config(text: str) -> dict:
             for part in parts[1:]:
                 k, _, v = part.partition(":")
                 g[k.strip().lower()] = v.strip()
+            if "mode" in g:  # case and extra spaces don't matter; an unknown value stays for problems()
+                g["mode"] = MODE_NAMES.get(" ".join(g["mode"].lower().split()), g["mode"])
             out["groups"].append(g)
             continue
         k, _, v = item.partition(":")
@@ -268,9 +275,9 @@ def problems(cfg: dict) -> list[str]:
         if not g["name"]:
             bad.append("a group has no name")
         if g.get("mode", "photos") not in MODES:
-            bad.append(f"group {g['name']}: mode must be photos or notices")
+            bad.append(f"group {g['name']}: mode must be 'photos and notices' or 'notices'")
         if g.get("mode", "photos") == "photos" and not g.get("child"):
-            bad.append(f"group {g['name']}: photos mode needs a child")
+            bad.append(f"group {g['name']}: a 'photos and notices' group needs a child")
     return bad
 
 

@@ -2,6 +2,11 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-20 (1.1.0)
+A kids' group's mode is now called `photos and notices`, so the config says what it does: its notices are read too, not only its photos.
+- `mode: photos` still works and means the same; nothing to change in an older config. To switch to the new wording, first rerun the night jobs install (`/group-digest:setup`, night jobs step) so their copy of the scripts knows it; before that the night read refuses the new name. `mode: notices` (text only, nothing downloaded) is unchanged.
+- Case and extra spaces in the mode don't matter. `check-config` names both choices when a mode is wrong.
+
 ## 2026-12-20 (1.0.2)
 The night read now downloads PDFs posted in your kids' groups, such as a teacher's weekly plan, so Morning can offer the evening-before reminders.
 - WhatsApp Web now draws a document as a "View" button that opens a viewer, so the reader saw no PDF at all and nothing was downloaded, without a word. It now reads that button, opens the viewer, clicks only its Download and then its Close button, and keeps only a real PDF of at most 20 MB. Other file types and the town/events groups are never downloaded.

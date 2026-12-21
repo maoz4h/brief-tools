@@ -290,6 +290,12 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Review fixes: any click error inside `save_pdf` now counts as a PDF not saved (reported), never a lost group; a viewer that won't close raises `ViewerStuck` and `nightly` stops the night (it would cover every later group). The Close is looked up only inside the viewer (never `#main`, `#pane-side` or the page as a whole). Python finds the bubble by the same rule as ROWS_JS. Titles in another UI language and a decimal-comma size are read. Security review: no findings.
 - After merge: the installed `app/` copy in the data folder must be refreshed the way setup does it, or the night job keeps the old reader.
 
+## 2026-12-20 · group-digest 1.1.0, mode `photos and notices`
+- Why: a user read `mode: photos` as "photos only" and thought those groups skipped notices. They never did; only the name misled.
+- Decision: the config name is `photos and notices`; `photos` stays accepted as an old alias. `parse_config` maps both to the internal value `photos`, so `config.json`, the night read and `notices.json` are unchanged and nothing needs migrating. Case and extra spaces are ignored. `digest.py --wa-mode` accepts the new name too.
+- Rollout: the night jobs run the `<data>/app` copy, which keeps the old parser until `schedule.py install` runs again. A config switched to the new wording before that reinstall is refused at night (the old names keep working). CHANGELOG says so.
+- Not done: `notices` was not renamed (e.g. `notices only`); add it the same way if it ever confuses someone.
+
 ## 2026-12-21 · morning 1.3.2: cards that came up empty (branch morning-cards-escapes)
 - Found on a real run: the frame drew with no text in it. The app had decoded the backslash-u escapes in the widget code on its way to show_widget, so raw line separators landed inside a regex and the script didn't parse. The code as the helper printed it was fine, which is why the node tests passed.
 - The same decoding would also have undone the escaping of `<` in titles (they come from email), so the widget data now uses `\x` escapes for quotes, backslashes, `<`, `>`, `&` and control characters. Rule: no backslash-u in anything `cards --widget` prints; tests decode the output and check it still runs and can't be broken out of.

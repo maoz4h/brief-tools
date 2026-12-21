@@ -2,7 +2,7 @@
 
 For the "build your day" page. Dana is Head of Product at Kestrel; her two kids' groups and everything here are invented.
 
-- **When:** Wednesday 07:30, inside her Morning. Overnight group-digest read her two kids' groups (Sunflower Kindergarten Parents and Class 2B Parents) in WhatsApp Web on her Mac and uploaded the sure photos to her album.
+- **When:** Wednesday 07:30, inside her Morning. Overnight group-digest read her two kids' groups (Sunflower Kindergarten Parents and Class 2B Parents, both `mode: photos and notices`) in WhatsApp Web on her Mac and uploaded the sure photos to her album.
 - **Message (the Groups part of her Morning):**
 
   **Kids' groups**
