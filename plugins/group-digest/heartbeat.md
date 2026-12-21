@@ -12,5 +12,5 @@ Run by the hq heartbeat when it is installed. Interface v2, part 5. Mac only: in
 - Read only. Never print a message, a group's text or a child's label from the log or the data folder; never start a run or change a setting from here.
 - **Board** (only if `Board check` is a time in `config/group-digest.md`): run `board.py health` (in the skill's `scripts/`, with the venv python from `settings.py where`). It only reads. `OK` or `OFF`: say nothing. Broken, once a day, one line:
   - `LATE` or `NEVER`: "The board check did not run." Its scheduled task is missing or paused, or the Mac was asleep: `/group-digest:setup` (the board check step).
-  - `FAILED`: the reason it prints. `sign-in` or `captcha`: the person opens the board in the built-in browser themselves. `no-browser`: the board check step of `/group-digest:setup`.
+  - `FAILED`: the reason it prints. `sign-in` or `captcha`: the person opens the board in the built-in browser themselves. `no-browser`: the board check step of `/group-digest:setup`. `config`: the group-digest settings need a fix, `/group-digest:setup`. `error`: run `/group-digest:board` by hand once; if it fails again, the board changed and group-digest needs an update.
   Never open the board from here; its own scheduled task does.

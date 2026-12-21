@@ -3,6 +3,8 @@ No test opens a board or the network."""
 import _isolate  # noqa: F401  (fake home and data folder; first, before any script)
 import json
 import re
+import shutil
+import subprocess
 import sys
 import unittest
 from datetime import datetime
@@ -202,6 +204,50 @@ class Runs(unittest.TestCase):
         with mock.patch.object(settings, "sync_if_changed", return_value="not synced: x"):
             self.assertIn("BOARD_FAILED", self.cli("start")[1])
         self.assertIn("has a problem", notices.load()[0]["text"])
+
+
+@unittest.skipUnless(shutil.which("node"), "needs node")
+class Reader(unittest.TestCase):
+    """board.js on a made-up board: a page, its two answers, and nothing from the network."""
+    STUB = """
+    const [ids, pages] = JSON.parse(process.argv[1]);
+    globalThis.window = {};
+    globalThis.document = {documentElement: {innerHTML: ids.join(' ')}};
+    globalThis.DOMParser = class { parseFromString(s) { return {querySelectorAll: () => [], body: {textContent: s}}; } };
+    globalThis.fetch = async u => ({ok: true, json: async () => pages[u.endsWith('=') ? 0 : 1]});
+    const AF = (async () => {}).constructor;
+    const src = require('fs').readFileSync(process.argv[2], 'utf8');
+    new AF('return ' + src.slice(src.indexOf('await (async')))().then(r => console.log(JSON.stringify(r)),
+      e => { console.error(e.message); process.exit(1); });
+    """
+
+    def read(self, *posts, ids=("board_abcdefghij12",)):
+        pages = [{"data": [{"attributes": p}], "meta": {"next": "n" if i + 1 < len(posts) else None}}
+                 for i, p in enumerate(posts)]
+        return subprocess.run(["node", "-e", self.STUB, json.dumps([ids, pages]), str(SCRIPTS / "board.js")],
+                              capture_output=True, text=True)
+
+    def post(self, n, **kw):
+        now = datetime.now().strftime("%Y-%m-%dT10:00:00.000Z")
+        return {"id": n, "published": True, "is_content_hidden": False, "content_updated_at": now, "headline": "",
+                "body": "", "attachment": None, **kw}
+
+    def test_reads_every_page(self):
+        album = "https://" + "photos.app.goo.gl" + "/Ab"
+        out = json.loads(self.read(self.post(1, attachment=album + "1"), self.post(2, body="see " + album + "2 today")).stdout)
+        self.assertEqual((out["total"], [p[0] for p in out["posts"]]), (2, ["1", "2"]))
+        self.assertEqual(out["albums"], [album + "1", album + "2"])   # attached, and only typed
+
+    def test_an_old_post_is_not_news(self):
+        out = json.loads(self.read(self.post(1), self.post(2, content_updated_at="2020-01-01T10:00:00.000Z")).stdout)
+        self.assertEqual((out["total"], len(out["posts"])), (2, 1))
+
+    def test_anything_unexpected_is_an_error_not_an_empty_day(self):
+        renamed = self.post(1)
+        del renamed["attachment"]
+        for r in (self.read(self.post(1, content_updated_at=None)), self.read(renamed),
+                  self.read(self.post(1), ids=()), self.read(self.post(1), ids=("board_abcdefghij12", "board_zyxwvutsrq34"))):
+            self.assertEqual(r.returncode, 1, r.stdout)
 
 
 class Texts(unittest.TestCase):
