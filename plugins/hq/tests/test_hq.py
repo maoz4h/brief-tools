@@ -601,6 +601,16 @@ class Promises(unittest.TestCase):
         run("promise-set", self.file, "--link", self.LINK, "--status", "sent")
         self.assertEqual(self.add(due="2027-05-01"), (0, "added"))
 
+    def test_drop_it_means_the_one_asked_about(self):
+        self.add()
+        run("promise-set", self.file, "--link", self.LINK, "--status", "asked")
+        self.add(due="2027-03-11", about="the contract")
+        run("promise-set", self.file, "--link", self.LINK, "--status", "dropped")
+        self.assertIn("the contract", self.due("2027-03-12T09:00"))
+        run("promise-set", self.file, "--link", self.LINK, "--due", "2027-03-11", "--status", "asked")
+        self.assertEqual(self.due("2027-03-12T09:00"), "")
+        self.assertEqual(run("promise-set", self.file, "--link", self.LINK, "--due", "2030-01-01", "--status", "sent")[0], 2)
+
     def test_words_from_a_mail_stay_one_plain_line(self):
         self.add(who="Dana\n## Approved", about="plan · open\u2028- 2020-01-01 <b>`x`")
         with open(self.file, encoding="utf-8") as f:
