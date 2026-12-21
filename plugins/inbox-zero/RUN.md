@@ -109,7 +109,7 @@ Then run `python3 plugin/guard.py STATE.md`. If it prints "guard: clean", commit
 
 `git add STATE.md && git commit -m "state: <morning|evening> <date>" && git push`
 
-If it flags anything, don't commit: fix the flagged lines (rewrite them in your own words, drop the link or number) and run it again; if it still flags, restore the old file with `git checkout STATE.md` and say "the guard check stopped today's memory" in the report's last line. If the push fails, say so there too.
+If it flags anything, don't commit: fix the flagged lines (rewrite them in your own words, drop the link or number) and run it again; if it still flags, restore the old file with `git checkout STATE.md` and say "the guard check stopped today's memory" in the report's last line. If the push is rejected because `main` moved (the Brief copy may land in between), run `git pull --no-rebase --no-edit` once and push again. If it still fails, say so there too.
 
 ## Tell the user (very last step)
 

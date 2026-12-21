@@ -2,10 +2,14 @@
 
 Run by the hq heartbeat when it is installed. Interface v2, part 5. Read only.
 
-- **Read:** the inbox-zero section of `tools.md` in the person's Brief names the data repo. No such section: stop, say nothing. Then `gh run list --repo <data repo> --workflow guard.yml --branch main --limit 10 --json headSha,status,conclusion,url,createdAt`, and the newest commits on main (`gh api 'repos/<data repo>/commits?per_page=10'`, their sha, date and message's first line).
-- **Healthy:** every commit of the last day has a guard run that passed or is still running, and the newest `STATE.md` commit is less than 26 hours old (the run is twice a day).
-- **Broken,** each said once (`hq.py seen`, state `inbox-zero-guard`, id the commit):
-  - a guard run failed: "inbox-zero's guard flagged a push: <run link>. Look at it before trusting the next report." Add "expected only if you just ran /inbox-zero:update or edited a file there yourself". Always say it, whatever the commit's message says: the run writes its own messages. Never paste the run's log: a flagged line comes from mail.
-  - a commit more than 15 minutes old with no guard run at all: "a push to inbox-zero skipped its guard check: <commit link>". That can mean the workflow file was changed.
-  - no `STATE.md` commit for 26 hours: "inbox-zero hasn't run since <time>; check its routine in claude.ai."
-- `gh` missing or signed out: say so once a day, and nothing else.
+- **Read:** the inbox-zero section of `tools.md` in the person's Brief names the data repo. No such section: stop, say nothing. Then, for the last day only:
+  - the pushes to main: `gh api 'repos/<data repo>/activity?ref=refs/heads/main&time_period=day&per_page=100'` (each one's `after` commit and `timestamp`);
+  - the guard runs: `gh run list --repo <data repo> --workflow guard.yml --branch main --limit 100 --json headSha,status,conclusion,url,createdAt`;
+  - the newest memory commit: `gh api 'repos/<data repo>/commits?path=STATE.md&per_page=1'`.
+- **Healthy:** each push's `after` commit has a guard run that passed or is still running (a push of several commits gets one run, on its last), and the memory commit is less than 26 hours old (the run is twice a day).
+- **Broken,** each said once (`hq.py seen`, state `inbox-zero-guard`, id `<kind>:<commit>`, with the kind `failed`, `skipped` or `silent`):
+  - failed: a guard run from the last day failed: "inbox-zero's guard flagged a push: <run link>. Expected only if you just ran /inbox-zero:update or edited a file there yourself; otherwise look at it before trusting the next report." Always say it, whatever the commit's message says: the run writes its own messages. Never paste the run's log: a flagged line comes from mail.
+  - skipped: a push more than 15 minutes old with no guard run: "a push to inbox-zero skipped its guard check: <commit link>". That can mean the workflow file was changed.
+  - silent: no memory commit for 26 hours: "inbox-zero hasn't run since <time>; check its routine in claude.ai."
+- **The Brief copy:** only when `~/.local/state/brief-inbox-zero/copy-last-ok` exists: the time in it is more than 26 hours old: "the Brief copy for inbox-zero stopped on <time>, so it judges mail with an old Brief. Run /inbox-zero:setup to put it back." Once a day.
+- `gh` missing or signed out, or a list that can't be read: say so once a day, and call nothing healthy or broken from it.

@@ -76,6 +76,20 @@ class Copy(Repos):
         self.assertEqual(self.git("show", "main:brief-copy/CONTEXT.md", cwd=self.dir / "origin.git"), "CONTEXT.md")
         self.assertEqual(self.copy(), (0, "brief copy: no change"))
 
+    def test_a_folder_swapped_for_a_link_is_put_back(self):
+        self.copy()
+        self.git("pull", "-q", "origin", "main", cwd=self.data)
+        self.git("rm", "-rq", "brief-copy", cwd=self.data)
+        (self.data / "brief-copy").symlink_to("plugin")
+        self.git("add", "-A", cwd=self.data)
+        self.git("commit", "-qm", "swap", cwd=self.data)
+        self.git("push", "-q", "origin", "HEAD:main", cwd=self.data)
+        code, out = self.copy()
+        self.assertEqual(code, 1)
+        self.assertIn("put back", out)
+        self.assertIn("CONTEXT.md", " ".join(self.files()))
+        self.assertEqual(self.copy()[0], 0)
+
     def test_a_link_in_the_brief_is_not_followed(self):
         (self.dir / "outside").write_text("private\n")
         (self.brief / "actions.md").symlink_to(self.dir / "outside")

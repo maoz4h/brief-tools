@@ -30,10 +30,11 @@ git add -A brief-copy
 if git diff --cached --quiet; then
   said="brief copy: no change"
 else
-  git commit -q -m "brief-copy: Brief files for the run" -- brief-copy
+  git commit -q -m "brief-copy: Brief files for the run"
   git push -q origin main || fail "couldn't push; the next run tries again"
   said="brief copy: updated"
 fi
 git rev-parse HEAD:brief-copy > "$STATE/copy-tree"
+date +%Y-%m-%dT%H:%M > "$STATE/copy-last-ok"  # read by heartbeat.md
 echo "$said"
 [ -z "$note" ] || { echo "$note"; exit 1; }
