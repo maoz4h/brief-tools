@@ -40,5 +40,61 @@
     "the time of the last run, and the ids of meetings, events, runs and questions already handled"
   ],
   "config_format": 1,
-  "sample": "sample.md"
+  "sample": "sample.md",
+  "options": [
+    {
+      "name": "Meeting notes",
+      "does": "After each meeting, its decisions, owners and next steps go into the right project file, read from the full transcript.",
+      "fits": "they mention a meeting whose decisions aren't in their Brief",
+      "needs": [
+        "meeting-notes"
+      ],
+      "setting": "Meetings",
+      "default": "off",
+      "value": "on",
+      "since": "1.0.0"
+    },
+    {
+      "name": "Meeting coaching",
+      "does": "After a call, up to 3 private tips on how you came across, only when they would change your next call.",
+      "fits": "they ask how a call went",
+      "needs": [
+        "meeting-notes",
+        "option:Meeting notes"
+      ],
+      "setting": "Coaching",
+      "default": "off",
+      "value": "on",
+      "since": "1.0.0"
+    },
+    {
+      "name": "Meeting prep",
+      "does": "A short note before a work meeting: who they are, what's open, and what to ask.",
+      "fits": "they ask who someone is, or what to raise, shortly before a meeting",
+      "needs": [
+        "calendar"
+      ],
+      "setting": "Meeting prep",
+      "default": "off",
+      "value": "on",
+      "since": "1.0.0"
+    },
+    {
+      "name": "Ringing alerts",
+      "does": "A Telegram message that rings your phone when something is stuck or needs your yes. Uses a Telegram bot you make yourself.",
+      "fits": "something waited for hours because they didn't see it",
+      "needs": [],
+      "setting": "Notify",
+      "default": "off",
+      "off": "chat",
+      "how": "say \"/hq:setup\"; it walks you through making your own bot.",
+      "since": "1.0.0"
+    }
+  ],
+  "settings": [
+    "Hours",
+    "Repos",
+    "Skip heartbeats",
+    "Back online after"
+  ]
 }

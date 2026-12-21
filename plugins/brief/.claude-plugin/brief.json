@@ -35,5 +35,69 @@
   "needs": [],
   "secrets": [],
   "local_data": [],
-  "config_format": 2
+  "config_format": 2,
+  "options": [
+    {
+      "name": "brief-learn",
+      "does": "Reads what your tools sent and what your cloud chats left, writes checked facts into your Brief, and asks you about the rest in one pull request.",
+      "fits": "their Brief goes stale, or a fact they told one tool is missing in another",
+      "needs": [
+        "github"
+      ],
+      "setting": "Learn",
+      "default": "off",
+      "how": "say \"/brief:setup\" and answer yes to brief-learn; it also sets the schedule.",
+      "since": "0.9.0"
+    },
+    {
+      "name": "Brief inbox",
+      "does": "A private repo where your tools leave what they learned, so nothing writes your Brief directly.",
+      "fits": "they have two or more tools and no inbox",
+      "needs": [
+        "github"
+      ],
+      "setting": "Brief inbox",
+      "default": "off",
+      "off": "none",
+      "how": "say \"/brief:setup\"; it can make the repo for you.",
+      "since": "0.8.0"
+    },
+    {
+      "name": "Learn from every repo",
+      "does": "brief-learn also reads each repo checked out next to your Brief, not only the ones your project files name.",
+      "fits": "a project's news keeps missing from their Brief although its repo is checked out",
+      "needs": [
+        "github",
+        "option:brief-learn"
+      ],
+      "setting": "Learn repos",
+      "default": "off",
+      "value": "all",
+      "off": "sources",
+      "since": "0.10.0"
+    },
+    {
+      "name": "Check the push log",
+      "does": "brief-learn checks that your Brief says every line your main chat logged about what it built.",
+      "fits": "they keep a file that logs what was built",
+      "needs": [
+        "option:brief-learn"
+      ],
+      "setting": "Push log",
+      "default": "off",
+      "off": "none",
+      "how": "say \"/brief:setup\" and name the log file.",
+      "since": "0.10.0"
+    }
+  ],
+  "settings": [
+    "Channel",
+    "Runs by default",
+    "Inbox folder",
+    "Outbox folder",
+    "Learn runs",
+    "Learn log",
+    "Learn signals only",
+    "Learn skip"
+  ]
 }

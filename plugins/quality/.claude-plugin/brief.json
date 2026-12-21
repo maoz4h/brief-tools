@@ -33,5 +33,126 @@
   "secrets": [],
   "local_data": [],
   "config_format": 1,
-  "sample": "sample.md"
+  "sample": "sample.md",
+  "options": [
+    {
+      "name": "Weekly tools check",
+      "does": "Once a week: is each of your tools still running, and do you still use it.",
+      "fits": "a tool stopped and nobody noticed",
+      "needs": [],
+      "setting": "Weekly check",
+      "default": "off",
+      "value": "weekly sunday",
+      "since": "1.0.0"
+    },
+    {
+      "name": "Blind sample",
+      "does": "Once a week, a few merged pull requests are read cold to see if they match what you asked for.",
+      "fits": "merged work turned out not to be what they asked for",
+      "needs": [
+        "github"
+      ],
+      "setting": "Blind sample",
+      "default": "off",
+      "value": "weekly sunday",
+      "since": "1.0.0"
+    },
+    {
+      "name": "Coverage scan",
+      "does": "Once a week: what's missing, stale or in the wrong place in your Brief.",
+      "fits": "a session gets a basic fact about them wrong",
+      "needs": [],
+      "setting": "Coverage",
+      "default": "off",
+      "value": "weekly sunday",
+      "since": "1.0.0"
+    },
+    {
+      "name": "Alignment audit",
+      "does": "Once a month: do your rules and CLAUDE.md files contradict each other.",
+      "fits": "two of their rules pull in different directions",
+      "needs": [],
+      "setting": "Alignment",
+      "default": "off",
+      "value": "monthly first sunday",
+      "since": "1.0.0"
+    },
+    {
+      "name": "What's new in Claude",
+      "does": "New Claude features that fit your tools, from Anthropic's own pages.",
+      "fits": "they ask what's new, or build something Claude now does itself",
+      "needs": [],
+      "setting": "What's new",
+      "default": "off",
+      "value": "weekly monday",
+      "since": "1.0.0"
+    },
+    {
+      "name": "New repo check",
+      "does": "Says when a repo on your GitHub account is neither read nor skipped on purpose.",
+      "fits": "they start a new repo",
+      "needs": [
+        "github"
+      ],
+      "setting": "Repo check",
+      "default": "off",
+      "off": "off",
+      "how": "say \"/quality:setup\", and name the GitHub account to watch.",
+      "since": "1.1.0"
+    },
+    {
+      "name": "Weekly result on your phone",
+      "does": "The weekly tools check sends its one-line result as a push.",
+      "fits": "they don't open the weekly check's result",
+      "needs": [
+        "phone-push",
+        "option:Weekly tools check"
+      ],
+      "setting": "Weekly check notify",
+      "default": "off",
+      "value": "push",
+      "since": "1.1.0"
+    },
+    {
+      "name": "Find the ask elsewhere",
+      "does": "For a pull request with no Ask line, the blind sample looks for your words in files you name, such as your queue.",
+      "fits": "the blind sample often says it found no ask",
+      "needs": [
+        "option:Blind sample"
+      ],
+      "setting": "Ask fallback",
+      "default": "off",
+      "how": "say \"/quality:setup\" and name the files.",
+      "since": "1.1.0"
+    },
+    {
+      "name": "What's new to your inbox",
+      "does": "What's new also sends its suggestions to your Brief inbox, so they reach your Brief on your yes.",
+      "fits": "they liked a what's new suggestion and it got lost",
+      "needs": [
+        "inbox",
+        "option:What's new in Claude"
+      ],
+      "setting": "What's new to inbox",
+      "default": "off",
+      "value": "yes",
+      "since": "1.1.0"
+    }
+  ],
+  "settings": [
+    "Results",
+    "Repos",
+    "Repo owners",
+    "Blind sample size",
+    "Blind sample repos",
+    "Coverage repos",
+    "Alignment repos",
+    "Language",
+    "Weekly check language",
+    "Blind sample language",
+    "Coverage language",
+    "Alignment language",
+    "What's new language",
+    "Repo check language"
+  ]
 }

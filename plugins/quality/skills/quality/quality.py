@@ -49,6 +49,7 @@ REPO_LISTS = {"blind-sample": "Blind sample repos", "coverage": "Coverage repos"
               "repo-check": "Coverage repos"}
 OPTIONAL = ["Blind sample repos", "Coverage repos", "Alignment repos", "Repo check", "Language",
             "Weekly check notify", "Ask fallback", "What's new to inbox"]
+ALSO = [key + " language" for _, key in CHECKS]  # each check's own report language; the options check reads it
 NOTIFY = ("off", "push")
 DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 MAX_SAMPLE = 20

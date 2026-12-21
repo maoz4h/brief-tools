@@ -19,6 +19,10 @@ read them at run time. Examples and tests use only the fake persona Dana (`dana@
    `sample` field, using only Dana. A new plugin without them fails; older plugins get a warning until migrated.
    A new plugin also needs its card on the sales page: an entry in `site/tools.js` (English and Hebrew);
    `.github/site-check/check.py` fails the PR without it.
+   Every setting a plugin's config can have is described in its manifest: under `options` when it's something a person
+   can turn on (the "what can I turn on?" list is built from these), or by name under `settings` when it isn't (a
+   time, a folder). `python3 plugins/brief/scripts/options.py check plugins/<name>` says what's missing; the
+   options-check workflow fails the PR.
 5. A failed check names the rule and the place, never the value. Fix the text; never add a personal word to this repo
    to "allow" it. Details: `.github/leak-gate/README.md`.
 6. Notes for the next session: `docs/from-old-sessions.md`.

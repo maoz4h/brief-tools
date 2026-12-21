@@ -21,5 +21,37 @@
   "secrets": [],
   "local_data": [],
   "config_format": 0,
-  "sample": "sample.md"
+  "sample": "sample.md",
+  "options": [
+    {
+      "name": "Wishlist",
+      "does": "Name an artist, a show or a kind of event, and each weekly run looks for it across the whole country.",
+      "fits": "they name an artist or a show they'd travel for",
+      "needs": [],
+      "default": "on",
+      "how": "say \"add to wishlist: \" and what you want, with any conditions.",
+      "since": "0.4.0"
+    },
+    {
+      "name": "Picks on your phone",
+      "does": "A push with the top 3 picks of the week.",
+      "fits": "they miss the week's picks",
+      "needs": [
+        "phone-push"
+      ],
+      "setting": "Deliver",
+      "default": "off",
+      "names": "push",
+      "how": "say you want the week's picks as a phone push. A cloud routine also needs PushNotification added to its tools.",
+      "since": "0.1.0"
+    }
+  ],
+  "settings": [
+    "Runs",
+    "Window",
+    "Language for the picks",
+    "Ratings arrive",
+    "Wishlist reach",
+    "Wishlist window"
+  ]
 }

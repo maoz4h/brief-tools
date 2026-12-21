@@ -436,7 +436,9 @@ class SkillPins(unittest.TestCase):
         version = json.loads(readf(os.path.join(HERE, "..", ".claude-plugin", "plugin.json")))["version"]
         lines = [l for l in readf(os.path.join(HERE, "..", "features.md")).splitlines() if l.startswith("- brief-learn ·")]
         self.assertEqual(len(lines), 1)
-        self.assertEqual(lines[0].split(" · ")[1], version)
+        shipped = lines[0].split(" · ")[1]
+        self.assertEqual(shipped, "0.10.0", "a feature line keeps the version it shipped in")
+        self.assertLessEqual(tuple(map(int, shipped.split("."))), tuple(map(int, version.split("."))))
 
     def test_manifest_heartbeat_file_exists(self):
         import json

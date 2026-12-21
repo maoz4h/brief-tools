@@ -29,5 +29,143 @@
     "a clone of your data repo, only when the optional hourly GotFriends job runs on your computer"
   ],
   "config_format": 0,
-  "sample": "sample.md"
+  "sample": "sample.md",
+  "options": [
+    {
+      "name": "Leads from your email",
+      "does": "Reads job alerts and application confirmations in your mail, read only.",
+      "fits": "they get job alerts by email",
+      "needs": [
+        "email"
+      ],
+      "setting": "Gmail",
+      "default": "off",
+      "off": "not attached",
+      "how": "say \"/job-scout:setup\"; the daily routine needs the connector.",
+      "since": "0.1.0"
+    },
+    {
+      "name": "Quick checks",
+      "does": "A few short runs a day that alert you only on strong roles from the last 72 hours.",
+      "fits": "a strong role was already old when they saw it",
+      "needs": [],
+      "setting": "Quick checks",
+      "default": "off",
+      "how": "say \"/job-scout:setup\" and pick the times; each one is an extra routine run a day.",
+      "since": "0.2.0"
+    },
+    {
+      "name": "CV tips per lead",
+      "does": "Each strong lead gets a line on what to lead with from your CV, and what's missing.",
+      "fits": "they rewrite their CV for a role",
+      "needs": [],
+      "setting": "CV",
+      "default": "off",
+      "how": "say \"/job-scout:setup\" and give your CV file.",
+      "since": "0.2.0"
+    },
+    {
+      "name": "Posts worth a comment",
+      "does": "Each daily run picks a few LinkedIn posts in your field and drafts a comment on each; you do the posting.",
+      "fits": "they want to be more visible in their field",
+      "needs": [],
+      "setting": "Posts",
+      "default": "off",
+      "how": "say \"/job-scout:setup\" and name your topics.",
+      "since": "0.2.0"
+    },
+    {
+      "name": "Founding roles",
+      "does": "Also looks for founders who want a technical partner.",
+      "fits": "they say they'd join as a founder",
+      "needs": [],
+      "setting": "Founding roles",
+      "default": "off",
+      "how": "say you want founding roles in your job scout.",
+      "since": "0.1.0"
+    },
+    {
+      "name": "Hiring posts",
+      "does": "Founders and CTOs who post \"we're hiring\" before the role reaches a board.",
+      "fits": "they find a role in a post before the scout did",
+      "needs": [],
+      "setting": "Hiring posts",
+      "default": "on",
+      "how": "say you want hiring posts, and on which topics.",
+      "since": "0.6.0"
+    },
+    {
+      "name": "Funding radar",
+      "does": "Startups that just raised money and may need someone like you.",
+      "fits": "they ask who is growing or just raised",
+      "needs": [],
+      "setting": "Funding radar",
+      "default": "off",
+      "how": "say you want the funding radar.",
+      "since": "0.1.0"
+    },
+    {
+      "name": "Acquisitions radar",
+      "does": "Companies that were just bought, where roles often open.",
+      "fits": "they ask about a company that was just bought",
+      "needs": [],
+      "setting": "Acquisitions radar",
+      "default": "off",
+      "how": "say you want the acquisitions radar.",
+      "since": "0.1.0"
+    },
+    {
+      "name": "Recruiter radar",
+      "does": "Recruiters who run quiet searches for roles like yours.",
+      "fits": "a recruiter wrote to them",
+      "needs": [],
+      "setting": "Recruiter radar",
+      "default": "off",
+      "how": "say you want the recruiter radar; it needs headhunters.md in your job-scout data.",
+      "since": "0.4.0"
+    },
+    {
+      "name": "Remote roles",
+      "does": "Remote roles too, for strong matches only.",
+      "fits": "they say they'd work remotely",
+      "needs": [],
+      "setting": "Remote",
+      "default": "off",
+      "how": "say you're open to remote roles.",
+      "since": "0.1.0"
+    },
+    {
+      "name": "Leads on Telegram",
+      "does": "Each new lead reaches your phone through your own Telegram bot.",
+      "fits": "they see a lead hours late",
+      "needs": [
+        "telegram",
+        "github"
+      ],
+      "setting": "Leads reach me",
+      "default": "off",
+      "names": "telegram",
+      "how": "say \"/job-scout:setup\"; it walks you through making your own bot.",
+      "since": "0.1.0"
+    },
+    {
+      "name": "Leads as a phone push",
+      "does": "One push when a run finds a strong lead.",
+      "fits": "they see a lead hours late and have no Telegram bot",
+      "needs": [
+        "phone-push"
+      ],
+      "setting": "Push from the run",
+      "default": "off",
+      "how": "say you want a push from the job scout. A cloud routine also needs PushNotification added to its tools.",
+      "since": "0.1.0"
+    }
+  ],
+  "settings": [
+    "Runs",
+    "Weekends",
+    "Country and city",
+    "LinkedIn domain",
+    "Language for the final message and pushes"
+  ]
 }

@@ -22,5 +22,62 @@
   "secrets": [],
   "local_data": [],
   "config_format": 0,
-  "sample": "sample.md"
+  "sample": "sample.md",
+  "options": [
+    {
+      "name": "Report on your phone",
+      "does": "A push when each inbox report is ready.",
+      "fits": "they open the inbox report late",
+      "needs": [
+        "phone-push"
+      ],
+      "setting": "Phone push",
+      "default": "off",
+      "how": "say you want inbox-zero's report as a phone push. A cloud routine also needs PushNotification added to its tools.",
+      "since": "0.1.0"
+    },
+    {
+      "name": "Mail read with your Brief",
+      "does": "Your inbox report knows your projects and people, so it can tell what matters.",
+      "fits": "the inbox report misses that a sender matters",
+      "needs": [
+        "github"
+      ],
+      "setting": "Brief",
+      "default": "off",
+      "how": "say \"/inbox-zero:setup\" and name your Brief repo.",
+      "since": "0.1.0"
+    },
+    {
+      "name": "Mail news into your Brief",
+      "does": "What inbox-zero learned goes to your Brief inbox for your yes.",
+      "fits": "a fact from an email never reached their Brief",
+      "needs": [
+        "inbox"
+      ],
+      "setting": "Brief inbox",
+      "default": "off",
+      "how": "say \"/inbox-zero:setup\" and name your Brief inbox.",
+      "since": "0.1.0"
+    },
+    {
+      "name": "Follow-up label",
+      "does": "Threads you label are watched, and you're told when one was answered or needs a nudge.",
+      "fits": "they ask whether someone ever answered",
+      "needs": [
+        "email"
+      ],
+      "setting": "Follow-up label",
+      "default": "off",
+      "how": "say which label you put on threads you're waiting on.",
+      "since": "0.1.0"
+    }
+  ],
+  "settings": [
+    "Name",
+    "Report language",
+    "Right-to-left notes",
+    "Time zone",
+    "Run times"
+  ]
 }

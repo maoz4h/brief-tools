@@ -320,3 +320,26 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Known: a check that starts while the album run is still going runs a second photo pass next to it (`auto.py` has no lock). That is why the suggested time is 19:30, after the 19:00 album run.
 - Found by trying it on a real board: the page draws only the posts near the screen, and scrolling every column gave a different number of posts on each run. The page itself fetches the full list (`/api/10/wishes`, in pages of 100), so `board.js` asks for that. It is Padlet's own undocumented address: when it changes, the check ends as `failed --why error` and Morning says so.
 - Found in review, fixed with tests: the same post came back in other words every day (posts are now remembered by the board's id and last edit time, kept only when the check finishes; a hash of text a model copied was tried first and changed with its layout); one dead album made the whole check "failed"; `Auto upload: no` skipped albums silently; album links with sharing extras were dropped; the "no faces" gate ignored faces under 24 pixels, so the board check opens no image at all, and the unused `board-image` command is gone.
+
+## 2026-12-21 · Developer tools: no plugin (step 4 of the single-source plan)
+- Checked the maintainer's own scripts for a `dev-loop` plugin: leak scans, model review, a roadmap of all projects, repo coverage. Decision: no plugin.
+- Repo coverage is already quality's `Repo check`. The build loop (branch, test, review, ask) is already in the brief plugin's rules. The leak scans and the model review only guard this public repo with the maintainer's own word list. The roadmap script is hand-written readers for one person's repos; there is nothing general in it.
+- The one general idea left is "tell me when a repo of mine became public by mistake". It fits quality's `Repo check` as an optional setting, not a plugin.
+
+## 2026-12-21 · brief 0.11.0: "what can I turn on?" (step 4b, branch brief-options)
+- Asked for: one list of options built from each plugin's own descriptions, never written by hand, and a test that fails when a setting has no description.
+- Decision: the descriptions sit in each manifest (`.claude-plugin/brief.json`): `options` for what a person can turn on, `settings` for the names of plain settings (times, folders). Every setting must be in one of them, so a new one can't slip in. The two fields aren't in the interface document yet; its owner adds them (as with `sample`).
+- Decision: `options.py check` finds a plugin's settings itself: the shape in `commands/setup.md`, `templates/config.md`, and the names its helper reads (`REQUIRED`, `OPTIONAL`, `field(text, "...")`). A config written in another shape would be missed, so a test also requires that every plugin with a config shows some.
+- Decision: `fits` (when an option is worth suggesting) ships now, because the guide reads it next and a second version bump of ten plugins would be noise.
+- Decision: the ten plugins that only got descriptions have no line in their own CHANGELOG, since Morning shows each plugin's newest line; the root CHANGELOG says it once. Their versions are bumped because installs only refresh on a new version.
+- `set` changes one line, only for options with a `value`; anything needing a schedule or a sign-in points to the tool's setup.
+- group-digest is on the test's WAITING list until its open pull request is merged; the test fails when that stops being true.
+- The code review found ten things, all fixed: `set` could write the default over the person's own value ("weekly friday"); it now changes nothing when the option is already on. A line with a note in brackets, a template line not filled in and Windows line ends are read right. "off" and "no" count only when they are the whole answer. Options that do nothing alone name the one they need (`option:<name>`). `names` marks a value that must hold a word ("telegram").
+- job-scout's template used to say every new person gets leads on Telegram, before any bot existed. It now says leads.md and Morning, and setup writes the Telegram line after the first real send.
+- Limit: the check can't see a setting whose name a RUN.md only describes in prose. Add those to the template.
+- The options-check workflow is new: plugin tests did not run on GitHub before. It runs only this one test file.
+
+## 2026-12-21 · brief options: second review of `set` (branch brief-options)
+- Decision: the list shows what a line says now (`Now:`) next to what it would become (`Line:`), and `set` prints what was there. A person's own words in a line are never replaced without a question.
+- Decision: when a line isn't plainly one setting (a value that runs onto the next line, the same setting twice, a linked config folder), `set` refuses and the person changes it by hand.
+- Known and left: a setting written under its own `## Settings` heading reads as not set.

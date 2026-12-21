@@ -35,5 +35,69 @@
     "the settings copy (rebuilt before every backup)"
   ],
   "config_format": 1,
-  "sample": "sample.md"
+  "sample": "sample.md",
+  "options": [
+    {
+      "name": "Claude settings in the backup",
+      "does": "Your Claude settings, memory and scheduled tasks are in the nightly backup, with secrets left out.",
+      "fits": "they changed their Claude setup a lot",
+      "needs": [
+        "mac"
+      ],
+      "setting": "Settings copy",
+      "default": "off",
+      "value": "yes",
+      "since": "1.0.0"
+    },
+    {
+      "name": "Portability drill",
+      "does": "A reminder, on the schedule you pick, to restore one file and walk your leaving page.",
+      "fits": "they never tried restoring from the backup",
+      "needs": [
+        "mac"
+      ],
+      "setting": "Drill",
+      "default": "off",
+      "value": "monthly 1",
+      "since": "1.0.0"
+    },
+    {
+      "name": "Backup alert on your phone",
+      "does": "A Telegram line after a few failed nights in a row.",
+      "fits": "the backup failed and they saw it days later",
+      "needs": [
+        "mac",
+        "telegram",
+        "plugin:hq"
+      ],
+      "setting": "Alert after",
+      "default": "off",
+      "value": "2",
+      "since": "1.1.0"
+    },
+    {
+      "name": "Slower uploads for a limited drive",
+      "does": "Fewer, bigger uploads for a cloud drive that limits requests.",
+      "fits": "the backup log shows rate-limit errors",
+      "needs": [
+        "mac"
+      ],
+      "setting": "Remote options",
+      "default": "off",
+      "how": "say \"/safety-net:setup\" and that your drive limits requests.",
+      "since": "1.1.0"
+    }
+  ],
+  "settings": [
+    "Remote",
+    "Remote folder",
+    "Password item",
+    "Time",
+    "Max age",
+    "Keep",
+    "Lost-laptop page",
+    "Portability page",
+    "Drill log",
+    "Also forget tags"
+  ]
 }
