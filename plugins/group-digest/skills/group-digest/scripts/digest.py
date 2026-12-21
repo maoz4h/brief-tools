@@ -684,18 +684,23 @@ def cmd_albums(a):
 
 
 BOARD_IMAGE_HOSTS = (".padletusercontent.com", ".padlet.pics")
+BOARD_IMAGE_MIN = 500   # pixels on the short side: in a smaller picture a face can be too small to find
+
+
+def _board_image_host(url: str) -> bool:
+    import urllib.parse
+    u = urllib.parse.urlparse(url)
+    return u.scheme == "https" and (u.hostname or "").endswith(BOARD_IMAGE_HOSTS)
 
 
 def cmd_board_image(a):
     """Download an image from a board post that is a document (a holiday table,
     a notice) into the work folder. Kept only if no face is found in it, so it
     can be read; a picture with faces is deleted at once."""
-    import urllib.parse
     import urllib.request
     import faces
     import cv2
-    host = urllib.parse.urlparse(a.url).hostname or ""
-    if urllib.parse.urlparse(a.url).scheme != "https" or not host.endswith(BOARD_IMAGE_HOSTS):
+    if not _board_image_host(a.url):
         die("only images hosted by the board (padletusercontent.com) are fetched")
     out = Path(a.work).expanduser() / "docs"
     out.mkdir(parents=True, exist_ok=True)
@@ -703,6 +708,8 @@ def cmd_board_image(a):
     dest = out / f"board-{n}.jpg"
     req = urllib.request.Request(a.url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, timeout=60) as r:
+        if not _board_image_host(r.geturl()):
+            die("the board sent the image to another site; not fetched")
         data = r.read(30 * 1024**2 + 1)
     if len(data) > 30 * 1024**2:
         die("image too large")
@@ -711,7 +718,11 @@ def cmd_board_image(a):
     if im is None:
         dest.unlink()
         die("not an image")
-    if faces.Matcher(MODELS).faces(im):
+    if min(im.shape[:2]) < BOARD_IMAGE_MIN:
+        dest.unlink()
+        print("BOARD_IMAGE: too small to be sure there is no face, deleted")
+        return
+    if faces.Matcher(MODELS).any_face(im):
         dest.unlink()
         print("BOARD_IMAGE: has faces, deleted (not a document)")
         return

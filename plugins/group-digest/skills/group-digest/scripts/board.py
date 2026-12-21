@@ -3,9 +3,12 @@ browser. This helper keeps the bookkeeping: whether a check is due, what it logs
 
   board.py start [--force]        prints CHECK with BOARD=, GROUP= and CHILD=, or OFF / DONE and why
   board.py photos --file F        F: a JSON list of album links found on the board. Runs auto.py on the
-                                  Google Photos ones; its output (counts only) goes to the log
+                                  Google Photos ones; its output (counts only) goes to the log. An album that
+                                  fails, or albums waiting because Auto upload is no, become one line in Morning
+  board.py posts --file F         F: a JSON list of the board's posts, each its own words. Prints which are new
+                                  since the last finished check (NEW: their places in the list, from 0)
   board.py done --notices N       the check finished
-  board.py failed --why WHY       it could not be read: sign-in, captcha, no-browser, no-access, error.
+  board.py failed --why WHY       it could not be read: sign-in, captcha, no-browser, no-access, config, error.
                                   Morning gets one line, not one more every day it keeps failing
   board.py health                 OK, OFF, NEVER, LATE or FAILED, for the heartbeat
 
@@ -14,10 +17,12 @@ The board's address and text are never logged. Times are this Mac's own.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
 import sys
+import urllib.parse
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -27,13 +32,17 @@ from digest import CONFIG, STATE, die, load_json, private_dirs, save_json  # noq
 import notices  # noqa: E402
 import settings  # noqa: E402
 
-FILE = STATE / "board.json"   # last_ok, last_fail, why
-LINK = re.compile(r"https://(photos\.app\.goo\.gl/[\w-]+|photos\.google\.com/share/[\w-]+(\?key=[\w-]+)?)")
+FILE = STATE / "board.json"   # last_ok, last_fail, why, posts, pending, albums_failed, albums_told
+SHORT = re.compile(r"/[\w-]+")
+SHARE = re.compile(r"(?:/u/\d+)?(/share/[\w-]+)")
+KEY = re.compile(r"[\w-]+")
+KEEP = 5000   # how many handled posts are remembered
 WHY = {
     "sign-in": "it asks for a sign-in",
     "captcha": "it shows a security check",
     "no-browser": "the scheduled run had no browser",
     "no-access": "the page did not open",
+    "config": "config/group-digest.md has a problem",
     "error": "something went wrong",
 }
 EARLY = timedelta(minutes=15)   # a scheduled run may start a little before its time
@@ -93,7 +102,10 @@ def now_text() -> str:
 
 
 def start(force: bool) -> None:
-    settings.sync_if_changed(CONFIG.parent)   # the person may have changed config/group-digest.md
+    synced = settings.sync_if_changed(CONFIG.parent)   # the person may have changed config/group-digest.md
+    if synced.startswith("not synced"):
+        failed("config")   # never go on with old settings, or call it "off"
+        return
     cfg = load_json(CONFIG, {})
     reason = off_reason(cfg)
     if force and cfg.get("board") and cfg.get("board_group"):
@@ -109,22 +121,87 @@ def start(force: bool) -> None:
     print("CHILD=" + ", ".join(cfg.get("people", {}).get(s, [])))
 
 
-def photos(file: Path) -> int:
-    """The links come from a web page: they reach auto.py from a file, never through a shell line."""
+def read_list(file: Path) -> list:
+    """What was read from the board reaches the scripts from a file, never through a shell line."""
     try:
         raw = json.loads(file.read_text("utf-8"))
     except (OSError, ValueError):
-        die("the file must hold a JSON list of links")
+        raw = None
     if not isinstance(raw, list):
-        die("the file must hold a JSON list of links")
-    links = list(dict.fromkeys(x for x in raw if isinstance(x, str) and LINK.fullmatch(x)))
-    skipped = len(raw) - len(links)
+        die("the file must hold a JSON list")
+    return raw
+
+
+def album_link(x) -> str | None:
+    """A Google Photos album link in its plain form (sharing from a phone adds extras), or None."""
+    if not isinstance(x, str) or re.search(r"[\s\x00-\x1f]", x):
+        return None
+    try:
+        u = urllib.parse.urlsplit(x)
+    except ValueError:
+        return None
+    path = u.path.rstrip("/")
+    if u.scheme != "https":
+        return None
+    if u.netloc == "photos.app.goo.gl" and SHORT.fullmatch(path):
+        return f"https://{u.netloc}{path}"
+    m = SHARE.fullmatch(path)
+    if u.netloc == "photos.google.com" and m:
+        key = urllib.parse.parse_qs(u.query).get("key", [""])[0]
+        return f"https://{u.netloc}{m.group(1)}" + (f"?key={key}" if KEY.fullmatch(key) else "")
+    return None
+
+
+def _hash(text: str) -> str:
+    return hashlib.sha256(" ".join(text.split()).encode()).hexdigest()[:16]
+
+
+def photos(file: Path) -> int:
+    raw = read_list(file)
+    found = [album_link(x) for x in raw]
+    links = list(dict.fromkeys(x for x in found if x))
+    bad = found.count(None)
+    if bad:
+        log(f"WARN: {bad} links on the board are not album links and were left out")
+    state, note = load_json(FILE, {}), f"{len(links)} albums, {bad} links left out"
+    if load_json(CONFIG, {}).get("auto_upload") != "yes":
+        told = state.get("albums_told", [])
+        new = [h for h in map(_hash, links) if h not in told]
+        if new:
+            notices.add_status(f"New photo albums on the kindergarten's board: {len(new)}. They were not checked, "
+                               "because Auto upload is no.")
+            _save(albums_told=(told + new)[-KEEP:])
+        print(f"PHOTOS: {note}, not checked: Auto upload is no")
+        return 0
     with open(settings.secure_log(), "a", encoding="utf-8") as f:
         code = subprocess.run([sys.executable, "-I", str(HERE / "auto.py"), "--link", *links],
                               stdout=f, stderr=f).returncode
-    print(f"PHOTOS: {len(links)} albums, {skipped} other or repeated links left out, "
-          + ("ok" if code == 0 else "errors, see the log"))
-    return code
+    if code and not state.get("albums_failed"):   # once, until a run goes well again
+        notices.add_status("The kindergarten's board was read, but some of its photo albums could not be checked.")
+    _save(albums_failed=bool(code))
+    print(f"PHOTOS: {note}, " + ("ok" if code == 0 else "some failed, see the log"))
+    return 0   # the board itself was read
+
+
+def posts(file: Path) -> None:
+    """Which posts are new. The board is read again every day, and the same post would be summed up in other
+    words each time, so a post is remembered by its own text. It counts as handled only when `done` runs."""
+    raw = read_list(file)
+    known, pending, new = set(load_json(FILE, {}).get("posts", [])), [], []
+    for i, x in enumerate(raw):
+        h = _hash(x) if isinstance(x, str) and x.strip() else None
+        if h and h not in known and h not in pending:
+            pending.append(h)
+            new.append(i)
+    _save(pending=pending)
+    print(f"POSTS: {len(raw)} read, {len(new)} new\nNEW: {json.dumps(new)}")
+
+
+def done(n: int) -> None:
+    log(f"checked, {n} new notices")
+    state = load_json(FILE, {})
+    _save(last_ok=now_text(), why="", pending=[], posts=(state.get("posts", []) + state.get("pending", []))[-KEEP:])
+    print("BOARD_DONE")
 
 
 def failed(why: str) -> None:
@@ -133,7 +210,7 @@ def failed(why: str) -> None:
     log(f"ERROR: not read: {why}")
     if not repeat:
         notices.add_status(f"The kindergarten's board was not read: {WHY[why]}.")
-    _save(last_fail=now_text(), why=why)
+    _save(last_fail=now_text(), why=why, pending=[])
     print("BOARD_FAILED")
 
 
@@ -143,6 +220,8 @@ def main() -> int:
     p = sub.add_parser("start")
     p.add_argument("--force", action="store_true", help="the person asked for a check now")
     p = sub.add_parser("photos")
+    p.add_argument("--file", required=True, type=Path)
+    p = sub.add_parser("posts")
     p.add_argument("--file", required=True, type=Path)
     p = sub.add_parser("done")
     p.add_argument("--notices", type=int, default=0)
@@ -154,10 +233,10 @@ def main() -> int:
         start(a.force)
     elif a.cmd == "photos":
         return photos(a.file)
+    elif a.cmd == "posts":
+        posts(a.file)
     elif a.cmd == "done":
-        log(f"checked, {a.notices} new notices")
-        _save(last_ok=now_text(), why="")
-        print("BOARD_DONE")
+        done(a.notices)
     elif a.cmd == "failed":
         failed(a.why)
     else:

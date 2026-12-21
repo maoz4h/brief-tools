@@ -78,6 +78,7 @@ One step per message:
 Run `python3 $S/schedule.py plan --config <config/group-digest.md>` and show me its whole output: the launchd files word for word, the commands, and the wake line. Ask "Install these night jobs? yes or no". Only on my typed yes: `python3 $S/schedule.py install --config <file> --yes --load`. On no: write nothing. If there is a wake line, I run it myself in my own terminal (it asks for my Mac password); never run sudo for me.
 
 ## 10. Board check (only with a `Board check` time)
+With `Auto upload: no`, tell me the check covers notices only: Morning says when there are new albums, but nobody looks for my children in them.
 The board needs a browser, so this is a scheduled task in the Claude desktop app and not a launchd job. If this session has no desktop app scheduled tasks, say so, set `Board check: off` and go on.
 1. Open the board in the built-in browser with me here, as text only (never a screenshot), just to see that it opens. The browser may ask me to allow the site. If the board asks for a sign-in or shows a security check, I handle it in the browser myself; never do it for me.
 2. Show me the task before making it: every day at the `Board check` time, in my Brief folder, with the prompt "Run /group-digest:board as a scheduled run. Silent." Create it only on my typed yes. Never two of them: update one from an earlier setup, and if I already have another job that checks this board, show it and ask whether to stop it first.
