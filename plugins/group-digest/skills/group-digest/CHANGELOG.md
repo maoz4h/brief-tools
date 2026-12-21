@@ -6,6 +6,8 @@ Newest first. The first line under each date is what users see after an update, 
 The kindergarten's board can now be checked every day by itself, and `/group-digest:board` checks it on demand.
 - New optional line in `config/group-digest.md`: `- Board check: <HH:MM or off>` (no line means off). Setup makes the scheduled task in the Claude desktop app, on your yes.
 - A board that can't be read (a sign-in, a security check, no browser) is one line in Morning, and the heartbeat says when a check didn't run. Before, the heartbeat file asked for the check itself, which the hq heartbeat doesn't do, so nothing ran it.
+- It asks the board for its full list of posts, because the page draws only some of them. Notices come only from new or edited posts, and no image is opened. The unused `board-image` command is removed.
+- An album that can't be checked is one line in Morning. With `Auto upload: no`, Morning says when new albums are waiting.
 
 ## 2026-12-21 (1.1.1)
 A group that belongs to a WhatsApp community is no longer skipped on some nights.

@@ -174,16 +174,29 @@ class Runs(unittest.TestCase):
         self.assertIn("not checked: Auto upload is no", out)
         self.assertEqual(len(notices.load()), 1)   # the same album is mentioned once
 
-    def test_a_post_is_new_only_once(self):
+    def new(self, *posts):
         f = Path(_isolate.FAKE_HOME) / "posts.json"
-        f.write_text(json.dumps(["Party on Sunday", "Bring  a hat", "", 5]))
-        self.assertIn("NEW: [0, 1]", self.cli("posts", "--file", str(f))[1])
+        f.write_text(json.dumps(posts))
+        return json.loads(self.cli("posts", "--file", str(f))[1].split("NEW: ")[1])
+
+    def test_a_post_is_new_only_once(self):
+        a, b = ["11", "2026-12-17T10:00:00.123Z"], ["12", "2026-12-14T10:00:00.123Z"]
+        self.assertEqual(self.new(a, b), ["11", "12"])
         self.cli("failed", "--why", "error")   # not finished: they are still new
-        self.assertIn("NEW: [0, 1]", self.cli("posts", "--file", str(f))[1])
+        self.assertEqual(self.new(a, b), ["11", "12"])
         self.cli("done")
-        f.write_text(json.dumps(["Bring a hat", "Party on Monday", "Party on Sunday"]))
-        self.assertIn("NEW: [1]", self.cli("posts", "--file", str(f))[1])   # a changed post is new
-        self.assertNotIn("Party", board.FILE.read_text())
+        self.assertEqual(self.new(b, a), [])
+        self.cli("done")
+        # the same post edited (another picture under the same title), and a new post
+        edited = ["11", "2026-12-18T10:00:00.123Z"]
+        self.assertEqual(self.new(edited, b, ["13", "2026-12-18T11:00:00.123Z"]), ["11", "13"])
+
+    def test_posts_in_another_form_are_an_error(self):
+        f = Path(_isolate.FAKE_HOME) / "posts.json"
+        for bad in (["text"], [["1", "yesterday"]], [["x; rm", "2026-01-01T10:00:00Z"]], [["1"]]):
+            f.write_text(json.dumps(bad))
+            with self.assertRaises(SystemExit):
+                self.cli("posts", "--file", str(f))
 
     def test_a_broken_config_is_not_called_off(self):
         with mock.patch.object(settings, "sync_if_changed", return_value="not synced: x"):
@@ -191,41 +204,14 @@ class Runs(unittest.TestCase):
         self.assertIn("has a problem", notices.load()[0]["text"])
 
 
-class FaceGate(unittest.TestCase):
-    """May a model look at a picture? Only when nothing at all looks like a face."""
-    def setUp(self):
-        try:
-            import faces
-            import numpy as np
-        except ImportError:
-            self.skipTest("needs opencv")
-        self.np, self.m = np, faces.Matcher.__new__(faces.Matcher)
-        self.m.det = mock.Mock()
-
-    def test_a_tiny_face_counts(self):
-        img = self.np.zeros((600, 600, 3), self.np.uint8)
-        tiny = self.np.array([[5, 5, 9, 9] + [0] * 11], self.np.float32)
-        self.m.det.detect.return_value = (1, tiny)
-        self.assertEqual(self.m.faces(img), [])      # too small to match
-        self.assertTrue(self.m.any_face(img))        # but it is a face
-        self.m.det.detect.side_effect = [(1, None), (1, tiny)]
-        self.assertTrue(self.m.any_face(img))        # found only when enlarged
-        self.m.det.detect.side_effect = [(1, None), (1, None)]
-        self.assertFalse(self.m.any_face(img))
-
-    def test_images_come_only_from_the_board(self):
-        import digest
-        self.assertTrue(digest._board_image_host("https://u1.padletusercontent.com/x"))
-        for bad in ("http://u1.padletusercontent.com/x", "https://padletusercontent.com.evil.example/x", "file:///x"):
-            self.assertFalse(digest._board_image_host(bad))
-
-
 class Texts(unittest.TestCase):
     def test_the_check_never_takes_a_picture_and_every_reason_exists(self):
         text = (PLUGIN / "commands" / "board.md").read_text("utf-8")
         self.assertIn("Never take a screenshot", text)
         self.assertIn("Never open an image from the board", text)
-        self.assertNotIn("board-image", text)
+        js = (SCRIPTS / "board.js").read_text("utf-8")
+        self.assertEqual(js.count("fetch("), 1)   # the list of posts, never a picture
+        self.assertNotIn("innerHTML =", js)
         for why in re.findall(r"--why ([\w-]+)", text):
             self.assertIn(why, board.WHY)
 

@@ -683,52 +683,6 @@ def cmd_albums(a):
     print(f"ALBUMS: {len(done)} with new photos, {nothing_new} with nothing new; PHOTOS: {len(attachments)}")
 
 
-BOARD_IMAGE_HOSTS = (".padletusercontent.com", ".padlet.pics")
-BOARD_IMAGE_MIN = 500   # pixels on the short side: in a smaller picture a face can be too small to find
-
-
-def _board_image_host(url: str) -> bool:
-    import urllib.parse
-    u = urllib.parse.urlparse(url)
-    return u.scheme == "https" and (u.hostname or "").endswith(BOARD_IMAGE_HOSTS)
-
-
-def cmd_board_image(a):
-    """Download an image from a board post that is a document (a holiday table,
-    a notice) into the work folder. Kept only if no face is found in it, so it
-    can be read; a picture with faces is deleted at once."""
-    import urllib.request
-    import faces
-    import cv2
-    if not _board_image_host(a.url):
-        die("only images hosted by the board (padletusercontent.com) are fetched")
-    out = Path(a.work).expanduser() / "docs"
-    out.mkdir(parents=True, exist_ok=True)
-    n = len(list(out.glob("board-*.jpg"))) + 1
-    dest = out / f"board-{n}.jpg"
-    req = urllib.request.Request(a.url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        if not _board_image_host(r.geturl()):
-            die("the board sent the image to another site; not fetched")
-        data = r.read(30 * 1024**2 + 1)
-    if len(data) > 30 * 1024**2:
-        die("image too large")
-    dest.write_bytes(data)
-    im = cv2.imread(str(dest))
-    if im is None:
-        dest.unlink()
-        die("not an image")
-    if min(im.shape[:2]) < BOARD_IMAGE_MIN:
-        dest.unlink()
-        print("BOARD_IMAGE: too small to be sure there is no face, deleted")
-        return
-    if faces.Matcher(MODELS).any_face(im):
-        dest.unlink()
-        print("BOARD_IMAGE: has faces, deleted (not a document)")
-        return
-    print(f"BOARD_IMAGE: no faces, a document: {dest}")
-
-
 def _pdfs(meta, export: Path) -> list:
     """The PDFs of a work folder, numbered the same way by docs and schedule-done."""
     out = [(None, export / f) for f in meta.get("direct_pdfs", [])]
@@ -1025,10 +979,6 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--doc", type=int, required=True)
     p.add_argument("--week", help="e.g. 2026-12-13")
     p.set_defaults(fn=cmd_schedule_done)
-    p = sub.add_parser("board-image")
-    p.add_argument("--work", required=True)
-    p.add_argument("--url", required=True, help="the image URL of a document post on the board")
-    p.set_defaults(fn=cmd_board_image)
     p = sub.add_parser("gphotos-login")
     p.add_argument("--client-json", help="OAuth Desktop client JSON from Google Cloud")
     p.add_argument("--from-rclone", help="use the OAuth client of this rclone remote (e.g. gdrive)")

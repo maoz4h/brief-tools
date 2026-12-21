@@ -5,8 +5,8 @@ browser. This helper keeps the bookkeeping: whether a check is due, what it logs
   board.py photos --file F        F: a JSON list of album links found on the board. Runs auto.py on the
                                   Google Photos ones; its output (counts only) goes to the log. An album that
                                   fails, or albums waiting because Auto upload is no, become one line in Morning
-  board.py posts --file F         F: a JSON list of the board's posts, each its own words. Prints which are new
-                                  since the last finished check (NEW: their places in the list, from 0)
+  board.py posts --file F         F: the board's posts as board.js gives them, [[id, last edit]]. Prints which are new or
+                                  edited since the last finished check (NEW: their ids)
   board.py done --notices N       the check finished
   board.py failed --why WHY       it could not be read: sign-in, captcha, no-browser, no-access, config, error.
                                   Morning gets one line, not one more every day it keeps failing
@@ -184,17 +184,17 @@ def photos(file: Path) -> int:
 
 
 def posts(file: Path) -> None:
-    """Which posts are new. The board is read again every day, and the same post would be summed up in other
-    words each time, so a post is remembered by its own text. It counts as handled only when `done` runs."""
+    """Which posts are new, by the board's own id and last edit time, so the same post is never summed up twice in
+    other words. A post counts as handled only when `done` runs."""
     raw = read_list(file)
-    known, pending, new = set(load_json(FILE, {}).get("posts", [])), [], []
-    for i, x in enumerate(raw):
-        h = _hash(x) if isinstance(x, str) and x.strip() else None
-        if h and h not in known and h not in pending:
-            pending.append(h)
-            new.append(i)
+    if not all(isinstance(x, list) and len(x) == 2 and re.fullmatch(r"\d{1,20}", str(x[0]))
+                          and re.fullmatch(r"\d{4}-\d\d-\d\dT[\d:.]+Z", str(x[1])) for x in raw):
+        die("the list of posts is not in the form board.js gives")
+    known = set(load_json(FILE, {}).get("posts", []))
+    pending = [f"{i} {edited}" for i, edited in raw if f"{i} {edited}" not in known]
+    new = [k.split()[0] for k in pending]
     _save(pending=pending)
-    print(f"POSTS: {len(raw)} read, {len(new)} new\nNEW: {json.dumps(new)}")
+    print(f"POSTS: {len(raw)} recent, {len(new)} new\nNEW: {json.dumps(new)}")
 
 
 def done(n: int) -> None:

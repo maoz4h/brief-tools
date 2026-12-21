@@ -46,21 +46,6 @@ class Matcher:
             img = cv2.resize(img, (int(w * s), int(h * s)), interpolation=cv2.INTER_AREA)
         return img
 
-    def any_face(self, img) -> bool:
-        """The strict question "may a model look at this picture?": any face at all, of any size and at a low
-        score, also on an enlarged copy. A document wrongly taken for a photo is fine; the opposite is not."""
-        self.det.setScoreThreshold(0.4)
-        try:
-            for scale in (1, 2):
-                big = img if scale == 1 else cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
-                self.det.setInputSize((big.shape[1], big.shape[0]))
-                _, found = self.det.detect(big)
-                if found is not None and len(found):
-                    return True
-            return False
-        finally:
-            self.det.setScoreThreshold(DETECT_SCORE)
-
     def faces(self, img) -> list[Face]:
         h, w = img.shape[:2]
         self.det.setInputSize((w, h))
