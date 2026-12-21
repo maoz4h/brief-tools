@@ -51,6 +51,9 @@ NO_INPUT_JS = r"""
 # UP(e, sel): e or its nearest ancestor that matches sel, else null (what the DOM's own ancestor lookup does).
 _UP = "const UP = (e, s) => { for (let n = e; n && n.matches; n = n.parentElement) if (n.matches(s)) return n; return null; };\n"
 
+# A community's row shows the name of its sub-group as a small label over the community's own
+# name. The label is not the row's chat: clicking it opens the community, not the sub-group.
+_NOT_A_NAME = '[data-testid="cell-frame-label"]'
 _OUTSIDE = _UP + r"""
 const OUTSIDE_CHATS = () => {
   if (!document.body) return "";
@@ -361,6 +364,9 @@ class WA:
         header name says the same (a message preview may carry the same text).
         The chat list only holds the rows on screen, so matches are looked up
         again after every scroll, by exact title (never built into a selector).
+        A row that opened another chat twice is left alone (twice, in case the first
+        header was still loading): clicking it again would scroll the list back to it
+        and the real chat, further down, would never be reached.
         A same-named copy is caught by the caller, which checks the chat holds
         the messages it read last time."""
         key = title_key(title)
@@ -370,16 +376,21 @@ class WA:
         side.evaluate("e => { e.scrollTop = 0; }")
         pause(1, 2)
         clicked = 0
+        wrong: dict[int, int] = {}  # place in the list -> times it opened another chat
         spans = side.locator("span[title]")
         for _ in range(60):
             side.hover()
             # positions of spans whose whole title is this one (the titles are read out of the
             # page and compared here with title_key, so emoji and quotes match exactly;
             # nothing is built into a selector)
-            found = side.evaluate("e => { " + _UP + """ return [...e.querySelectorAll('span[title]')]
-                .map(s => UP(s, 'a[href]') ? null : s.getAttribute('title')); }""")
-            idx = [i for i, t in enumerate(found) if t is not None and title_key(t) == key]
-            for i in idx[:10]:
+            found = side.evaluate("(e, skip) => { " + _UP + """ const top = e.getBoundingClientRect().top;
+                return [...e.querySelectorAll('span[title]')].map(s => UP(s, 'a[href], ' + skip) ? null
+                    : [s.getAttribute('title'), Math.round(s.getBoundingClientRect().top - top + e.scrollTop)]); }""",
+                _NOT_A_NAME)
+            idx = [(i, f[1]) for i, f in enumerate(found) if f is not None and title_key(f[0]) == key]
+            for i, place in idx[:10]:
+                if wrong.get(place, 0) >= 2:
+                    continue
                 el = spans.nth(i)
                 try:
                     if title_key(el.get_attribute("title", timeout=2_000)) != key:
@@ -393,6 +404,7 @@ class WA:
                 pause()
                 if self.header_title() == _norm(title):
                     return True
+                wrong[place] = wrong.get(place, 0) + 1
                 if clicked >= 15:
                     return False
             at_end = side.evaluate("e => e.scrollTop + e.clientHeight >= e.scrollHeight - 2")
@@ -408,7 +420,8 @@ class WA:
         side.evaluate("e => { e.scrollTop = 0; }")
         seen: list[str] = []
         for _ in range(80):
-            for t in side.evaluate("e => [...e.querySelectorAll('span[title]')].map(s => s.getAttribute('title'))"):
+            for t in side.evaluate("(e, skip) => { " + _UP + """ return [...e.querySelectorAll('span[title]')]
+                    .filter(s => !UP(s, skip)).map(s => s.getAttribute('title')); }""", _NOT_A_NAME):
                 if t and t not in seen:
                     seen.append(t)
             if side.evaluate("e => e.scrollTop + e.clientHeight >= e.scrollHeight - 2"):
