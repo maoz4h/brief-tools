@@ -329,3 +329,12 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - job-scout's template used to say every new person gets leads on Telegram, before any bot existed. It now says leads.md and Morning, and setup writes the Telegram line after the first real send.
 - Limit: the check can't see a setting whose name a RUN.md only describes in prose. Add those to the template.
 - The options-check workflow is new: plugin tests did not run on GitHub before. It runs only this one test file.
+
+## 2026-12-21 · brief 0.12.0: the guide (step 6c, branch brief-guide, on top of brief-options)
+- Asked for: Brief guides people without their asking, but doesn't nag. Three moments: when it fits, the first weeks, once a week.
+- Decision: the limits are code (`scripts/tips.py`), not a prompt: one offer a day, needs met, option off (never "unknown"), a no is final until the option's text or needs change, two unanswered offers count as a no, "later" waits 14 days, nothing during onboarding or after "stop the tips". Whether a tip fits is the model's call; it can only pick from what the code allows.
+- Decision: extends what was there. The monthly feature news in the SessionStart hook now shares the one-a-day limit and the stop; Morning gets the tip from a new Morning section of the brief plugin (`sections/morning.md`); better-use tips are lines in `habits.md`.
+- Decision: a new option counts as new only when its `since` is newer than the version noted in `tips.md` (`Versions seen`), so a first install doesn't announce everything.
+- Decision: the first weeks (42 days) start only when onboarding ends (`tips.py begin`). People who already have Brief get the when-it-fits and weekly tips, not the path.
+- Found on the way: `tools-map.md` lacked six published tools, and `/brief:add-tool` may only list tools in it. A test now compares it with the marketplace.
+- Not verified: how often a real session judges "this fits" well. Watch `tips.md` in the first two weeks: several "no" answers in a row mean the `fits` lines are too loose.

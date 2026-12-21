@@ -44,11 +44,14 @@ news_line() {
   news="$(grep -m1 '^Feature news:' "$state" 2>/dev/null | sed 's/^Feature news:[[:space:]]*//')"
   offered="$(grep -m1 '^Features offered:' "$state" 2>/dev/null | sed 's/^Features offered:[[:space:]]*//')"
   days_since() { local a b; a="$(date -j -f %Y-%m-%d "$1" +%s 2>/dev/null || date -d "$1" +%s 2>/dev/null)"; b="$(date -j -f %Y-%m-%d "$today" +%s 2>/dev/null || date -d "$today" +%s 2>/dev/null)"; [ -n "$a" ] && [ -n "$b" ] && echo $(( (b - a) / 86400 )) || echo 0; }
+  # The guide (0.12.0) and this news share one limit: one offer a day, and none after "stop the tips".
+  grep -Eqi '^Tips:[[:space:]]*off' "$HERE/tips.md" 2>/dev/null && return 0
+  grep -Eq "^- $today · .* · offered[[:space:]]*$" "$HERE/tips.md" 2>/dev/null && return 0
   case "$news" in
     yes)
       for name in $(sed -n 's/^- \([a-z0-9-]*\) ·.*/\1/p' "$ROOT/features.md"); do
         case ", $offered," in *", $name,"*) ;; *)
-          printf '%s' "Feature news (Brief plugin): once in this chat, at a natural moment (not in the middle of a task), offer this one feature in one or two plain lines, from its line in $ROOT/features.md: $name. Then add $name to the \"Features offered:\" line in $state (create the line if missing) and commit only that file (git commit -m \"brief: feature news\" -- .brief-tools.md). Offer nothing else from that list in this chat."
+          printf '%s' "Feature news (Brief plugin): once in this chat, at a natural moment (not in the middle of a task), offer this one feature in one or two plain lines, from its line in $ROOT/features.md: $name. Then add $name to the \"Features offered:\" line in $state (create the line if missing) and commit only that file (git commit -m \"brief: feature news\" -- .brief-tools.md). Then run: python3 -I $ROOT/scripts/tips.py record --brief $HERE --tip feature/$name --moment news --answer offered (it counts as today's one tip), and commit tips.md with it. Offer nothing else from that list in this chat."
           return 0;;
         esac
       done;;

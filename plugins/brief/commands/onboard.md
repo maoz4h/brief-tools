@@ -118,10 +118,11 @@ Record the outcome in the progress file as "Told maker: yes <date>", "Told maker
 
 ## 7. Finish
 
-Then mark everything done in the progress file ("Next lesson: none"). In `.brief-tools.md` (create it if missing), add every feature from `${CLAUDE_PLUGIN_ROOT}/features.md` marked "taught in onboarding: yes" to the "Features offered:" line, so the monthly feature news never offers them again. Commit, and close in at most 4 lines:
+Then mark everything done in the progress file ("Next lesson: none"). In `.brief-tools.md` (create it if missing), add every feature from `${CLAUDE_PLUGIN_ROOT}/features.md` marked "taught in onboarding: yes" to the "Features offered:" line, so the monthly feature news never offers them again. Run `python3 -I ${CLAUDE_PLUGIN_ROOT}/scripts/tips.py begin --brief <Brief>`: for the first six weeks, Morning (or the weekly tidy-up) offers one next step at a time, chosen from my answers here. Commit, and close in at most 5 lines:
 - where my Brief is and whether it's on GitHub,
 - "Tell any session 'update my Brief: …'",
 - "Ask 'what's happening?' anytime, or 'teach me lesson <n> again'",
+- "One small tip at a time will come when it helps. Say 'stop the tips' to end them",
 - what I chose to do later (for example the backup), if anything.
 
 Then stop.
