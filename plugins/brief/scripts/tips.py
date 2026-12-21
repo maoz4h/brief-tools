@@ -72,10 +72,11 @@ class Tips:
         self.path_started = _day(m.group(1)) if m else None
         m = re.search(r"^Versions seen:[ \t]*([^\r\n]*)", self.text, re.M)
         self.versions = dict(p.split(" ", 1) for p in re.findall(r"[a-z0-9-]+ \d+\.\d+\.\d+", m.group(1))) if m else {}
-        # What the feature news (the start hook) knows: its own answers from before the guide existed.
+        # What the feature news (the start hook) knows from before the guide existed. Onboarding with the guide
+        # fills the same line with what it only taught, and starts the path: then it says nothing about a no.
         news = _read(os.path.join(brief, ".brief-tools.md"))
         m = re.search(r"^Features offered:[ \t]*([^\r\n]*)", news, re.M)
-        self.told = {"brief/" + n.strip().lower() for n in m.group(1).split(",")} if m else set()
+        self.told = {"brief/" + n.strip().lower() for n in m.group(1).split(",")} if m and not self.path_started else set()
         self.no_news = bool(re.search(r"^Feature news:[ \t]*stopped\b", news, re.M)) \
             and not re.search(r"^Tips:", self.text, re.M | re.I)
 
