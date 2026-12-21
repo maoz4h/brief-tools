@@ -28,7 +28,7 @@
         "check YYYY-MM-DD" (or "check on YYYY-MM-DD"), which waits for its newest such date
   hq.py promise-add <promises.md> --file <json>
         adds one open promise from a file holding {"due": "YYYY-MM-DD[THH:MM]", "who", "about", "link"} (a file, so
-        words from an email never pass through a shell command); prints "added", or "known" when that thread already has one that is open or asked
+        words from an email never pass through a shell command); prints "added", or "known" when that thread has an open one with the same time or words
   hq.py promises-due <promises.md> [--now YYYY-MM-DDTHH:MM]
         prints the open promises whose time has come, one line each, and a PROBLEM line for one it can't read.
         A promise with only a date is due at the end of that day's work, 17:00
@@ -248,7 +248,7 @@ def _one_field(raw, limit=120):
 
 
 def promise_add(text, due, who, about, link):
-    """(new text, what happened). One open promise per thread: a new one after HQ asked about the last still counts."""
+    """(new text, what happened). A thread can hold several; an open one with the same time or the same words is known."""
     who, about = _one_field(who, 60), _one_field(about)
     if _due(due) is None:
         return text, "PROBLEM: due must be YYYY-MM-DD or YYYY-MM-DDTHH:MM"
@@ -256,7 +256,8 @@ def promise_add(text, due, who, about, link):
         return text, "PROBLEM: a promise needs who, about and an https link"
     for line in (text or "").splitlines():
         m = PROMISE.match(line)
-        if m and m.group(5) == link and m.group(4) == "open":
+        if m and m.group(5) == link and m.group(4) == "open" and \
+                (m.group(1) == due or m.group(3).lower() == about.lower()):
             return text, "known"
     text = text or PROMISES_HEAD
     return text + ("" if text.endswith("\n") else "\n") + "- %s · %s · %s · open · %s\n" % (due, who, about, link), "added"

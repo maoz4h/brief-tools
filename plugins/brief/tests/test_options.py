@@ -112,7 +112,8 @@ class TheList(Home):
     def test_naming_it_to_say_no_is_off(self):
         o = opt(value=None, how="x", names="push")
         for value, want in (("no push, Morning shows it", "off"), ("no phone push", "off"), ("in Morning only", "off"),
-                            ("in Morning, no phone push", "off"), ("phone push with the top 3 picks. Other choice: none.", "on")):
+                            ("in Morning, no phone push", "off"), ("in the chat. Other choice: phone push.", "off"),
+                            ("in the chat, without a push", "off"), ("not a phone push", "off"), ("phone push with the top 3 picks. Other choice: none.", "on")):
             self.assertEqual(options.state(o, "- Meeting prep: %s\n" % value), want, value)
 
     def test_the_real_deliver_options_read_a_plain_no(self):
