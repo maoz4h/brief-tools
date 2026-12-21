@@ -28,4 +28,4 @@ It helps me use Brief better without my asking. One short line at the right mome
 - Only my own words count. Record it: `TIPS record ... --answer yes`, `no` or `later`. No answer: record nothing; it may come back once, in two weeks.
 - **yes:** for an option, do section 3 of `/brief:options` for it; for a tool, `/brief:add-tool <name>`; for a habit, do it. Nothing turns on without this yes.
 - **no:** say "ok" and nothing more. It isn't offered again unless the option itself changes.
-- Commit only `tips.md` (`git add -- tips.md && git commit -m "brief: tips" -- tips.md`; the add is for the first time), and push if the Brief has a remote. It stays in my Brief; never send it, or anything about what I use, to anyone.
+- Commit only `tips.md` (`git -C "<Brief>" add -- tips.md && git -C "<Brief>" commit -m "brief: tips" -- tips.md`; the add is for the first time), and push if the Brief has a remote. It stays in my Brief; never send it, or anything about what I use, to anyone.
