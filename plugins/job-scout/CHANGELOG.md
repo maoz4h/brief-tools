@@ -2,6 +2,11 @@
 
 Newest first. The first line under each date is what Morning shows after an update, so keep it to one plain sentence.
 
+## 2026-12-22 (0.7.1)
+The fetch from your computer no longer commits when your data repo is on another branch, where the morning run would never see it; it skips, says which branch, and the health check tells you after two runs.
+- `scripts/home-gotfriends.sh` compares the data repo's branch with its remote's default branch (asking the remote when it isn't recorded locally, else `main`) and exits 3 without fetching or committing when they differ.
+- The failed-runs count now really counts: before, the exit trap also fired inside `$(...)` and reset it to 0, so the health check never saw two failures in a row.
+
 ## 2026-12-21 (0.7.0)
 New options, all off until you turn them on: a line in Morning on days with no new lead, your applications, and who you know at each company.
 - `Quiet days: on` in your `config.md`: on a day with no new lead, Morning says so in one line with the time of the last run, so you know job-scout ran.
