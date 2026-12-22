@@ -633,6 +633,41 @@ class Promises(unittest.TestCase):
         self.assertEqual((code, out.startswith("PROBLEM")), (2, True))
         self.assertIn("2027-03-10", self.due("2027-03-10T17:00"))
 
+    def test_how_a_model_may_write_puts_off(self):
+        self.add()
+        self.assertEqual(self.add(**{"due": "2027-03-10", "puts off": True}), (0, "moved"))
+        self.assertEqual(self.add(**{"due": "2027-03-12", "puts off": " Yes"}), (0, "moved"))
+        self.assertEqual(self.add(**{"due": "2027-03-14", "puts off": False}), (0, "known"))
+        for bad in ("maybe", 1, None):
+            self.assertEqual(self.add(**{"due": "2027-03-20", "puts off": bad})[0], 2, bad)
+        self.assertIn("2027-03-12", self.due("2027-03-12T17:00"))
+
+    def test_put_off_after_hq_asked(self):
+        self.add()
+        run("promise-set", self.file, "--link", self.LINK, "--due", "2027-03-04", "--status", "asked")
+        self.assertEqual(self.add(**{"due": "2027-03-10", "puts off": "yes"}), (0, "added"))
+        self.assertIn("2027-03-10", self.due("2027-03-10T17:00"))
+
+    def test_a_bad_about_file_changes_nothing(self):
+        self.add()
+        before = open(self.file, encoding="utf-8").read()
+        bad = os.path.join(self.dir, "bad.json")
+        for content in ('{"about": 5}', "[]", "{}", "not json"):
+            with open(bad, "w", encoding="utf-8") as f:
+                f.write(content)
+            code, out = run("promise-set", self.file, "--link", self.LINK, "--file", bad, "--status", "dropped")
+            self.assertEqual((code, out.startswith("PROBLEM")), (2, True), content)
+        self.assertEqual(run("promise-set", self.file, "--link", self.LINK, "--file", bad + "x", "--status", "dropped")[0], 2)
+        self.assertEqual(open(self.file, encoding="utf-8").read(), before)
+
+    def test_sent_with_seconds_or_a_time_zone(self):
+        local = hq.dt.datetime(2027, 3, 4, 19, 40).astimezone()
+        for sent in (local.isoformat(timespec="seconds"), local.astimezone(hq.dt.timezone.utc).isoformat()):
+            text, _ = hq.promise_add("", "2027-03-04", "Dana", "the numbers", self.LINK, sent=sent)
+            self.assertEqual(hq.promises_due(text, hq.dt.datetime(2027, 3, 4, 20, 17)), [], sent)
+        text, said = hq.promise_add("", "2027-03-04", "Dana", "x", self.LINK, sent="soon")
+        self.assertEqual(said, "added")
+
     def test_drop_it_with_two_on_one_day_drops_the_one_asked_about(self):
         self.add()
         run("promise-set", self.file, "--link", self.LINK, "--due", "2027-03-04", "--status", "asked")
