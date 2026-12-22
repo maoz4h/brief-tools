@@ -17,7 +17,9 @@
     "the Claude desktop app's sessions and scheduled task runs",
     "open pull requests in the repos config/hq.md names",
     "meeting notes and transcripts (optional, through a connector such as Granola)",
-    "calendar events in the next 2 hours (optional)"
+    "calendar events in the next 2 hours (optional)",
+    "sent mail (optional, only with Promised updates)",
+    "the Notes inbox folder in the Brief inbox repo (optional)"
   ],
   "writes": [
     "queue.md (items move only on the person's typed yes, or when a session reports done or stuck)",
@@ -26,7 +28,10 @@
     "coaching.md (private tips, only when coaching is on)",
     "the Brief's log (a dated line per meeting saved)",
     "config/hq.md (setup and remove only)",
-    "local: ~/.local/state/brief-hq/ (last run, steps run today, ids already seen, alert times)"
+    "local: ~/.local/state/brief-hq/ (last run, steps run today, ids already seen, alert times)",
+    "promises.md (only with Promised updates: who was promised what, and whether it was sent)",
+    "email drafts (only with Promised updates: one draft in the promised thread; never sent)",
+    "the Changes log file, when one is named"
   ],
   "morning": "sections/morning.md",
   "heartbeat": "none",
@@ -89,6 +94,67 @@
       "off": "chat",
       "how": "say \"/hq:setup\"; it walks you through making your own bot.",
       "since": "1.0.0"
+    },
+    {
+      "name": "Promised updates",
+      "does": "When you promised someone an update by email and it's due and not sent, one line and a draft ready in the thread. It never sends.",
+      "fits": "they promised someone an update, or forgot to get back to someone",
+      "needs": [
+        "email"
+      ],
+      "setting": "Promised updates",
+      "default": "off",
+      "value": "on",
+      "since": "1.3.0"
+    },
+    {
+      "name": "Meetings today",
+      "does": "Each of today's meetings in Morning, with the one thing to settle or remember.",
+      "fits": "they ask what they have today, or went into a meeting without knowing what was open",
+      "needs": [
+        "calendar",
+        "plugin:morning"
+      ],
+      "setting": "Meetings today",
+      "default": "off",
+      "value": "on",
+      "since": "1.3.0"
+    },
+    {
+      "name": "Sessions to archive",
+      "does": "Once a week in Morning, the finished sessions in one yes-or-no question. Anything worth keeping is saved to your Brief first.",
+      "fits": "their session list is long, or they archive sessions by hand",
+      "needs": [
+        "desktop",
+        "plugin:morning"
+      ],
+      "setting": "Sessions to archive",
+      "default": "off",
+      "value": "on",
+      "since": "1.3.0"
+    },
+    {
+      "name": "Notes inbox",
+      "does": "When a note you sent your bot looks like a decision or a request, HQ quotes it and asks you to confirm.",
+      "fits": "they have a bot or a form that writes notes into their Brief inbox",
+      "needs": [
+        "inbox"
+      ],
+      "setting": "Notes inbox",
+      "default": "off",
+      "off": "none",
+      "how": "say \"/hq:setup\" and name the folder your notes land in.",
+      "since": "1.3.0"
+    },
+    {
+      "name": "Changes log",
+      "does": "One dated line in your Brief for everything HQ changed, with its link.",
+      "fits": "they ask what HQ did, or when something changed",
+      "needs": [],
+      "setting": "Changes log",
+      "default": "off",
+      "value": "log-pushes.md",
+      "since": "1.3.0"
     }
   ],
   "settings": [

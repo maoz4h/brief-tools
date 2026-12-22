@@ -23,8 +23,14 @@ Work with me one short question per message, and end each with the choices in wo
    If telegram: walk me through it, one step per message. I make a bot with Telegram's BotFather and send it one message. Then I run, in my own terminal (never paste the token in the chat):
    `security add-generic-password -a "$USER" -s brief-hq-telegram-token -w`
    and the same with `-s brief-hq-telegram-chat` for my chat id. Each command asks for the value, so it never lands in my shell history. Then run `${CLAUDE_PLUGIN_ROOT}/scripts/notify.sh --silent "HQ is connected"` and ask whether it arrived.
-7. **Only when I'm moving an older heartbeat of my own onto HQ, or a tool is installed but not switched on yet** (don't ask otherwise): which installed tools' health checks to leave out for now (`Skip heartbeats`), and after how many minutes off HQ should treat the computer as back online (`Back online after`, 60 to 1440, default 120).
-8. **Local steps:** "Anything you want checked every hour, or once a day, that no tool covers yet?" For each one, write a `### <title>` block saying what to read, what counts as wrong, when (hourly, daily, daily after HH:MM, or days of the week, optionally after HH:MM), and what to say when all is fine (usually nothing).
+7. **Extras,** one question for all of them: "Want any of these? names, or none". Offer only the ones that can work here:
+   - `Promised updates` (an email connector): when I promised someone an update by email and it's due and not sent, one line and a draft in the thread. It never sends.
+   - `Meetings today` (a calendar, and the morning plugin): each of today's meetings in Morning, with the one thing to remember.
+   - `Sessions to archive` (the morning plugin): once a week, the finished sessions in one yes-or-no question.
+   - `Notes inbox` (a Brief inbox, and a bot or form of mine that writes notes into it): which folder. HQ quotes a note that needs a decision and asks me.
+   - `Changes log`: one line for everything HQ changed, in a file of my Brief (default `log-pushes.md`).
+8. **Only when I'm moving an older heartbeat of my own onto HQ, or a tool is installed but not switched on yet** (don't ask otherwise): which installed tools' health checks to leave out for now (`Skip heartbeats`), and after how many minutes off HQ should treat the computer as back online (`Back online after`, 60 to 1440, default 120).
+9. **Local steps:** "Anything you want checked every hour, or once a day, that no tool covers yet?" For each one, write a `### <title>` block saying what to read, what counts as wrong, when (hourly, daily, daily after HH:MM, or days of the week, optionally after HH:MM), and what to say when all is fine (usually nothing).
 
 ## 3. Write it
 - Write `config/hq.md` in my Brief in this shape:
@@ -40,6 +46,11 @@ Work with me one short question per message, and end each with the choices in wo
       - Coaching: on or off
       - Meeting prep: on or off
       - Notify: chat or telegram
+      - Promised updates: on (optional; leave the line out when off, like the next four)
+      - Meetings today: on (optional)
+      - Sessions to archive: on (optional)
+      - Notes inbox: <folder in my Brief inbox repo> (optional)
+      - Changes log: <file.md in my Brief> (optional)
       - Skip heartbeats: <plugin, plugin> (optional; leave the line out when none)
       - Back online after: <minutes> minutes (optional; default 120)
 

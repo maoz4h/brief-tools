@@ -380,6 +380,19 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Each card may carry `"dir"` (ltr or rtl, whitelisted in load_cards); the widget sets it with setAttribute on the card and its summary row. Labels (Back, Skip...) stay in Morning's language; a card in another language gives its own button words.
 - Review and security review: no findings.
 
+## 2026-12-21 · hq 1.3.0: the maintainer's add-ons as options (step 6c, branch hq-addons, stacked on brief-guide)
+- Decision: promises live in `promises.md` in the person's Brief, not in `queue.md`: the queue's sections move on a yes, a promise moves when mail was sent. The helper keeps the "ask once" rule (open, then asked, sent or dropped).
+- Decision: words from an email go to the helper in a JSON file, never on a command line.
+- Decision: drafts exist only in Promised updates, one per thread. When the connector can't make drafts, the text comes in the chat.
+- The list of today's meetings is part of hq, not of morning, because the prep before a call and the coaching notes are already there.
+- To move an older setup onto it: turn the options on, copy open promises from the queue into `promises.md`, then delete the matching local steps and local sections.
+
+## 2026-12-22 · hq 1.3.0: last review before the pull request (branch hq-addons)
+- Decision: HQ never writes into a project's repo. What a finished session knew goes into the Brief (the project file, or a Proposed item in queue.md) before it is archived.
+- Decision: a promise moves to a new time only when the mail says it puts one off and the model copies that promise's exact words (`"puts off": "yes"`). Otherwise the same words or the same time in that thread is the same promise, as before. The mail that put it off doesn't count as the update.
+- Decision: "later today" in a mail sent after 17:00 is due the next day, judged by the mail's own time (`sent`), so a promise HQ finds late stays late.
+- Words from a mail reach hq.py only through a JSON file, also for `promise-set` (`--file` with `about`).
+
 ## 2026-12-22 · brief 0.12.1: tips.md out of the Brief
 - Why: 0.12.0 wrote tips.md into the Brief from any chat, against the rule that only a chat working in the Brief changes it (the maintainer asked to fix it before installing 0.12.0).
 - tips.py takes --data; default $CLAUDE_PLUGIN_DATA, else worked out from the install path (plugins/cache/<mkt>/<plugin>/<ver> -> plugins/data/<plugin>-<mkt>), else the Brief (a checkout). An old Brief tips.md is read when the data one is missing; the first write lands in the data folder; the old file is never touched.
