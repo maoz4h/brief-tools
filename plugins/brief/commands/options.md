@@ -17,8 +17,15 @@ The list comes only from what my installed tools say about themselves. Never add
 - More than about 12 off: show the 5 that fit me best (my `CONTEXT.md` says what I care about, and an option whose need I'm missing goes last), and offer the rest.
 - Write it in the language `config/brief.md` sets, and end with one question: "Which one should I turn on? a name, or none".
 
+## 2b. "Turn on everything that fits me"
+For someone who wants the whole experience instead of picking one by one ("set it up like the maker's" means this too). Nobody gets it without asking for it.
+- First the tools: from `${CLAUDE_PLUGIN_ROOT}/tools-map.md`, the ones I don't have. Leave out what can't run here, and what plainly isn't about me (`me.md` and `CONTEXT.md`: no children, no kids' groups). Show the list, one line each with its setup time, and the total time. I say "all", or which to leave out.
+- Then set them up one at a time through `/brief:add-tool`, asking only what my Brief doesn't answer. After each one: "Next is <tool>, about <n> minutes. go on, skip, or stop". Stopping is fine: this picks up where it stopped, since a tool that is set up (it has its section in `tools.md`, or its config file) is skipped. A tool that is installed but not set up gets its setup first. A new plugin works only from the next new session: when one needs it, say "open a new session and say 'turn on everything that fits me' again; I go on from <tool>".
+- Then the options of all my tools that are off and can work here, in one list, one line each. Anything that costs more runs, reads mail or a file on this computer, or sends to my phone says so in its line. I say "all", or which to leave out; that is my yes for each one named. Turn them on one by one as section 3 says, asking only for my own answers (a file, a time, a topic).
+- End with what is on now, what I left out, and "say 'turn off <name>' any time".
+
 ## 3. Turn one on, or off
-- Only on my own words in this chat, one option at a time.
+- Only on my own words in this chat, one option at a time (or the list I said yes to in 2b).
 - A need I'm missing: say what's missing and how to get it, and stop there. Never turn on something that can't work.
 - Turning on with a "how" in the list: do that (often the tool's own setup, asking only about this option).
 - Otherwise say the exact line that will change in `config/<tool>.md` (the list's `Line:`), next to what it says now (`Now:`), and ask "Change it? yes or no". Skip the question only when I asked for exactly this option by name and `Now:` is missing or a plain on or off word: words of my own in that line would be lost, so then always ask. Then run `python3 -I ${CLAUDE_PLUGIN_ROOT}/scripts/options.py set <tool> "<option name>" on --brief <Brief>` (`off` to turn it off). It changes that line only; a PROBLEM line means nothing changed: show it to me. If it names options that now do nothing, tell me.

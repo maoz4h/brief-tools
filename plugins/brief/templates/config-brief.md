@@ -30,4 +30,6 @@ Settings for the Brief plugin. This file lives only in your own private Brief, a
 - Learn repos: which project repos brief-learn reads for where each project stands: sources (the repos named under Sources in projects/*.md) or all (also every repo checked out next to your Brief, such as the repos attached to its cloud routine). It never writes to them.
 - Learn signals only: repos it reads only for run and code facts (a run happened, a pull request merged or failed), never their content: for a repo that holds private data such as a viewing list or your children's groups. Comma separated, or none.
 - Learn skip: repos it never reads, even when they are checked out or named under Sources. Comma separated, or none.
+- Proposals in Morning (optional): on shows brief-learn's open pull request in Morning, one numbered line per change, and merges it on your answer there. No line means off.
+- Weekly review (optional): on lists the CONTEXT.md lines older than a week, once a week in Morning, to keep or drop. No line means off.
 - Push log: the file in your Brief where your main chat logs what it built (new tools, moved routines, new rules), or none. brief-learn checks that your Brief already says each line since its last run, and fixes it when it doesn't.

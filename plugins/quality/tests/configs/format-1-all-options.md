@@ -21,6 +21,9 @@ Updated: 2026-12-17
 - Weekly check notify: push
 - Ask fallback: queue.md, log-pushes.md
 - What's new to inbox: yes
+- Public repos: dana-example/kestrel-site
+- Auto facts: yes
+- About me checklist: yes
 
 ## Skip repos
 - dana-example/old-prototype: a 2024 test, nothing current in it (2026-12-17)

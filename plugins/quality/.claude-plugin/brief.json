@@ -137,6 +137,45 @@
       "default": "off",
       "value": "yes",
       "since": "1.1.0"
+    },
+    {
+      "name": "Repo public by mistake",
+      "does": "Tells you when a repo of yours is public and you didn't list it as public on purpose.",
+      "fits": "they keep private things in GitHub repos",
+      "needs": [
+        "github",
+        "option:New repo check"
+      ],
+      "setting": "Public repos",
+      "default": "off",
+      "off": "off",
+      "how": "say \"/quality:setup\"; it shows which repos are public now and you confirm them.",
+      "since": "1.2.0"
+    },
+    {
+      "name": "Check the automatic facts",
+      "does": "Each week, up to 3 facts brief-learn wrote on its own are checked against their source.",
+      "fits": "a fact in the Brief turned out wrong",
+      "needs": [
+        "option:Blind sample",
+        "plugin:brief"
+      ],
+      "setting": "Auto facts",
+      "default": "off",
+      "value": "yes",
+      "since": "1.2.0"
+    },
+    {
+      "name": "About me checklist",
+      "does": "The weekly scan says which parts about you are empty in your Brief, one question at a time.",
+      "fits": "tools keep asking what the Brief should know",
+      "needs": [
+        "option:Coverage scan"
+      ],
+      "setting": "About me checklist",
+      "default": "off",
+      "value": "yes",
+      "since": "1.2.0"
     }
   ],
   "settings": [
