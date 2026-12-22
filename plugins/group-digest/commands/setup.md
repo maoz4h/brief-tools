@@ -44,6 +44,7 @@ Write `config/group-digest.md` in my Brief in this shape:
     - Reminder time: 20:00
     - Album run: 19:00
     - Night read: 23:00
+    - Evening read: <HH:MM, only on a yes>
     - Night window: 7
     - Wake time: 22:58
     - Auto upload: no
@@ -59,7 +60,7 @@ Write `config/group-digest.md` in my Brief in this shape:
     - <name> | child: <label> | whatsapp: <exact title> | mode: photos and notices | album: <album title>
     - <name> | whatsapp: <exact title> | mode: notices
 
-Leave out the three `Board` lines without a board (step 4.6), and `Photos folder` and `Known events` unless I chose them. The data folder is not written here: it lives on the Mac (step 3).
+Leave out the three `Board` lines without a board (step 4.6), and `Photos folder`, `Known events` and `Evening read` unless I chose them. The data folder is not written here: it lives on the Mac (step 3).
 
 Run `python3 $S/settings.py check-config <file>` and fix it until it prints OK. Show it to me and fix it until I say it's right. Then `python3 $S/settings.py sync --config <file>` (it copies the settings into the data folder; the night jobs re-read the file when it changes). Commit and push my Brief ("group-digest: setup").
 
