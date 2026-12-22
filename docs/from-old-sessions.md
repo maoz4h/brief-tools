@@ -370,6 +370,11 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - The code review found eleven things in the first version, all fixed with tests: a notebook needed every day was taken for the line that opens a lesson; an approved day with no event passed; one colour covered two things; a day header with no date was dropped; plurals weren't seen; an item a newer message cancelled was reported; a scanned replacement left the old week active; other events at the reminder time were checked too.
 - `schedule-done` therefore also takes `--reminders` (the approved days), so an event that was never created stops it.
 
+## 2026-12-22 · morning 1.4.1: ticked options show they are ticked
+- Reported from a real Morning: clicking options on a pick card gave no feedback. The script did toggle `aria-pressed`, but the only cue was the `#mc button[aria-pressed="true"]` rule (a faint `--bg-accent` tint), which did not show in the app. Root cause in the app not confirmed; the fix does not depend on the stylesheet.
+- Decision: the state is shown three ways that need no stylesheet: a check mark (U+2713) before the option text, inline styles set by `paint()` (background, color, border, weight 500), and a count on Add selected. None also empties the ticks, and is shown pressed when the card's answer is none.
+- Tests: `widget_check.js` now logs each button's text, `aria-pressed` and inline background; its button finder ignores the leading check mark. `test_a_ticked_option_shows_it_is_ticked` runs ltr and rtl. Checked by hand in a browser preview with stand-in host styles, both directions.
+
 ## 2026-12-22 · morning 1.4.0: each item in its own language
 - Decision: `Card language: one|source` is an optional morning config line (default one), format stays 1. With `source`, items that came in another language (group notices, town events, emails) keep it; Morning's own parts stay in Morning's language. Asked for by the maintainer 2026-12-22.
 - Each card may carry `"dir"` (ltr or rtl, whitelisted in load_cards); the widget sets it with setAttribute on the card and its summary row. Labels (Back, Skip...) stay in Morning's language; a card in another language gives its own button words.
