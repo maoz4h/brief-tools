@@ -12,13 +12,15 @@ Usage (B is the Brief folder; HAVE is what this session can use, comma separated
   tips.py seen --brief B --have HAVE      after Morning: remembers the tool versions whose new options were handled
   tips.py begin --brief B                 the end of onboarding: starts the first weeks' path
   tips.py stop | start --brief B          "stop the tips" and back
-Also: --plugins <installed_plugins.json>, --config <tool>=<file> (as in options.py), --today YYYY-MM-DD.
+Also: --plugins <installed_plugins.json>, --config <tool>=<file> (as in options.py), --today YYYY-MM-DD,
+--data <folder> (where tips.md lives; default: the plugin's data folder, see data_folder()).
 
 `next` prints `none: <why>` or lines `<id> | <what> | <when it fits>`; the session offers at most one.
 Ids: <tool>/<option name>, tool/<tool to add>, habit/<slug>, feature/<name>.
 The limits live here, not in a prompt: one tip a day, only options whose needs are met and that are off, a "no" is
-final unless the option changes, and nothing after "stop the tips". Everything is kept in the person's own Brief
-(tips.md) and sent nowhere. Standard library only.
+final unless the option changes, and nothing after "stop the tips". Everything is kept in tips.md in this plugin's
+data folder on this computer, not in the Brief (any chat may write it, and only a chat working in the Brief may change
+the Brief), and sent nowhere. Standard library only.
 """
 import datetime
 import hashlib
@@ -50,15 +52,32 @@ ID = re.compile(r"[a-z0-9][a-z0-9-]*/[^\n|·]{1,60}")
 LINE = re.compile(r"^- (\d{4}-\d{2}-\d{2}) · ([^\n·]+?) · (\S+) · (\w+) · (\w+)\s*$")
 
 
+def data_folder(given=None):
+    """Where tips.md lives: --data, else $CLAUDE_PLUGIN_DATA, else the plugin's data folder worked out from where this
+    script is installed (<config>/plugins/cache/<marketplace>/<plugin>/<version>/ -> <config>/plugins/data/<plugin>-
+    <marketplace>). None outside an install (a checkout): then the Brief folder, as before 0.12.1."""
+    for value in (given, os.environ.get("CLAUDE_PLUGIN_DATA")):
+        if value and not value.startswith("$"):
+            return os.path.expanduser(value)
+    m = re.match(r"^(.*)[/\\]plugins[/\\]cache[/\\]([^/\\]+)[/\\]([^/\\]+)[/\\][^/\\]+$", ROOT)
+    return os.path.join(m.group(1), "plugins", "data", "%s-%s" % (m.group(3), m.group(2))) if m else None
+
+
 class Tips:
     """tips.md, read. A line that isn't in the expected shape is kept as it is and ignored. A file that is there but
     can't be read raises: treating it as empty would forget every "no" and "stop the tips"."""
 
-    def __init__(self, brief):
-        self.path = os.path.join(brief, FILE)
+    def __init__(self, brief, data=None):
+        self.path = os.path.join(data or brief, FILE)
         self.text = ""
-        if os.path.lexists(self.path):
-            with open(self.path, encoding="utf-8", newline="") as f:
+        old = os.path.join(brief, FILE)
+        # 0.12.0 kept tips.md in the Brief: read it once, so no "no" or "stop the tips" is lost. The next write puts
+        # it in the data folder; the old file is left for the person to delete.
+        source = self.path if os.path.lexists(self.path) or not data else old
+        if os.path.lexists(source):
+            if os.path.islink(source):
+                raise OSError("tips.md is a symlink")
+            with open(source, encoding="utf-8", newline="") as f:
                 self.text = f.read()
         self.eol = "\r\n" if "\r\n" in self.text else "\n"
         self.off = bool(re.search(r"^Tips:\s*off\s*$", self.text, re.M | re.I))
@@ -100,6 +119,7 @@ class Tips:
     def save(self):
         if os.path.islink(self.path):
             raise OSError("tips.md is a symlink")
+        os.makedirs(os.path.dirname(self.path), mode=0o700, exist_ok=True)
         fd, tmp = tempfile.mkstemp(prefix=".tips.", dir=os.path.dirname(self.path))
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
             f.write(self.text)
@@ -269,7 +289,7 @@ def main(argv):
             opts[a] = True
         elif a.startswith("--"):
             if i + 1 >= len(argv) or a not in ("--brief", "--moment", "--have", "--tip", "--answer", "--plugins",
-                                               "--config", "--today"):
+                                               "--config", "--today", "--data"):
                 print("PROBLEM: don't know %s" % clean(a, 30))
                 return 2
             i += 1
@@ -290,7 +310,7 @@ def main(argv):
         print("PROBLEM: no Brief folder there")
         return 2
     try:
-        tips, cmd = Tips(brief), args[0]
+        tips, cmd = Tips(brief, data_folder(opts.get("--data"))), args[0]
     except (OSError, UnicodeDecodeError):
         print("PROBLEM: can't read tips.md, so no tips; nothing changed. Fix or move the file")
         return 2

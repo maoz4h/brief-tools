@@ -388,8 +388,10 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: "later today" in a mail sent after 17:00 is due the next day, judged by the mail's own time (`sent`), so a promise HQ finds late stays late.
 - Words from a mail reach hq.py only through a JSON file, also for `promise-set` (`--file` with `about`).
 
-- Decision: a promise put off ("need until the 10th") moves to its new time, and the mail that put it off doesn't count as the update.
-- Decision: "later today" written after 17:00 is due the next day. A promise found late stays late.
+## 2026-12-22 · brief 0.12.1: tips.md out of the Brief
+- Why: 0.12.0 wrote tips.md into the Brief from any chat, against the rule that only a chat working in the Brief changes it (the maintainer asked to fix it before installing 0.12.0).
+- tips.py takes --data; default $CLAUDE_PLUGIN_DATA, else worked out from the install path (plugins/cache/<mkt>/<plugin>/<ver> -> plugins/data/<plugin>-<mkt>), else the Brief (a checkout). An old Brief tips.md is read when the data one is missing; the first write lands in the data folder; the old file is never touched.
+- The start hook reads the data-folder tips.md, falling back to the Brief's; feature news commits only .brief-tools.md.
 
 ## 2026-12-21 · job-scout 0.7.0, events-scout 0.5.0, inbox-zero 0.3.0 (step 6c, branch scout-addons, stacked on hq-addons)
 - Decision: what needs files on the person's own computer (applications, LinkedIn export) is read only in Morning there, never by the cloud run.
