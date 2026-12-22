@@ -359,3 +359,18 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: someone who said no to the feature news twice gets no tips in Morning unless they say "start the tips". A tip about what just happened is still allowed.
 - Decision: no tips in a cloud chat, because it must not write `tips.md`.
 - Open, older than this: a Brief folder with a space in its path isn't found by the start hook outside that folder.
+
+## 2026-12-21 · group-digest 1.2.1: reminders checked against their own day (branch digest-schedule-check)
+- Why: a schedule read with another PDF tool mixed the columns, and reminders carried another day's things. The skill already said to use the day file; an instruction wasn't enough, so code checks it now.
+- Decision: `schedule-done` reads the events back from the calendar. A check only before adding would miss an event written some other way.
+- Decision: the items of a title must all appear in one lesson of that day, in the schedule's words. Stricter than needed at times (a book the teacher shortens one day), but it doesn't let a wrong item through quietly.
+- A reminder that a newer message changed carries calendar_rule's "(עודכן ...)" stamp. There, an item the schedule doesn't know is fine; an item of another day still isn't.
+- Limits: MISSING knows a fixed list of Hebrew and English things (notebook, folder, booklet, board, marker...). It can't see a mistake in the schedule itself.
+- `schedule-tomorrow` exists, but no job runs it for everyone; it needs a session with the calendar.
+- The code review found eleven things in the first version, all fixed with tests: a notebook needed every day was taken for the line that opens a lesson; an approved day with no event passed; one colour covered two things; a day header with no date was dropped; plurals weren't seen; an item a newer message cancelled was reported; a scanned replacement left the old week active; other events at the reminder time were checked too.
+- `schedule-done` therefore also takes `--reminders` (the approved days), so an event that was never created stops it.
+
+## 2026-12-22 · morning 1.4.0: each item in its own language
+- Decision: `Card language: one|source` is an optional morning config line (default one), format stays 1. With `source`, items that came in another language (group notices, town events, emails) keep it; Morning's own parts stay in Morning's language. Asked for by the maintainer 2026-12-22.
+- Each card may carry `"dir"` (ltr or rtl, whitelisted in load_cards); the widget sets it with setAttribute on the card and its summary row. Labels (Back, Skip...) stay in Morning's language; a card in another language gives its own button words.
+- Review and security review: no findings.

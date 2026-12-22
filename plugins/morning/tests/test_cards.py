@@ -103,6 +103,12 @@ class Problems(unittest.TestCase):
         for word in ("tier", "kind", "unknown label", "dir"):
             self.assertIn(word, text)
 
+    def test_card_dir_must_be_ltr_or_rtl(self):
+        doc, problems = load([card(dir="rtl"), card(), card(dir="up")])
+        self.assertTrue(any(p.startswith("card 3") and "dir" in p for p in problems))
+        self.assertEqual(doc["cards"][0]["dir"], "rtl")
+        self.assertNotIn("dir", doc["cards"][1])
+
     def test_missing_title_and_empty_list(self):
         _, problems = load([{"tag": "Inbox"}])
         self.assertTrue(any("title" in p for p in problems))
@@ -243,6 +249,16 @@ class ClickThrough(unittest.TestCase):
             "4. [Shipped] The pricing page shows the annual plan per month \u2014 Got it",
         ])
 
+    def test_each_card_keeps_its_own_direction(self):
+        # A Hebrew notice inside an English Morning: that card (and its line in the summary) runs right to left.
+        doc = load([card(title="Dana's roadmap"), card(title="\u05d9\u05d5\u05dd \u05e1\u05e4\u05d5\u05e8\u05d8", dir="rtl",
+                                                    answers=["\u05d4\u05d1\u05e0\u05ea\u05d9"])])[0]
+        r = self.clicks(["Got it", "\u05d4\u05d1\u05e0\u05ea\u05d9"], doc=doc)
+        self.assertEqual([s["dir"] for s in r["log"]], ["ltr", "rtl", None])
+        self.assertEqual(r["log"][-1]["rowdirs"], ["ltr", "rtl"])
+        whole = load([card()], dir="rtl")[0]
+        self.assertEqual(self.clicks([], doc=whole)["log"][0]["dir"], "rtl")
+
     def test_ticks_survive_back_and_skip_and_join_with_a_bar(self):
         # Ticked but not yet added, then Back and forward again: the ticks are still there.
         r = self.clicks(["Approve", "Undo it", "Book fair", "<back>", "Undo it", "Robot", "Add selected", "Got it",
@@ -366,6 +382,13 @@ class CommandLine(unittest.TestCase):
         bad = base.replace("## Local sections", "- Cards: maybe\n\n## Local sections", 1)
         self.assertEqual(m.check(good), [])
         self.assertIn("Cards must be auto or off", m.check(bad))
+
+    def test_config_card_language_line(self):
+        base = open(os.path.join(HERE, "configs", "format-1.md"), encoding="utf-8").read()
+        for good in ("source", "one", "Source"):
+            self.assertEqual(m.check(base.replace("## Local sections", "- Card language: %s\n\n## Local sections" % good, 1)), [])
+        bad = base.replace("## Local sections", "- Card language: mixed\n\n## Local sections", 1)
+        self.assertIn("Card language must be source or one", m.check(bad))
 
 
 if __name__ == "__main__":

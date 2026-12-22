@@ -50,6 +50,17 @@
       "since": "1.2.0"
     },
     {
+      "name": "Each item in its own language",
+      "does": "An item that came in another language, such as a group's notice or a town event, stays in that language in Morning, and its card runs in that language's direction.",
+      "fits": "their groups, town or emails write in another language than their projects",
+      "needs": [],
+      "setting": "Card language",
+      "default": "off",
+      "value": "source",
+      "off": "one",
+      "since": "1.4.0"
+    },
+    {
       "name": "Morning on your phone",
       "does": "A push notification when Morning is ready, with the number of items.",
       "fits": "they open Morning late in the day",

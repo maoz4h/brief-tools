@@ -209,6 +209,9 @@ def check(text):
     v = field(text, "Cards")
     if v is not None and v.strip().lower() not in CARD_MODES:
         problems.append("Cards must be auto or off")
+    v = field(text, "Card language")
+    if v is not None and v.strip().lower() not in CARD_LANGUAGES:
+        problems.append("Card language must be source or one")
     v = field(text, "State")
     if v is not None and not v.startswith(("~/", "/")):
         problems.append("State must be a full path, like " + DEFAULT_STATE)
@@ -574,6 +577,7 @@ KINDS = ("ask", "info", "pick")              # buttons, "Got it", or several opt
 CARDS_FILE = "brief-morning-cards.json"
 MAX_CARDS = 60
 CARD_MODES = ("auto", "off")
+CARD_LANGUAGES = ("one", "source")  # every item in Morning's language, or each kept in the language it came in
 LABELS = {
     "back": "Back", "skip": "Skip", "got_it": "Got it", "add": "Add selected", "none": "None",
     "progress": "{done} of {total} answered", "send": "Send answers", "summary": "Your answers",
@@ -690,6 +694,11 @@ def load_cards(raw):
                 card["item"] = c["item"]
             else:
                 problems.append(where + ": item must be the item's number in the text message")
+        if "dir" in c:
+            if c["dir"] in ("ltr", "rtl"):
+                card["dir"] = c["dir"]
+            else:
+                problems.append(where + ": dir must be ltr or rtl")
         if _text(c.get("section"), 80):
             card["section"] = c["section"].strip()
         card["_i"] = i
@@ -789,9 +798,9 @@ function draw(){
  var body=$("mc-body");body.textContent="";var card=el("div","card");body.appendChild(card);
  if(i>=C.length){
   card.appendChild(el("h3",null,L.summary));var s=el("div","sum");
-  C.forEach(function(c,k){var r=el("div",null,c.n+". "+c.title+" \u2014 "+shown(k));r.addEventListener("click",function(){i=k;draw()});s.appendChild(r)});
+  C.forEach(function(c,k){var r=el("div",null,c.n+". "+c.title+" \u2014 "+shown(k));r.setAttribute("dir",c.dir||D.dir);r.addEventListener("click",function(){i=k;draw()});s.appendChild(r)});
   card.appendChild(s);var row=el("div","row");row.appendChild(btn(L.send+" \u2197",send));card.appendChild(row);return}
- var c=C[i];card.appendChild(el("span","tag t-"+c.tier,c.tag));card.appendChild(el("h3",null,c.n+". "+c.title));
+ var c=C[i];card.setAttribute("dir",c.dir||D.dir);card.appendChild(el("span","tag t-"+c.tier,c.tag));card.appendChild(el("h3",null,c.n+". "+c.title));
  if(c.context.length){var u=el("ul");c.context.forEach(function(x){u.appendChild(el("li",null,x))});card.appendChild(u)}
  if(c.links.length){var ls=el("div","links");c.links.forEach(function(l){if(!/^https?:\\/\\//.test(l.url))return;var a=el("a",null,l.label+" \u2197");a.setAttribute("href",l.url);a.setAttribute("target","_blank");a.setAttribute("rel","noopener noreferrer");ls.appendChild(a)});card.appendChild(ls)}
  var row=el("div","row");
