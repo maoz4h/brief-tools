@@ -9,15 +9,17 @@
     "data repo: config.md, profile.md, seen.md, leads.md, targets.md, manual.md, channels.md, cv.md, collect.json, ideas.md, headhunters.md, local/gotfriends.json, local/jobify.json",
     "public job boards and company careers pages, through collect.py and web search (read only)",
     "public posts on X and LinkedIn that say they are hiring, through web search results only (no logins)",
-    "Gmail, read only, when attached: LinkedIn job-alert emails and application confirmations"
+    "Gmail, read only, when attached: LinkedIn job-alert emails and application confirmations",
+    "on this computer, in Morning only, when config.md names them: your applications file and your LinkedIn export's Connections.csv"
   ],
   "writes": [
-    "data repo: seen.md, leads.md, plus posts.md and ideas.md when posts are on, headhunters.md when the recruiter radar is on",
+    "data repo: seen.md, leads.md, plus posts.md and ideas.md when posts are on, headhunters.md when the recruiter radar is on; from your answers in Morning: marks in seen.md and lines in headhunters.md",
     "data repo, from the optional job on your computer: local/gotfriends.json, local/jobify.json",
-    "tools.md (setup only)"
+    "tools.md (setup only)",
+    "local: ~/.local/state/brief-job-scout/gotfriends-fails (a counter)"
   ],
   "morning": "morning.md",
-  "heartbeat": "none",
+  "heartbeat": "heartbeat.md",
   "needs": [
     "brief"
   ],
@@ -159,6 +161,56 @@
       "default": "off",
       "how": "say you want a push from the job scout. A cloud routine also needs PushNotification added to its tools.",
       "since": "0.1.0"
+    },
+    {
+      "name": "Skip companies I applied to",
+      "does": "Morning leaves out leads at companies already in your applications file, and reminds you to follow up on dates you wrote there.",
+      "fits": "a lead came from a company they already applied to",
+      "needs": [
+        "plugin:morning"
+      ],
+      "setting": "Applications",
+      "default": "off",
+      "off": "none",
+      "how": "say which file you track your applications in.",
+      "since": "0.7.0"
+    },
+    {
+      "name": "Who I know there",
+      "does": "Each lead in Morning says who you know at that company, from your own LinkedIn export, read only on this computer.",
+      "fits": "they ask who they know at a company",
+      "needs": [
+        "plugin:morning"
+      ],
+      "setting": "Connections",
+      "default": "off",
+      "off": "none",
+      "how": "ask LinkedIn for a copy of your data, then say where Connections.csv is.",
+      "since": "0.7.0"
+    },
+    {
+      "name": "Quiet day line",
+      "does": "One line in Morning when there's no new lead, so you know the scout ran.",
+      "fits": "they wonder why jobs didn't show up",
+      "needs": [
+        "plugin:morning"
+      ],
+      "setting": "Quiet days",
+      "default": "off",
+      "how": "say you want a line in Morning on days job-scout finds nothing.",
+      "since": "0.7.0"
+    },
+    {
+      "name": "GotFriends from your computer",
+      "does": "Adds GotFriends' senior roles, fetched hourly from your own computer because the site blocks cloud servers.",
+      "fits": "they look for senior tech roles in Israel",
+      "needs": [
+        "mac"
+      ],
+      "setting": "GotFriends from this computer",
+      "default": "off",
+      "how": "say \"/job-scout:setup\" and ask for step 4.",
+      "since": "0.7.0"
     }
   ],
   "settings": [

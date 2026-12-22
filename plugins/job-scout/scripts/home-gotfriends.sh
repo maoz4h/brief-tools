@@ -7,6 +7,14 @@
 set -e
 DATA="${1:?your job-scout data repo}"
 HERE="${0:A:h}/.."
+# How many runs in a row failed, for the hq health check (heartbeat.md).
+FAILS="${BRIEF_JOB_SCOUT_STATE:-$HOME/.local/state/brief-job-scout}/gotfriends-fails"
+mkdir -p "${FAILS:h}"
+TRAPEXIT() {
+  local code=$? n=0
+  if [[ $code -ne 0 ]]; then n=$(( $(grep -Eom1 '^[0-9]{1,6}$' "$FAILS" 2>/dev/null || echo 0) + 1 )); fi
+  print -r -- $n > "$FAILS"
+}
 cd "$DATA"
 git pull -q --ff-only
 python3 -I "$HERE/collect.py" --data "$DATA" --gotfriends-only local/gotfriends.json >/dev/null

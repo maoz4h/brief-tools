@@ -2,6 +2,10 @@
 
 Newest first. The first line under each date is what Morning shows after an update, so keep it to one plain sentence.
 
+## 2026-12-21 (0.5.0)
+events-scout can now also read one local events newsletter you get by email, and adds what fits you to the week's picks.
+- Optional: name it on the `Also read:` line of your `config.md`. It needs the morning plugin and an email connector. When it arrives late, it shows on the day it lands.
+
 ## 2026-12-20
 events-scout now keeps a wishlist: name an artist, a show or a kind of event you'd go further for, with conditions like "noon" or "child friendly", and each week it searches the whole country for it and shows a match once.
 - Add one: say "add to wishlist: <what, conditions>" in a chat or in Morning, or run `/events-scout:run wish <text>`. "remove wish 3" takes one off.

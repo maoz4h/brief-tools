@@ -397,3 +397,16 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Why: 0.12.0 wrote tips.md into the Brief from any chat, against the rule that only a chat working in the Brief changes it (the maintainer asked to fix it before installing 0.12.0).
 - tips.py takes --data; default $CLAUDE_PLUGIN_DATA, else worked out from the install path (plugins/cache/<mkt>/<plugin>/<ver> -> plugins/data/<plugin>-<mkt>), else the Brief (a checkout). An old Brief tips.md is read when the data one is missing; the first write lands in the data folder; the old file is never touched.
 - The start hook reads the data-folder tips.md, falling back to the Brief's; feature news commits only .brief-tools.md.
+
+## 2026-12-21 · job-scout 0.7.0, events-scout 0.5.0, inbox-zero 0.3.0 (step 6c, branch scout-addons, stacked on hq-addons)
+- Decision: what needs files on the person's own computer (applications, LinkedIn export) is read only in Morning there, never by the cloud run.
+- Decision: the guard workflow passes a push that touches only the four copied files in `brief-copy/`. The other choice, the Brief repo as a source of the cloud run, gives that run a repo it can push to. A run that changed the copy is caught by `brief-copy.sh`, which compares the folder with what it last wrote.
+- Limit: an events newsletter that lands after Morning shows in the next day's Morning, not the same afternoon; a heartbeat file may only report health.
+- job-scout and inbox-zero have a `heartbeat.md` now, so hq checks them once updated.
+
+## 2026-12-22 · scout-addons: review after hq 1.3.0 was merged
+- The guard still passes a push that touches only brief-copy/, so the copy script is what catches a change the cloud run made there. On a change it now leaves `copy-problem` (time and commit) and doesn't touch `copy-last-ok`; heartbeat.md reports it once per commit. The guard now fails a link or submodule under brief-copy/.
+- Decision: Gap check builds its line from sender, subject and date only. It runs in a local Morning that may be able to send, on mail no inbox-zero run screened.
+- Decision: job-scout's `Quiet days` is off by default like every other option; the template and CHANGELOG say so.
+- Open: job-scout's setup finds its script's install path on each run, inbox-zero copies its script to ~/.local/share. Both work; pick one way later.
+- Open: plugins/brief/tests/test_hook_news.sh fails on main since brief 0.12.1 (it expects two files in the first news commit, 0.12.1 commits one). Not touched here.

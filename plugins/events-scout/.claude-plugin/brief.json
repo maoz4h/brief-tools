@@ -7,7 +7,8 @@
   "reads": [
     "data repo: config.md, profile.md, feedback.md, sources.md, seen.md, wishlist.md, wishlist-seen.md, picks/",
     "feedback folder named in config.md (read only)",
-    "public event boards and ticket sites, through the web (read only)"
+    "public event boards and ticket sites, through the web (read only)",
+    "one newsletter in your mail, read only, in Morning, when config.md names it"
   ],
   "writes": [
     "data repo: picks/<date>.md, seen.md, feedback.md, sources.md, wishlist.md, wishlist-seen.md",
@@ -44,6 +45,20 @@
       "names": "push",
       "how": "say you want the week's picks as a phone push. A cloud routine also needs PushNotification added to its tools.",
       "since": "0.1.0"
+    },
+    {
+      "name": "Events from a newsletter",
+      "does": "Reads one local events newsletter you get by email, and adds the items that fit you to the week's picks in Morning.",
+      "fits": "they mention an event from a town or venue newsletter",
+      "needs": [
+        "email",
+        "plugin:morning"
+      ],
+      "setting": "Also read",
+      "default": "off",
+      "off": "none",
+      "how": "say which newsletter, and its sender's address.",
+      "since": "0.5.0"
     }
   ],
   "settings": [
