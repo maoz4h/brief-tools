@@ -384,6 +384,10 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 
 ## 2026-12-22 · hq 1.3.0: last review before the pull request (branch hq-addons)
 - Decision: HQ never writes into a project's repo. What a finished session knew goes into the Brief (the project file, or a Proposed item in queue.md) before it is archived.
+- Decision: a promise moves to a new time only when the mail says it puts one off and the model copies that promise's exact words (`"puts off": "yes"`). Otherwise the same words or the same time in that thread is the same promise, as before. The mail that put it off doesn't count as the update.
+- Decision: "later today" in a mail sent after 17:00 is due the next day, judged by the mail's own time (`sent`), so a promise HQ finds late stays late.
+- Words from a mail reach hq.py only through a JSON file, also for `promise-set` (`--file` with `about`).
+
 - Decision: a promise put off ("need until the 10th") moves to its new time, and the mail that put it off doesn't count as the update.
 - Decision: "later today" written after 17:00 is due the next day. A promise found late stays late.
 

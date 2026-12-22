@@ -28,12 +28,13 @@
         "check YYYY-MM-DD" (or "check on YYYY-MM-DD"), which waits for its newest such date
   hq.py promise-add <promises.md> --file <json>
         adds one open promise from a file holding {"due": "YYYY-MM-DD[THH:MM]", "who", "about", "link"} (a file, so
-        words from an email never pass through a shell command); prints "added", "moved" when an open one with the same words got a new time, or "known".
-        A date-only promise for today, written after the work day (17:00), is due the next day
+        words from an email never pass through a shell command); prints "added", "known" when that thread has an open one with the same time or words. Optional: "sent" (the mail's
+        YYYY-MM-DDTHH:MM: a date-only promise for that day, sent after 17:00, is due the next day) and "puts off": "yes"
+        (the mail puts off an open promise; "about" copied exactly from its line), which prints "moved"
   hq.py promises-due <promises.md> [--now YYYY-MM-DDTHH:MM]
         prints the open promises whose time has come, one line each, and a PROBLEM line for one it can't read.
         A promise with only a date is due at the end of that day's work, 17:00
-  hq.py promise-set <promises.md> --link <thread link> --status asked|sent|dropped [--due <its due>] [--about <its words>] [--today YYYY-MM-DD]
+  hq.py promise-set <promises.md> --link <thread link> --status asked|sent|dropped [--due <its due>] [--file <json with its "about">] [--today YYYY-MM-DD]
         records what became of it, so nobody is asked twice about one promise
   hq.py outbox-list --brief <Brief> --outbox <folder>
         one line per cloud note in the outbox folder (done/, README and files with no "## For Brief" or
@@ -248,28 +249,28 @@ def _one_field(raw, limit=120):
                                      " ", raw or "")).strip()[:limit].strip()
 
 
-def promise_add(text, due, who, about, link, now=None):
-    """(new text, what happened). A thread can hold several. An open one with the same words and another time was
-    put off ("moved"); one with the same time or the same words is "known"."""
+def promise_add(text, due, who, about, link, sent=None, puts_off=False):
+    """(new text, what happened). A thread can hold several; an open one with the same time or the same words is
+    "known". With puts_off (the mail says so), the open one with exactly these words gets the new time: "moved"."""
     who, about = _one_field(who, 60), _one_field(about)
     if _due(due) is None:
         return text, "PROBLEM: due must be YYYY-MM-DD or YYYY-MM-DDTHH:MM"
     if not who or not about or not re.fullmatch(r"https://[\w./:#?=&%@+~-]+", link or ""):
         return text, "PROBLEM: a promise needs who, about and an https link"
-    now = now or dt.datetime.now()
-    if "T" not in due and due == now.date().isoformat() and _due(due) <= now:
-        due = (now.date() + dt.timedelta(days=1)).isoformat()  # "later today", written after the work day
+    when = _due(sent) if sent and "T" in sent else None
+    if "T" not in due and when and due == when.date().isoformat() and _due(due) <= when:
+        due = (when.date() + dt.timedelta(days=1)).isoformat()  # "later today", written after the work day
     lines = (text or "").splitlines(True)
     for i, line in enumerate(lines):
         m = PROMISE.match(line)
-        if m and m.group(5) == link and m.group(4) == "open" and m.group(3).lower() == about.lower():
-            if m.group(1) == due:
-                return text, "known"
+        if m and m.group(5) == link and m.group(4) == "open" and m.group(3).lower() == about.lower() and puts_off:
             lines[i] = "- %s · %s · %s · open · %s\n" % (due, m.group(2), m.group(3), link)
             return "".join(lines), "moved"
+    if puts_off:
+        return text, "PROBLEM: no open promise in that thread with exactly these words to put off"
     for line in lines:
         m = PROMISE.match(line)
-        if m and m.group(5) == link and m.group(4) == "open" and m.group(1) == due:
+        if m and m.group(5) == link and m.group(4) == "open" and (m.group(1) == due or m.group(3).lower() == about.lower()):
             return text, "known"
     text = text or PROMISES_HEAD
     return text + ("" if text.endswith("\n") else "\n") + "- %s · %s · %s · open · %s\n" % (due, who, about, link), "added"
@@ -851,14 +852,15 @@ def main(argv):
         if cmd == "promise-add":
             given = _load_json(_read(_opt(argv, "--file")))
             given = {k: v for k, v in given.items() if isinstance(v, str)}
-            new, said = promise_add(text, *(given.get(k) for k in ("due", "who", "about", "link")),
-                                    now=now)
+            new, said = promise_add(text, *(given.get(k) for k in ("due", "who", "about", "link", "sent")),
+                                    puts_off=given.get("puts off") == "yes")
         else:
             status = _opt(argv, "--status")
             if status not in ("asked", "sent", "dropped"):
                 print("PROBLEM: --status is asked, sent or dropped")
                 return 2
-            new, ok = promise_set(text, _opt(argv, "--link"), status, today, _opt(argv, "--due"), _opt(argv, "--about"))
+            new, ok = promise_set(text, _opt(argv, "--link"), status, today, _opt(argv, "--due"),
+                                  _load_json(_read(_opt(argv, "--file"))).get("about") if _opt(argv, "--file") else None)
             said = status if ok else "PROBLEM: no open promise with that link"
         if new != text:
             _write(path, new)
