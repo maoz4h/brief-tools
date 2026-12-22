@@ -178,7 +178,7 @@ KEYS = {
     "evening read": "evening_read",
     "night window": "night_window", "wake time": "wake_time", "auto upload": "auto_upload",
     "learn deletions": "learn_deletions", "board": "board", "board group": "board_group",
-    "board check": "board_check",
+    "board check": "board_check", "known events": "known_events",
     "photos": "photos", "photos folder": "photos_folder",
 }
 # Where matched photos live (asked at setup). keep: moved to the photos folder, never deleted, not uploaded.
@@ -246,6 +246,8 @@ def problems(cfg: dict) -> list[str]:
             bad.append(f"{k.replace('_', ' ')} must be HH:MM or off")
     if cfg.get("board_check", "off") != "off" and not (cfg.get("board") and cfg.get("board_group")):
         bad.append("board check needs Board and Board group")
+    if cfg.get("known_events") and cfg["known_events"] not in ("hide", "show"):
+        bad.append("known events must be hide or show")
     w = cfg.get("night_window")
     if w and not re.fullmatch(r"[0-7]", w):
         bad.append("night window must be 0 to 7 hours")

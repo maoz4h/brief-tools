@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import options  # noqa: E402
 
 # Plugins whose options come in a later change. An entry that is no longer true fails the test, so none is forgotten.
-WAITING = {"group-digest"}
+WAITING = set()
 
 
 def opt(**k):
@@ -324,6 +324,17 @@ class ThisRepo(unittest.TestCase):
             if has_config and name not in WAITING:
                 with self.subTest(name):
                     self.assertTrue(options.config_settings(str(PLUGINS / name)))
+
+    def test_a_config_block_ends_at_its_own_indent(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "commands"))
+            with open(os.path.join(d, "commands", "setup.md"), "w") as f:
+                f.write("1. Write it:\n      # Dana's config\n      - Six: yes\n    - Not config: yes\n"
+                        "2. Or:\n    # Dana's other config\n    - Four: yes\nDone.\n")
+            found = options.config_settings(d)
+            self.assertIn("Six", found)
+            self.assertIn("Four", found)
+            self.assertNotIn("Not config", found)
 
     def test_waiting_plugins_still_wait(self):
         for name in WAITING:

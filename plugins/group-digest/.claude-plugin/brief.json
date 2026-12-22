@@ -38,5 +38,110 @@
     "read-up-to marks per group, the calendar items already added"
   ],
   "config_format": 1,
-  "sample": "sample.md"
+  "sample": "sample.md",
+  "options": [
+    {
+      "name": "Night read",
+      "does": "Each night your Mac reads the groups you listed in WhatsApp Web, so notices wait for you in Morning.",
+      "fits": "they keep exporting chats by hand",
+      "needs": [
+        "mac"
+      ],
+      "setting": "Night read",
+      "default": "off",
+      "how": "say \"/group-digest:setup\"; it links WhatsApp Web once and installs the night job on your yes.",
+      "since": "1.0.0"
+    },
+    {
+      "name": "Evening read",
+      "does": "A short read of the groups you mark, at a set evening time, so a change for tomorrow reaches you before the night.",
+      "fits": "a change for tomorrow came in the evening and they saw it too late",
+      "needs": [
+        "mac"
+      ],
+      "setting": "Evening read",
+      "default": "off",
+      "how": "say \"/group-digest:setup\", give the time, and mark at least one group 'evening: yes'.",
+      "since": "1.3.0"
+    },
+    {
+      "name": "Board check",
+      "does": "A daily look at the kindergarten's Padlet board for new notices and albums.",
+      "fits": "the kindergarten posts on a Padlet board",
+      "needs": [
+        "mac",
+        "desktop"
+      ],
+      "setting": "Board check",
+      "default": "off",
+      "how": "say \"/group-digest:setup\" and give the board's address.",
+      "since": "1.2.0"
+    },
+    {
+      "name": "Album run",
+      "does": "Each evening, new photo albums on the board are checked for your own children, on your Mac.",
+      "fits": "they look for their child in every new album",
+      "needs": [
+        "mac",
+        "option:Board check",
+        "option:Auto upload"
+      ],
+      "setting": "Album run",
+      "default": "off",
+      "how": "say \"/group-digest:setup\"; it needs a board and the Google Photos sign-in.",
+      "since": "1.0.0"
+    },
+    {
+      "name": "Auto upload",
+      "does": "Photos that are surely your child go to your own Google Photos album without asking each time.",
+      "fits": "they say yes to every photo upload",
+      "needs": [
+        "mac"
+      ],
+      "setting": "Auto upload",
+      "default": "off",
+      "off": "no",
+      "how": "say \"/group-digest:setup\"; it walks you through the Google Photos sign-in.",
+      "since": "1.0.0"
+    },
+    {
+      "name": "Learn deletions",
+      "does": "Photos you delete from the album teach it what was a wrong match. It never changes a threshold by itself.",
+      "fits": "they delete wrong matches from the album",
+      "needs": [
+        "mac",
+        "option:Auto upload"
+      ],
+      "setting": "Learn deletions",
+      "default": "off",
+      "value": "yes",
+      "since": "1.0.0"
+    },
+    {
+      "name": "Known events",
+      "does": "Leaves out a notice about something already in one of your calendars; you still see what's new about it.",
+      "fits": "a notice repeated something already in their calendar",
+      "needs": [
+        "mac",
+        "calendar",
+        "plugin:morning"
+      ],
+      "setting": "Known events",
+      "default": "off",
+      "value": "hide",
+      "off": "show",
+      "since": "1.4.0"
+    }
+  ],
+  "settings": [
+    "Time zone",
+    "Calendar",
+    "Reminder time",
+    "Night window",
+    "Wake time",
+    "Photos",
+    "Photos folder",
+    "Board",
+    "Board group"
+  ]
 }
