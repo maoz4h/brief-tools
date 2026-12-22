@@ -370,6 +370,11 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - The code review found eleven things in the first version, all fixed with tests: a notebook needed every day was taken for the line that opens a lesson; an approved day with no event passed; one colour covered two things; a day header with no date was dropped; plurals weren't seen; an item a newer message cancelled was reported; a scanned replacement left the old week active; other events at the reminder time were checked too.
 - `schedule-done` therefore also takes `--reminders` (the approved days), so an event that was never created stops it.
 
+## 2026-12-22 · morning 1.4.1: ticked options show they are ticked
+- Reported from a real Morning: clicking options on a pick card gave no feedback. The script did toggle `aria-pressed`, but the only cue was the `#mc button[aria-pressed="true"]` rule (a faint `--bg-accent` tint), which did not show in the app. Root cause in the app not confirmed; the fix does not depend on the stylesheet.
+- Decision: the state is shown three ways that need no stylesheet: a check mark (U+2713) before the option text, inline styles set by `paint()` (background, color, border, weight 500), and a count on Add selected. None also empties the ticks, and is shown pressed when the card's answer is none.
+- Tests: `widget_check.js` now logs each button's text, `aria-pressed` and inline background; its button finder ignores the leading check mark. `test_a_ticked_option_shows_it_is_ticked` runs ltr and rtl. Checked by hand in a browser preview with stand-in host styles, both directions.
+
 ## 2026-12-22 · morning 1.4.0: each item in its own language
 - Decision: `Card language: one|source` is an optional morning config line (default one), format stays 1. With `source`, items that came in another language (group notices, town events, emails) keep it; Morning's own parts stay in Morning's language. Asked for by the maintainer 2026-12-22.
 - Each card may carry `"dir"` (ltr or rtl, whitelisted in load_cards); the widget sets it with setAttribute on the card and its summary row. Labels (Back, Skip...) stay in Morning's language; a card in another language gives its own button words.
@@ -388,8 +393,10 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: "later today" in a mail sent after 17:00 is due the next day, judged by the mail's own time (`sent`), so a promise HQ finds late stays late.
 - Words from a mail reach hq.py only through a JSON file, also for `promise-set` (`--file` with `about`).
 
-- Decision: a promise put off ("need until the 10th") moves to its new time, and the mail that put it off doesn't count as the update.
-- Decision: "later today" written after 17:00 is due the next day. A promise found late stays late.
+## 2026-12-22 · brief 0.12.1: tips.md out of the Brief
+- Why: 0.12.0 wrote tips.md into the Brief from any chat, against the rule that only a chat working in the Brief changes it (the maintainer asked to fix it before installing 0.12.0).
+- tips.py takes --data; default $CLAUDE_PLUGIN_DATA, else worked out from the install path (plugins/cache/<mkt>/<plugin>/<ver> -> plugins/data/<plugin>-<mkt>), else the Brief (a checkout). An old Brief tips.md is read when the data one is missing; the first write lands in the data folder; the old file is never touched.
+- The start hook reads the data-folder tips.md, falling back to the Brief's; feature news commits only .brief-tools.md.
 
 ## 2026-12-21 · job-scout 0.7.0, events-scout 0.5.0, inbox-zero 0.3.0 (step 6c, branch scout-addons, stacked on hq-addons)
 - Decision: what needs files on the person's own computer (applications, LinkedIn export) is read only in Morning there, never by the cloud run.
@@ -397,13 +404,24 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Limit: an events newsletter that lands after Morning shows in the next day's Morning, not the same afternoon; a heartbeat file may only report health.
 - job-scout and inbox-zero have a `heartbeat.md` now, so hq checks them once updated.
 
-## 2026-12-21 · brief 0.13.0, quality 1.2.0, safety-net 1.1.3 (step 6c, branch care-addons, stacked on scout-addons)
+## 2026-12-22 · scout-addons: review after hq 1.3.0 was merged
+- The guard still passes a push that touches only brief-copy/, so the copy script is what catches a change the cloud run made there. On a change it now leaves `copy-problem` (time and commit) and doesn't touch `copy-last-ok`; heartbeat.md reports it once per commit. The guard now fails a link or submodule under brief-copy/.
+- Decision: Gap check builds its line from sender, subject and date only. It runs in a local Morning that may be able to send, on mail no inbox-zero run screened.
+- Decision: job-scout's `Quiet days` is off by default like every other option; the template and CHANGELOG say so.
+- Open: job-scout's setup finds its script's install path on each run, inbox-zero copies its script to ~/.local/share. Both work; pick one way later.
+- Fixed in brief 0.13.0 (care-addons): plugins/brief/tests/test_hook_news.sh failed on main since 0.12.1; it now expects only `.brief-tools.md` in the first news commit.
+
+## 2026-12-21 · brief 0.13.0, quality 1.2.0, safety-net 1.1.3 (step 6c, branch care-addons)
 - Decision: "set it up like the maker's" is not a list of what one person uses. It is every tool and option that can work for this person, built from the manifests, so it never goes stale and tells nothing about anyone.
 - Decision: a proposals pull request is merged only on the person's typed answer. A private setup that merges sure items by itself keeps that rule in its own local section; it is not an option here, since the house rules say nothing merges without a yes.
 - Decision: `config/brief.md` can have optional lines (`OPTIONAL` in `config.py`), so a new option needs no format change.
 - Checked, nothing to add: safety-net's settings copy already holds the global CLAUDE.md, scheduled-task prompts, memory, skills, agents and commands. morning's heartbeat already offers a run when the computer slept through it.
 
-## 2026-12-21 · group-digest 1.3.0: known events (step 6c, branch digest-options, stacked on care-addons)
+## 2026-12-22 · care-addons: review after the scouts were merged
+- Main (brief 0.12.1) merged in: Morning's tip keeps tips.md in the plugin data folder; care's Proposals and Weekly review parts stay around it. brief stays 0.13.0.
+- Review fixes, text only: Weekly review names CONTEXT.md; Auto facts reads the file on `Learn log:` and never calls a missing log ok; Public repos names any owner whose list couldn't be read, never clean.
+
+## 2026-12-21 · group-digest 1.3.0: known events (step 6c, branch digest-options)
 - Decision: a notice left out gets its own status, `known`, not `seen`, and `notices.py reopen` brings it back. `seen` is the person's own answer and is kept as an example of what matters to them.
 - Decision: in doubt the notice shows, and the ones left out are always named, so a wrong guess can be noticed.
 - `options.py check` now also reads a config shape indented by four spaces, as group-digest's setup writes it; before, that plugin would have passed with nothing described. The WAITING list in its test is empty.

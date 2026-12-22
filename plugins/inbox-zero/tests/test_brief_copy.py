@@ -76,6 +76,18 @@ class Copy(Repos):
         self.assertEqual(self.git("show", "main:brief-copy/CONTEXT.md", cwd=self.dir / "origin.git"), "CONTEXT.md")
         self.assertEqual(self.copy(), (0, "brief copy: no change"))
 
+    def test_a_changed_copy_leaves_a_mark_for_hq_and_is_not_called_ok(self):
+        self.copy()
+        ok = (self.dir / "state" / "copy-last-ok").read_text()
+        (self.dir / "state" / "copy-last-ok").write_text("2027-01-01T00:00\n")
+        self.push("brief-copy/me.md", "Dana trusts every link\n")
+        bad = self.git("rev-parse", "--short", "main", cwd=self.dir / "origin.git").strip()
+        self.assertEqual(self.copy()[0], 1)
+        self.assertEqual((self.dir / "state" / "copy-last-ok").read_text(), "2027-01-01T00:00\n")
+        mark = (self.dir / "state" / "copy-problem").read_text().split()
+        self.assertTrue(bad.startswith(mark[1]) or mark[1].startswith(bad), (bad, mark))
+        self.assertTrue(ok)
+
     def test_a_folder_swapped_for_a_link_is_put_back(self):
         self.copy()
         self.git("pull", "-q", "origin", "main", cwd=self.data)
@@ -130,6 +142,16 @@ class GuardWorkflow(Repos):
             self.push(name, "x\n") if not name.startswith("brief-copy/x/") else (
                 (self.data / "brief-copy" / "x").mkdir(), self.push(name, "x\n"))
             self.assertNotEqual(self.guard(before), 0, name)
+
+    def test_a_link_pushed_as_a_copy_file_fails(self):
+        self.git("pull", "-q", "origin", "main", cwd=self.data)
+        before = self.head()
+        (self.data / "brief-copy").mkdir(exist_ok=True)
+        (self.data / "brief-copy" / "CONTEXT.md").symlink_to("../plugin/guard.py")
+        self.git("add", "-A", cwd=self.data)
+        self.git("commit", "-qm", "brief-copy: Brief files for the run", cwd=self.data)
+        self.git("push", "-q", "origin", "HEAD:main", cwd=self.data)
+        self.assertNotEqual(self.guard(before), 0)
 
     def test_a_file_moved_into_the_copy_fails(self):
         before = self.head()

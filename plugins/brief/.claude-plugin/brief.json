@@ -29,7 +29,7 @@
     "config/brief.md (setup, remove, upgrade only)",
     "the global CLAUDE.md: one read line (onboard, on a yes)",
     "brief-learn: checked facts and marks straight into the Brief (CONTEXT.md, tools.md, actions.md, projects/*.md), everything else in one proposals pull request, a run line in the log, a handled line at the end of each outbox file, and deletes the inbox files it processed",
-    "tips.md: what the guide offered and what the person answered"
+    "tips.md in the plugin's data folder (not the Brief): what the guide offered and what the person answered"
   ],
   "morning": "sections/morning.md",
   "heartbeat": "heartbeat.md",
@@ -106,7 +106,7 @@
     },
     {
       "name": "Weekly review",
-      "does": "Once a week, the Brief lines older than a week, to keep or drop.",
+      "does": "Once a week, the lines of your CONTEXT.md older than a week, to keep or drop.",
       "fits": "an old line in the Brief misled a chat",
       "needs": [
         "plugin:morning"
