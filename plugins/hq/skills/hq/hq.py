@@ -257,7 +257,13 @@ def promise_add(text, due, who, about, link, sent=None, puts_off=False):
         return text, "PROBLEM: due must be YYYY-MM-DD or YYYY-MM-DDTHH:MM"
     if not who or not about or not re.fullmatch(r"https://[\w./:#?=&%@+~-]+", link or ""):
         return text, "PROBLEM: a promise needs who, about and an https link"
-    when = _due(sent) if sent and "T" in sent else None
+    try:  # the mail's time, in the person's own time zone, to the minute
+        when = dt.datetime.fromisoformat(sent) if sent and "T" in sent else None
+    except ValueError:
+        when = None
+    if when and when.tzinfo:
+        when = when.astimezone().replace(tzinfo=None)
+    when = when and when.replace(second=0, microsecond=0)
     if "T" not in due and when and due == when.date().isoformat() and _due(due) <= when:
         due = (when.date() + dt.timedelta(days=1)).isoformat()  # "later today", written after the work day
     lines = (text or "").splitlines(True)
@@ -266,8 +272,10 @@ def promise_add(text, due, who, about, link, sent=None, puts_off=False):
         if m and m.group(5) == link and m.group(4) == "open" and m.group(3).lower() == about.lower() and puts_off:
             lines[i] = "- %s · %s · %s · open · %s\n" % (due, m.group(2), m.group(3), link)
             return "".join(lines), "moved"
-    if puts_off:
+    if puts_off and not any((m := PROMISE.match(line)) and m.group(5) == link and m.group(4).startswith("asked")
+                            and m.group(3).lower() == about.lower() for line in lines):
         return text, "PROBLEM: no open promise in that thread with exactly these words to put off"
+    # Put off after HQ already asked about it: the new time is a promise of its own, added below.
     for line in lines:
         m = PROMISE.match(line)
         if m and m.group(5) == link and m.group(4) == "open" and (m.group(1) == due or m.group(3).lower() == about.lower()):
@@ -851,16 +859,24 @@ def main(argv):
             return 0
         if cmd == "promise-add":
             given = _load_json(_read(_opt(argv, "--file")))
+            off = given.get("puts off", "no")
+            off = "yes" if off is True else "no" if off is False else off.strip().lower() if isinstance(off, str) else None
+            if off not in ("yes", "no"):
+                print('PROBLEM: "puts off" is "yes" or "no"')
+                return 2
             given = {k: v for k, v in given.items() if isinstance(v, str)}
             new, said = promise_add(text, *(given.get(k) for k in ("due", "who", "about", "link", "sent")),
-                                    puts_off=given.get("puts off") == "yes")
+                                    puts_off=off == "yes")
         else:
             status = _opt(argv, "--status")
             if status not in ("asked", "sent", "dropped"):
                 print("PROBLEM: --status is asked, sent or dropped")
                 return 2
-            new, ok = promise_set(text, _opt(argv, "--link"), status, today, _opt(argv, "--due"),
-                                  _load_json(_read(_opt(argv, "--file"))).get("about") if _opt(argv, "--file") else None)
+            about = _load_json(_read(_opt(argv, "--file"))).get("about") if _opt(argv, "--file") else None
+            if _opt(argv, "--file") and not (isinstance(about, str) and about.strip()):
+                print('PROBLEM: --file needs a JSON file like {"about": "..."}; nothing changed')
+                return 2
+            new, ok = promise_set(text, _opt(argv, "--link"), status, today, _opt(argv, "--due"), about)
             said = status if ok else "PROBLEM: no open promise with that link"
         if new != text:
             _write(path, new)
