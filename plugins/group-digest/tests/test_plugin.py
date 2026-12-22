@@ -240,6 +240,78 @@ class Schedule(unittest.TestCase):
             self.assertNotIn(".claude", text, f.name)
 
 
+class EveningRead(unittest.TestCase):
+    ON = CFG.replace("- Night window: 7", "- Night window: 7\n- Evening read: 19:30").replace(
+        "| whatsapp: Class 2B Parents |", "| whatsapp: Class 2B Parents | evening: yes |")
+
+    def cfgfile(self, text):
+        f = HOME / "brief-evening" / "config" / "group-digest.md"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text)
+        return str(f)
+
+    def test_off_by_default(self):
+        cfg = settings.parse_config(CFG)
+        self.assertNotIn("evening_read", cfg)
+        files, _, _ = schedule.plan(cfg, HOME / "d")
+        self.assertNotIn("com.brief-tools.group-digest.evening.plist", [p.name for p in files])
+        priv = HOME / "evening-off" / "private"
+        f = HOME / "evening-off" / "group-digest.md"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(CFG)
+        out = settings.sync(f, priv)
+        self.assertEqual(out["evening_read"], "off")
+        self.assertNotIn("evening", out["wa_groups"]["Class 2B Parents"])
+
+    def test_on_marks_only_its_groups_and_plans_a_fixed_time_job(self):
+        cfg = settings.parse_config(self.ON)
+        self.assertEqual(settings.problems(cfg), [])
+        priv = HOME / "evening-on" / "private"
+        f = HOME / "evening-on" / "group-digest.md"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(self.ON)
+        out = settings.sync(f, priv)
+        self.assertEqual(out["evening_read"], "19:30")
+        self.assertIs(out["wa_groups"]["Class 2B Parents"]["evening"], True)
+        self.assertNotIn("evening", out["wa_groups"]["Example Kindergarten Parents"])
+        files, _, _ = schedule.plan(cfg, HOME / "d")
+        plist = files[schedule.agents_dir() / "com.brief-tools.group-digest.evening.plist"].decode()
+        self.assertIn("run-evening.sh", plist)
+        self.assertIn("<integer>19</integer>", plist)
+        self.assertIn("<integer>30</integer>", plist)
+        self.assertNotIn("<string>7</string>", plist)   # no night window: it runs at the set time
+        self.assertTrue((SCRIPTS.parent / "launchd" / "run-evening.sh").is_file())
+
+    def test_turning_it_off_again_drops_the_flag_and_the_job(self):
+        priv = HOME / "evening-again" / "private"
+        f = HOME / "evening-again" / "group-digest.md"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(self.ON)
+        settings.sync(f, priv)
+        f.write_text(CFG)
+        out = settings.sync(f, priv)
+        self.assertEqual(out["evening_read"], "off")
+        self.assertNotIn("evening", out["wa_groups"]["Class 2B Parents"])
+
+    def test_problems(self):
+        no_group = CFG.replace("- Night window: 7", "- Night window: 7\n- Evening read: 19:30")
+        self.assertIn("evening read needs at least one group", " ".join(
+            settings.problems(settings.parse_config(no_group))))
+        bad_time = self.ON.replace("Evening read: 19:30", "Evening read: 7pm")
+        self.assertIn("evening read must be HH:MM", " ".join(settings.problems(settings.parse_config(bad_time))))
+        bad_flag = self.ON.replace("evening: yes", "evening: maybe")
+        self.assertIn("evening must be yes or no", " ".join(settings.problems(settings.parse_config(bad_flag))))
+        code, out = cli("settings.py", "check-config", self.cfgfile(self.ON))
+        self.assertEqual(code, 0, out)
+
+    def test_marked_group_without_evening_read_plans_nothing(self):
+        cfg = settings.parse_config(CFG.replace("| whatsapp: Class 2B Parents |",
+                                                "| whatsapp: Class 2B Parents | evening: yes |"))
+        self.assertEqual(settings.problems(cfg), [])
+        files, _, _ = schedule.plan(cfg, HOME / "d")
+        self.assertNotIn("com.brief-tools.group-digest.evening.plist", [p.name for p in files])
+
+
 class CalendarRule(unittest.TestCase):
     EV = [{"id": "ev1", "summary": "kid1 מחר (שני): כובע, בקבוק מים",
            "description": "שני 21.12: להביא כובע, בקבוק מים", "start": {"dateTime": "2026-12-20T20:00:00+02:00"}},

@@ -2,6 +2,9 @@
 
   wa_run.py link        once: opens WhatsApp Web visibly so the user scans the QR himself
   wa_run.py [--dry]     read the listed groups since the last run and feed group-digest
+  wa_run.py --evening   the evening read (optional, "Evening read" in the config): only the groups marked
+                        "evening: yes", with no browser window, and a notification when one has new messages,
+                        so a change for tomorrow is seen before the evening reminder
 
 Only the groups in config "wa_groups" (exact WhatsApp title -> group name and
 mode, at most 10) are opened. "notices" groups (town, events) are read as text
@@ -36,11 +39,14 @@ TIME_LIMIT = 20 * 60     # seconds; groups not reached are read the next night
 MODES = ("photos", "notices")  # photos: photos + notices ("photos and notices" in the config); notices: text only, no media at all
 
 
-def group_list(cfg: dict) -> list[tuple[str, str, str]]:
+def group_list(cfg: dict, evening: bool = False) -> list[tuple[str, str, str]]:
     """(exact WhatsApp title, group name, mode) for at most MAX_GROUPS groups,
-    kids' groups (photos) first. A value is a group name or {"group", "mode"}."""
+    kids' groups (photos) first. A value is a group name or {"group", "mode", "evening"}.
+    With evening=True, only the groups marked for the evening read."""
     out = []
     for title, v in cfg.get("wa_groups", {}).items():
+        if evening and not (isinstance(v, dict) and v.get("evening") is True):
+            continue
         group, mode = (v, "photos") if isinstance(v, str) else (v.get("group", title), v.get("mode", "photos"))
         out.append((title, group, mode if mode in MODES else "notices"))
     out.sort(key=lambda g: g[2] != "photos")
@@ -309,11 +315,12 @@ def stop(wa, state: str, step: str) -> int:
     return 1
 
 
-def nightly(wa, cfg: dict, dry: bool = False) -> int:
-    groups = group_list(cfg)
+def nightly(wa, cfg: dict, dry: bool = False, evening: bool = False) -> int:
+    groups = group_list(cfg, evening)
     if not groups:
-        log("ERROR: no wa_groups in config")
+        log("ERROR: no evening groups in config" if evening else "ERROR: no wa_groups in config")
         return 1
+    fresh: list[tuple[str, int]] = []  # evening: (group, new messages), for one notification at the end
     if PAUSED.exists():
         log(f"WA: paused after a WhatsApp warning ({PAUSED}); nothing read. Remove it to resume: wa_run.py resume")
         return 0
@@ -345,7 +352,9 @@ def nightly(wa, cfg: dict, dry: bool = False) -> int:
                 continue
             r = process(group, rows, media_dir, tmp, cfg, mode)
             log(f"WA {slug(group)}: {r['messages']} new messages, {r['uploaded']} photos uploaded"
-                + (f", {r['pdfs']} PDFs for Morning" if r.get("pdfs") else ""))
+                + (f", {r['pdfs']} PDFs for Morning" if r.get("pdfs") else "") + (" (evening)" if evening else ""))
+            if evening and r["messages"]:
+                fresh.append((group, r["messages"]))
             s = wa.ready_state()
             if s != "ready":
                 return stop(wa, s, f"after {slug(group)}")
@@ -366,7 +375,15 @@ def nightly(wa, cfg: dict, dry: bool = False) -> int:
             log(f"ERROR WA {slug(group)}: {e}")
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+    if fresh:  # names and counts only: the messages are data, read later with the person
+        notify(evening_note(fresh))
     return 1 if failed else 0
+
+
+def evening_note(fresh: list[tuple[str, int]]) -> str:
+    """The evening notification: which groups have new messages, never what they say."""
+    parts = [f"{n} new in {g}" for g, n in fresh]
+    return "Evening read: " + ", ".join(parts) + ". Ask Claude: is tomorrow's reminder right?"
 
 
 def check_titles(wa, cfg: dict) -> int:
@@ -398,6 +415,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="read the listed WhatsApp groups in WhatsApp Web")
     ap.add_argument("cmd", nargs="?", default="run", choices=["run", "link", "check-titles", "resume"])
     ap.add_argument("--dry", action="store_true", help="read and count only; nothing is kept or uploaded")
+    ap.add_argument("--evening", action="store_true",
+                    help="the evening read: only groups marked 'evening: yes', no browser window")
     a = ap.parse_args()
     if a.cmd == "run":
         import settings
@@ -409,6 +428,9 @@ def main() -> int:
             print("WAS_PAUSED: " + PAUSED.read_text().strip())
             PAUSED.unlink()
         print("RESUMED")
+        return 0
+    if a.evening and (cfg.get("evening_read") or "off") == "off":
+        log("WA: evening read is off in the config; nothing read")
         return 0
     from wa_browser import WA
     lock = open(tempfile.gettempdir() + "/group-digest-wa.lock", "w")
@@ -430,12 +452,14 @@ def main() -> int:
             return 0 if s == "ready" else 1
         finally:
             wa.close()
-    wa = WA([g[0] for g in group_list(cfg)], headless=cfg.get("wa_headless") == "yes")
+    # the evening read never opens a window: it runs while the person may be working at the Mac
+    wa = WA([g[0] for g in group_list(cfg, a.evening)],
+            headless=a.evening or cfg.get("wa_headless") == "yes")
     try:
         wa.launch()
         if a.cmd == "check-titles":
             return check_titles(wa, cfg)
-        return nightly(wa, cfg, a.dry)
+        return nightly(wa, cfg, a.dry, a.evening)
     except Exception as e:  # noqa: BLE001
         log(f"ERROR WA: {e}")
         return 1
