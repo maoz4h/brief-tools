@@ -22,7 +22,31 @@ run "two no's: stopped"           none  "Feature news: stopped"
 run "yes, features left"          offer "Feature news: yes
 Features offered: installed-note, remember"
 run "yes, all offered"            none  "Feature news: yes
-Features offered: build-loop, installed-note, remember, no-worse, house-rules, settings, worth-it-recall, tools-generated, keep-moving, brief-learn, options"
+Features offered: build-loop, installed-note, remember, no-worse, house-rules, settings, worth-it-recall, tools-generated, keep-moving, brief-learn, options, guide"
+printf '%s\n' "Tips: off" > "$B/tips.md"
+run "tips stopped: no news"       none  "Feature news: yes"
+printf '%s\n' "- 2026-12-02 · hq/Meeting prep · ab12cd34 · fits · offered" > "$B/tips.md"
+run "a tip was offered today"     none  "Feature news: yes"
+printf '%s\n' "- 2026-12-01 · hq/Meeting prep · ab12cd34 · fits · offered" > "$B/tips.md"
+run "a tip was offered yesterday" offer "Feature news: yes"
+printf '%s\n' "- 2026-11-01 · brief/build-loop · ab12cd34 · fits · no" > "$B/tips.md"
+run "refused as a tip: next one"  offer "Feature news: yes"
+case "$out" in *"features.md: installed-note."*) echo "ok   skips the refused one";; *) echo "FAIL offered a refused feature"; fail=1;; esac
+rm "$B/tips.md"
+# The command the news hands over works as printed, also with a space in the Brief's path.
+B2="$T/my brief"; cp -R "$B" "$B2"; printf 'Feature news: yes\n' > "$B2/.brief-tools.md"; rm -f "$B2/.onboarding.md"
+cmd="$(cd "$B2" && printf '{"source":"startup"}' | BRIEF_DIR="$B2" BRIEF_TODAY=2026-12-02 bash "$HOOK" | python3 -c '
+import re, sys
+raw = sys.stdin.read().replace("\\\"", "\"")
+m = re.search(r"python3 -I \"[^\"]+tips\.py\" .*?--answer offered", raw)
+print(m.group(0) if m else "")')"
+if [ -n "$cmd" ] && bash -c "$cmd" | grep -q recorded && [ -f "$B2/tips.md" ]; then echo "ok   news command with a space in the path"; else echo "FAIL news command with a space in the path: $cmd"; fail=1; fi
+# The commit it hands over works the first time, when neither file is in git yet.
+commit="$(cd "$B2" && rm -f tips.md && printf '{"source":"startup"}' | BRIEF_DIR="$B2" BRIEF_TODAY=2026-12-02 bash "$HOOK" | python3 -c '
+import re, sys
+m = re.search(r"\(it counts.*?\((git add [^)]*)\)", sys.stdin.read().replace("\\\"", "\""))
+print(m.group(1) if m else "")')"
+if [ -n "$commit" ] && (cd "$B2" && touch tips.md && git init -q . && git config user.name Dana && git config user.email dana@example.com && bash -c "$commit" >/dev/null && [ "$(git ls-files | wc -l | tr -d ' ')" = 2 ]); then echo "ok   first news commit"; else echo "FAIL first news commit: $commit"; fail=1; fi
 run "resume, not startup"         none  "" resume
 run "during onboarding"           none  "" startup "Setup: done
 Next lesson: 4"

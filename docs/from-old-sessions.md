@@ -344,6 +344,22 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: when a line isn't plainly one setting (a value that runs onto the next line, the same setting twice, a linked config folder), `set` refuses and the person changes it by hand.
 - Known and left: a setting written under its own `## Settings` heading reads as not set.
 
+## 2026-12-21 · brief 0.12.0: the guide (step 6c, branch brief-guide, on top of brief-options)
+- Asked for: Brief guides people without their asking, but doesn't nag. Three moments: when it fits, the first weeks, once a week.
+- Decision: the limits are code (`scripts/tips.py`), not a prompt: one offer a day, needs met, option off (never "unknown"), a no is final until the option's text or needs change, two unanswered offers count as a no, "later" waits 14 days, nothing during onboarding or after "stop the tips". Whether a tip fits is the model's call; it can only pick from what the code allows.
+- Decision: extends what was there. The monthly feature news in the SessionStart hook now shares the one-a-day limit and the stop; Morning gets the tip from a new Morning section of the brief plugin (`sections/morning.md`); better-use tips are lines in `habits.md`.
+- Decision: a new option counts as new only when its `since` is newer than the version noted in `tips.md` (`Versions seen`), so a first install doesn't announce everything.
+- Decision: the first weeks (42 days) start only when onboarding ends (`tips.py begin`). People who already have Brief get the when-it-fits and weekly tips, not the path.
+- Found on the way: `tools-map.md` lacked six published tools, and `/brief:add-tool` may only list tools in it. A test now compares it with the marketplace.
+- The code review found ten things, all fixed. The ones to remember: `next --moment morning` prints every candidate, since a short list let the same few that never fit block the rest; a `tips.md` that can't be read stops the tips instead of starting over; the news records its offer before making it; `seen` keeps the old version of a tool whose settings weren't given.
+- Not verified: how often a real session judges "this fits" well. Watch `tips.md` in the first two weeks: several "no" answers in a row mean the `fits` lines are too loose.
+
+## 2026-12-21 · brief 0.12.0: second review of the guide (branch brief-guide)
+- Decision: `feature/x`, `brief/x` and `habit/x` are one thing. A no to one is a no to all, and an option the monthly news offered before the guide existed isn't a tip as well (someone who onboarded with the guide still gets it: that line then only says what was taught).
+- Decision: someone who said no to the feature news twice gets no tips in Morning unless they say "start the tips". A tip about what just happened is still allowed.
+- Decision: no tips in a cloud chat, because it must not write `tips.md`.
+- Open, older than this: a Brief folder with a space in its path isn't found by the start hook outside that folder.
+
 ## 2026-12-21 · group-digest 1.2.1: reminders checked against their own day (branch digest-schedule-check)
 - Why: a schedule read with another PDF tool mixed the columns, and reminders carried another day's things. The skill already said to use the day file; an instruction wasn't enough, so code checks it now.
 - Decision: `schedule-done` reads the events back from the calendar. A check only before adding would miss an event written some other way.

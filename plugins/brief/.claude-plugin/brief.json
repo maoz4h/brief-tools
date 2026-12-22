@@ -28,9 +28,10 @@
     "tools.md, checks.md, .brief-tools.md, .onboarding.md, brief-rules.md",
     "config/brief.md (setup, remove, upgrade only)",
     "the global CLAUDE.md: one read line (onboard, on a yes)",
-    "brief-learn: checked facts and marks straight into the Brief (CONTEXT.md, tools.md, actions.md, projects/*.md), everything else in one proposals pull request, a run line in the log, a handled line at the end of each outbox file, and deletes the inbox files it processed"
+    "brief-learn: checked facts and marks straight into the Brief (CONTEXT.md, tools.md, actions.md, projects/*.md), everything else in one proposals pull request, a run line in the log, a handled line at the end of each outbox file, and deletes the inbox files it processed",
+    "tips.md: what the guide offered and what the person answered"
   ],
-  "morning": "none",
+  "morning": "sections/morning.md",
   "heartbeat": "heartbeat.md",
   "needs": [],
   "secrets": [],
