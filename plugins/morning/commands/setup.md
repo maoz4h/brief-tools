@@ -46,6 +46,7 @@ Work with me one short question per message, and end each with the choices in wo
       - Waiting PR first after: 3 days                       (optional, default 3)
       - Inbox follow-ups: all or marked                      (optional, default marked)
       - Cards: auto or off                                   (optional, default auto)
+      - Card language: one or source                         (optional, default one)
 
       ## Local sections
 
