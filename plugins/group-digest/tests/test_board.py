@@ -63,6 +63,19 @@ class Config(unittest.TestCase):
         self.assertEqual(notices.done([nid], "irrelevant"), 1)
         self.assertEqual(notices.reopen([nid]), 0, "an answered notice stays answered")
 
+    def test_a_safety_notice_or_one_asked_back_is_never_left_out(self):
+        notices.add_notices([{"type": "notice", "date": "2027-03-05", "group": "Class 2B", "text": "Known trip, bring a hat",
+                              "kind": "safety"},
+                             {"type": "notice", "date": "2027-03-06", "group": "Class 2B", "text": "Known play",
+                              "kind": "event"}])
+        ids = {it["text"]: it["id"] for it in notices.load()}
+        self.assertEqual(notices.done([ids["Known trip, bring a hat"]], "known"), 0)
+        play = ids["Known play"]
+        self.assertEqual(notices.done([play], "known"), 1)
+        self.assertEqual(notices.reopen([play]), 1)
+        self.assertEqual(notices.done([play], "known"), 0, "asked back stays shown")
+        self.assertEqual(notices.done([play], "seen"), 1, "the person can still answer it")
+
     def test_every_setting_the_script_reads_is_in_the_manifest(self):
         manifest = json.loads((Path(__file__).resolve().parents[1] / ".claude-plugin" / "brief.json").read_text("utf-8"))
         said = {o["setting"].lower() for o in manifest["options"]} | {s.lower() for s in manifest["settings"]}

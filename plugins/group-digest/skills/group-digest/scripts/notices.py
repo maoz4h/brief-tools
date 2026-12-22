@@ -210,6 +210,8 @@ def _done(ids: list[str], status: str) -> int:
     n = 0
     for it in items:
         if it["id"] in ids and it["status"] == "new":
+            if status == "known" and (it.get("kind") == "safety" or it.get("keep")):
+                continue  # a safety notice, or one the person asked back, is never left out
             it["status"] = status
             it["answered"] = datetime.now().isoformat(timespec="seconds")
             n += 1

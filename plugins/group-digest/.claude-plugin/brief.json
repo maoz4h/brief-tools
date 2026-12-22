@@ -71,6 +71,7 @@
       "fits": "they look for their child in every new album",
       "needs": [
         "mac",
+        "option:Board check",
         "option:Auto upload"
       ],
       "setting": "Album run",
@@ -109,6 +110,7 @@
       "does": "Leaves out a notice about something already in one of your calendars; you still see what's new about it.",
       "fits": "a notice repeated something already in their calendar",
       "needs": [
+        "mac",
         "calendar",
         "plugin:morning"
       ],

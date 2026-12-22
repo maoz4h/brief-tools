@@ -276,9 +276,10 @@ def config_settings(root):
     the lists its own helper checks."""
     found = set()
     setup = _config(os.path.join(root, "commands", "setup.md")) or ""
-    for indent, block in re.findall(r"^( {4,6})# [^\n]*config\n(.*?)(?=^ {0,3}\S|\Z)", setup, re.M | re.S):
-        body = re.sub("^" + indent, "", block, flags=re.M)
-        found |= {m[0] for m in _LINE.findall("\n" + top(body))}
+    for n in (6, 4):  # setup.md shows the config indented by six spaces, or by four
+        for block in re.findall(r"^ {%d}# [^\n]*config\n(.*?)(?=^ {0,%d}\S|\Z)" % (n, n - 1), setup, re.M | re.S):
+            body = re.sub(r"^ {%d}" % n, "", block, flags=re.M)
+            found |= {m[0] for m in _LINE.findall("\n" + top(body))}
     folder = os.path.join(root, "templates")
     for f in ("config.md", "config-%s.md" % os.path.basename(os.path.abspath(root))):
         text = _config(os.path.join(folder, f))

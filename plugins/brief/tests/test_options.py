@@ -325,6 +325,17 @@ class ThisRepo(unittest.TestCase):
                 with self.subTest(name):
                     self.assertTrue(options.config_settings(str(PLUGINS / name)))
 
+    def test_a_config_block_ends_at_its_own_indent(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "commands"))
+            with open(os.path.join(d, "commands", "setup.md"), "w") as f:
+                f.write("1. Write it:\n      # Dana's config\n      - Six: yes\n    - Not config: yes\n"
+                        "2. Or:\n    # Dana's other config\n    - Four: yes\nDone.\n")
+            found = options.config_settings(d)
+            self.assertIn("Six", found)
+            self.assertIn("Four", found)
+            self.assertNotIn("Not config", found)
+
     def test_waiting_plugins_still_wait(self):
         for name in WAITING:
             m = json.loads((PLUGINS / name / ".claude-plugin" / "brief.json").read_text())
