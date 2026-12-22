@@ -265,6 +265,23 @@ class ClickThrough(unittest.TestCase):
                          "Send"])
         self.assertIn("\u2014 Book fair, Friday 10:00 | Robot workshop, Saturday 09:00", r["sent"])
 
+    def test_a_ticked_option_shows_it_is_ticked(self):
+        # Clicking an option on a pick card showed nothing (2026-12-22): it must carry a check mark and a
+        # highlight set on the button itself, go back on a second click, and None must clear the ticks.
+        def picks(step):
+            return {b["text"]: (b["pressed"], b["bg"]) for b in step["buttons"] if b["pressed"] is not None}
+        on, off = ("true", "var(--bg-accent)"), ("false", "")
+        robot, fair = "Robot workshop, Saturday 09:00", "Book fair, Friday 10:00"
+        for top in ({}, {"dir": "rtl"}):
+            doc = m.load_cards(json.dumps(dict(json.loads(DANA), **top)))[0]
+            r = self.clicks(["<skip>", "<skip>", "Robot", "Book", "Robot", "None", "<back>"], doc=doc)
+            s = r["log"]
+            self.assertEqual(picks(s[3]), {"\u2713 " + robot: on, fair: off, "None": off}, top)
+            self.assertIn("Add selected (1)", s[3]["text"])
+            self.assertEqual(picks(s[4]), {"\u2713 " + robot: on, "\u2713 " + fair: on, "None": off}, top)
+            self.assertEqual(picks(s[5]), {robot: off, "\u2713 " + fair: on, "None": off}, top)
+            self.assertEqual(picks(s[7]), {robot: off, fair: off, "None": on}, top)
+
     def test_a_typed_reply_is_the_answer(self):
         r = self.clicks(["<type>Only if it ships by Friday", "Reply", "<skip>", "<skip>", "<skip>", "Send"])
         self.assertEqual(r["log"][2]["progress"], "1 of 4 answered")

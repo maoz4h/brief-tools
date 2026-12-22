@@ -44,6 +44,10 @@ jobs:
             exit 1
           fi
           changed=$(git diff --no-renames --name-only "$BEFORE" HEAD)
+          if git diff --no-renames --raw "$BEFORE" HEAD -- brief-copy | awk '{print $2}' | grep -qE '^(120000|160000)$'; then
+            echo "guard: a link or a submodule was pushed into brief-copy/. The Brief copy only ever writes plain files."
+            exit 1
+          fi
           if [ -n "$changed" ] && ! echo "$changed" | grep -qvE '^brief-copy/(CONTEXT|me|tools|actions)\.md$'; then
             echo "guard: only the Brief copy changed."
             exit 0

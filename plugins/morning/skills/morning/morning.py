@@ -783,7 +783,10 @@ WIDGET = """<h2 class="sr-only">Morning, one card at a time, with a Send answers
 var D=__DATA__,L=D.labels,C=D.cards,SKIP={},A=C.map(function(){return null}),T=C.map(function(){return []}),N=C.map(function(){return ""}),NOTE={},i=0;
 var $=function(id){return document.getElementById(id)};
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
-function btn(text,fn,pressed){var b=el("button",null,text);b.type="button";if(pressed!=null)b.setAttribute("aria-pressed",pressed?"true":"false");b.addEventListener("click",fn);return b}
+function paint(b,on){b.setAttribute("aria-pressed",on?"true":"false");b.style.background=on?"var(--bg-accent)":"";
+ b.style.color=on?"var(--text-accent)":"";b.style.borderColor=on?"var(--fill-accent)":"";b.style.fontWeight=on?"500":""}
+function btn(text,fn,pressed){var b=el("button",null,text);b.type="button";if(pressed!=null)paint(b,pressed);b.addEventListener("click",fn);return b}
+function tick(b,o,on){b.textContent=(on?"\u2713 ":"")+o;paint(b,on)}
 function done(){return A.filter(function(a){return a!==null&&a!==SKIP}).length}
 function nextOpen(from){for(var k=from;k<C.length;k++)if(A[k]===null)return k;return C.length}
 function answer(v){A[i]=v;i=nextOpen(i+1);draw()}
@@ -804,9 +807,12 @@ function draw(){
  if(c.context.length){var u=el("ul");c.context.forEach(function(x){u.appendChild(el("li",null,x))});card.appendChild(u)}
  if(c.links.length){var ls=el("div","links");c.links.forEach(function(l){if(!/^https?:\\/\\//.test(l.url))return;var a=el("a",null,l.label+" \u2197");a.setAttribute("href",l.url);a.setAttribute("target","_blank");a.setAttribute("rel","noopener noreferrer");ls.appendChild(a)});card.appendChild(ls)}
  var row=el("div","row");
- if(c.kind==="pick"){var sel=T[i];
-  c.options.forEach(function(o){var b=btn(o,function(){var k=sel.indexOf(o);if(k<0)sel.push(o);else sel.splice(k,1);b.setAttribute("aria-pressed",k<0?"true":"false")},sel.indexOf(o)>=0);row.appendChild(b)});
-  card.appendChild(row);row=el("div","row");row.appendChild(btn(L.add,function(){answer(c.options.filter(function(o){return sel.indexOf(o)>=0}))}));row.appendChild(btn(L.none,function(){answer([])}))}
+ if(c.kind==="pick"){var sel=T[i],add=btn(L.add,function(){answer(c.options.filter(function(o){return sel.indexOf(o)>=0}))}),
+  none=btn(L.none,function(){sel.length=0;answer([])},Array.isArray(A[i])&&!A[i].length);
+  function count(){add.textContent=sel.length?L.add+" ("+sel.length+")":L.add}
+  c.options.forEach(function(o){var b=btn(o,function(){var k=sel.indexOf(o);if(k<0)sel.push(o);else sel.splice(k,1);tick(b,o,k<0);
+   paint(none,false);count()});tick(b,o,sel.indexOf(o)>=0);row.appendChild(b)});
+  count();card.appendChild(row);row=el("div","row");row.appendChild(add);row.appendChild(none)}
  else c.answers.forEach(function(a){row.appendChild(btn(a,function(){answer(a)},A[i]===a?true:null))});
  card.appendChild(row);var k=i,nr=el("div","note"),inp=el("input"),err=el("div","err");inp.type="text";inp.value=N[k];
  inp.setAttribute("placeholder",L.type);inp.setAttribute("aria-label",L.type);inp.setAttribute("maxlength",String(__NOTEMAX__));

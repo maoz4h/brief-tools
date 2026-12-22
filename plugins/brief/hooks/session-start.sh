@@ -45,15 +45,18 @@ news_line() {
   offered="$(grep -m1 '^Features offered:' "$state" 2>/dev/null | sed 's/^Features offered:[[:space:]]*//')"
   days_since() { local a b; a="$(date -j -f %Y-%m-%d "$1" +%s 2>/dev/null || date -d "$1" +%s 2>/dev/null)"; b="$(date -j -f %Y-%m-%d "$today" +%s 2>/dev/null || date -d "$today" +%s 2>/dev/null)"; [ -n "$a" ] && [ -n "$b" ] && echo $(( (b - a) / 86400 )) || echo 0; }
   # The guide (0.12.0) and this news share one limit: one offer a day, and none after "stop the tips".
-  grep -Eqi '^Tips:[[:space:]]*off' "$HERE/tips.md" 2>/dev/null && return 0
-  grep -Eq "^- $today · .* · offered[[:space:]]*$" "$HERE/tips.md" 2>/dev/null && return 0
+  # tips.md lives in the plugin's data folder (0.12.1); a Brief from 0.12.0 may still have it, until the next write.
+  local tips="${CLAUDE_PLUGIN_DATA:-}/tips.md" data_arg=""
+  if [ -n "${CLAUDE_PLUGIN_DATA:-}" ]; then data_arg=" --data \"$CLAUDE_PLUGIN_DATA\""; [ -f "$tips" ] || tips="$HERE/tips.md"; else tips="$HERE/tips.md"; fi
+  grep -Eqi '^Tips:[[:space:]]*off' "$tips" 2>/dev/null && return 0
+  grep -Eq "^- $today · .* · offered[[:space:]]*$" "$tips" 2>/dev/null && return 0
   case "$news" in
     yes)
       for name in $(sed -n 's/^- \([a-z0-9-]*\) ·.*/\1/p' "$ROOT/features.md"); do
         # Already offered or answered as a tip, under any of its names: not again as news.
-        grep -Eqi "^- .* · (feature|brief|habit)/$name · " "$HERE/tips.md" 2>/dev/null && continue
+        grep -Eqi "^- .* · (feature|brief|habit)/$name · " "$tips" 2>/dev/null && continue
         case ", $offered," in *", $name,"*) ;; *)
-          printf '%s' "Feature news (Brief plugin): once in this chat, at a natural moment (not in the middle of a task), offer this one feature in one or two plain lines, from its line in $ROOT/features.md: $name. Just before offering it, run: python3 -I \"$ROOT/scripts/tips.py\" record --brief \"$HERE\" --tip feature/$name --moment news --answer offered (it counts as today's one tip). If that prints PROBLEM, offer nothing and change nothing else. Otherwise add $name to the \"Features offered:\" line in $state (create the line if missing) and commit only those two files (git add -- .brief-tools.md tips.md && git commit -m \"brief: feature news\" -- .brief-tools.md tips.md). Offer nothing else from that list in this chat."
+          printf '%s' "Feature news (Brief plugin): once in this chat, at a natural moment (not in the middle of a task), offer this one feature in one or two plain lines, from its line in $ROOT/features.md: $name. Just before offering it, run: python3 -I \"$ROOT/scripts/tips.py\" record --brief \"$HERE\"$data_arg --tip feature/$name --moment news --answer offered (it counts as today's one tip). If that prints PROBLEM, offer nothing and change nothing else. Otherwise add $name to the \"Features offered:\" line in $state (create the line if missing) and commit only that file (git add -- .brief-tools.md && git commit -m \"brief: feature news\" -- .brief-tools.md); tips.md is in the plugin's data folder, not the Brief. Offer nothing else from that list in this chat."
           return 0;;
         esac
       done;;
