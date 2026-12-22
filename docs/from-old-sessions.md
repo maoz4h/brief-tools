@@ -381,3 +381,8 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: drafts exist only in Promised updates, one per thread. When the connector can't make drafts, the text comes in the chat.
 - The list of today's meetings is part of hq, not of morning, because the prep before a call and the coaching notes are already there.
 - To move an older setup onto it: turn the options on, copy open promises from the queue into `promises.md`, then delete the matching local steps and local sections.
+
+## 2026-12-22 · hq 1.3.0: last review before the pull request (branch hq-addons)
+- Decision: HQ never writes into a project's repo. What a finished session knew goes into the Brief (the project file, or a Proposed item in queue.md) before it is archived.
+- Decision: a promise put off ("need until the 10th") moves to its new time, and the mail that put it off doesn't count as the update.
+- Decision: "later today" written after 17:00 is due the next day. A promise found late stays late.
