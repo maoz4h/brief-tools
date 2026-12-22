@@ -388,5 +388,94 @@ class TestCheckTitles(unittest.TestCase):
         self.assertIn("MISSING", out)
 
 
+
+
+class TestEvening(unittest.TestCase):
+    setUp = TestNightly.setUp
+
+    CFG = {"wa_groups": {"גן": {"group": "Kids", "mode": "photos"},
+                         "כיתה": {"group": "Class", "mode": "notices", "evening": True}},
+           "evening_read": "19:30"}
+
+    def test_reads_only_marked_groups_and_notifies_names_and_counts_only(self):
+        wa = FakeWA(groups={"גן": ROWS, "כיתה": ROWS})
+        self.assertEqual(wa_run.nightly(wa, self.CFG, evening=True), 0)
+        self.assertEqual(wa.opened, ["כיתה"])
+        self.assertEqual(len(self.notified), 1)
+        note = self.notified[0]
+        self.assertIn("Class", note)
+        self.assertIn("tomorrow's reminder", note)
+        self.assertNotIn("כובע", note)      # never what the messages say
+
+    def test_night_read_still_reads_every_group_and_does_not_notify(self):
+        wa = FakeWA(groups={"גן": ROWS, "כיתה": ROWS})
+        wa_run.nightly(wa, self.CFG)
+        self.assertEqual(sorted(wa.opened), sorted(["גן", "כיתה"]))
+        self.assertEqual(self.notified, [])
+
+    def test_no_marked_group_reads_nothing(self):
+        wa = FakeWA(groups={"גן": ROWS})
+        self.assertEqual(wa_run.nightly(wa, {"wa_groups": {"גן": "G"}}, evening=True), 1)
+        self.assertEqual(wa.opened, [])
+
+    def test_paused_after_a_warning_stays_paused_in_the_evening(self):
+        wa_run.PAUSED.parent.mkdir(parents=True, exist_ok=True)
+        wa_run.PAUSED.write_text("warning")
+        wa = FakeWA(groups={"כיתה": ROWS})
+        self.assertEqual(wa_run.nightly(wa, self.CFG, evening=True), 0)
+        self.assertEqual(wa.opened, [])
+
+    def test_stop_midway_still_notifies_what_was_read(self):
+        wa = FakeWA(groups={"כיתה": ROWS}, later_state="logged out")
+        wa_run.nightly(wa, self.CFG, evening=True)
+        self.assertEqual(len([n for n in self.notified if "Evening read" in n]), 1)
+
+    def test_main_evening_opens_no_window_and_respects_off(self):
+        import wa_browser
+        import housekeeping
+        seen = []
+
+        class FakeBrowser:
+            def __init__(self, titles, headless=False, **kw):
+                seen.append((titles, headless))
+
+            def launch(self):
+                pass
+
+            def close(self):
+                pass
+
+        old = (wa_browser.WA, housekeeping.run, wa_run.CONFIG, wa_run.nightly, sys.argv, wa_run.time.sleep, wa_run.check_titles, wa_run.LOCK)
+        try:
+            wa_browser.WA = FakeBrowser
+            housekeeping.run = lambda *a, **k: None
+            wa_run.time.sleep = lambda s: None
+            wa_run.nightly = lambda wa, cfg, dry=False, evening=False: 0
+            cfgfile = self.t / "config.json"
+            wa_run.LOCK = self.t / "test.lock"
+            wa_run.CONFIG = cfgfile
+            for state, expect in (("19:30", [(["כיתה"], True)]), ("off", [])):
+                seen.clear()
+                cfgfile.write_text(json.dumps({**self.CFG, "evening_read": state}))
+                sys.argv = ["wa_run.py", "check-titles", "--evening"]
+                if state == "off":
+                    sys.argv = ["wa_run.py", "run", "--evening"]
+                    import settings
+                    s_old = (settings.secure_log, settings.sync_if_changed)
+                    settings.secure_log = lambda *a: None
+                    settings.sync_if_changed = lambda *a: "unchanged"
+                    try:
+                        self.assertEqual(wa_run.main(), 0)
+                    finally:
+                        settings.secure_log, settings.sync_if_changed = s_old
+                else:
+                    wa_run.check_titles = lambda wa, cfg: 0
+                    self.assertEqual(wa_run.main(), 0)
+                self.assertEqual(seen, expect, state)
+        finally:
+            (wa_browser.WA, housekeeping.run, wa_run.CONFIG, wa_run.nightly, sys.argv, wa_run.time.sleep,
+             wa_run.check_titles, wa_run.LOCK) = old
+
+
 if __name__ == "__main__":
     unittest.main()

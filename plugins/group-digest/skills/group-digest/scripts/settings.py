@@ -175,6 +175,7 @@ TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 KEYS = {
     "time zone": "time_zone", "calendar": "calendar_id",
     "reminder time": "reminder_time", "album run": "album_run", "night read": "night_read",
+    "evening read": "evening_read",
     "night window": "night_window", "wake time": "wake_time", "auto upload": "auto_upload",
     "learn deletions": "learn_deletions", "board": "board", "board group": "board_group",
     "board check": "board_check",
@@ -239,7 +240,7 @@ def parse_config(text: str) -> dict:
 
 def problems(cfg: dict) -> list[str]:
     bad = []
-    for k in ("reminder_time", "album_run", "night_read", "wake_time", "board_check"):
+    for k in ("reminder_time", "album_run", "night_read", "evening_read", "wake_time", "board_check"):
         v = cfg.get(k)
         if v and v != "off" and not TIME.match(v):
             bad.append(f"{k.replace('_', ' ')} must be HH:MM or off")
@@ -274,7 +275,15 @@ def problems(cfg: dict) -> list[str]:
     wa = [g for g in groups if g.get("whatsapp")]
     if len(wa) > MAX_GROUPS:
         bad.append(f"at most {MAX_GROUPS} groups can be read in WhatsApp Web")
+    evening = [g for g in groups if g.get("evening", "no") == "yes"]
+    if cfg.get("evening_read", "off") != "off":
+        if not evening:
+            bad.append("evening read needs at least one group marked 'evening: yes'")
+        if not all(g.get("whatsapp") for g in evening):
+            bad.append("a group marked 'evening: yes' needs its 'whatsapp' title")
     for g in groups:
+        if g.get("evening") and g["evening"] not in ("yes", "no"):
+            bad.append(f"group {g['name']}: evening must be yes or no")
         if not g["name"]:
             bad.append("a group has no name")
         if g.get("mode", "photos") not in MODES:
@@ -307,11 +316,14 @@ def to_local(cfg: dict, local: dict) -> dict:
             out["albums"][s] = g["album"]
         if g.get("whatsapp"):
             out["wa_groups"][g["whatsapp"]] = {"group": g["name"], "mode": g.get("mode", "photos")}
+            if g.get("evening") == "yes":
+                out["wa_groups"][g["whatsapp"]]["evening"] = True
     for k in ("time_zone", "calendar_id", "reminder_time", "auto_upload", "learn_deletions", "board",
               "board_group", "photos", "photos_folder"):
         if cfg.get(k):  # the Brief wins when it says something; otherwise what the Mac has stays
             out[k] = cfg[k]
     out["board_check"] = cfg.get("board_check") or "off"  # no line means off, also after it was on
+    out["evening_read"] = cfg.get("evening_read") or "off"  # the same: off unless the Brief turns it on
     return out
 
 
