@@ -398,3 +398,10 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: the guard workflow passes a push that touches only the four copied files in `brief-copy/`. The other choice, the Brief repo as a source of the cloud run, gives that run a repo it can push to. A run that changed the copy is caught by `brief-copy.sh`, which compares the folder with what it last wrote.
 - Limit: an events newsletter that lands after Morning shows in the next day's Morning, not the same afternoon; a heartbeat file may only report health.
 - job-scout and inbox-zero have a `heartbeat.md` now, so hq checks them once updated.
+
+## 2026-12-22 · scout-addons: review after hq 1.3.0 was merged
+- The guard still passes a push that touches only brief-copy/, so the copy script is what catches a change the cloud run made there. On a change it now leaves `copy-problem` (time and commit) and doesn't touch `copy-last-ok`; heartbeat.md reports it once per commit. The guard now fails a link or submodule under brief-copy/.
+- Decision: Gap check builds its line from sender, subject and date only. It runs in a local Morning that may be able to send, on mail no inbox-zero run screened.
+- Decision: job-scout's `Quiet days` is off by default like every other option; the template and CHANGELOG say so.
+- Open: job-scout's setup finds its script's install path on each run, inbox-zero copies its script to ~/.local/share. Both work; pick one way later.
+- Open: plugins/brief/tests/test_hook_news.sh fails on main since brief 0.12.1 (it expects two files in the first news commit, 0.12.1 commits one). Not touched here.

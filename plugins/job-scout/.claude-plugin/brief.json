@@ -196,8 +196,8 @@
         "plugin:morning"
       ],
       "setting": "Quiet days",
-      "default": "on",
-      "how": "say you want the quiet day line back in job-scout.",
+      "default": "off",
+      "how": "say you want a line in Morning on days job-scout finds nothing.",
       "since": "0.7.0"
     },
     {

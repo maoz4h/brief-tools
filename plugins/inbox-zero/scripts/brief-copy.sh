@@ -4,7 +4,8 @@
 # write to.
 # Usage: brief-copy.sh <Brief folder> <inbox-zero data repo folder>
 # Uses its own clone in ~/.cache, never your working folder. Commits only brief-copy/, and only when it changed.
-# Prints one line. If brief-copy/ was changed by anything but this script, it says PROBLEM, and puts it back.
+# Prints one line. If brief-copy/ was changed by anything but this script, it says PROBLEM, puts it back, and leaves
+# the time and that commit in copy-problem, for the hq heartbeat.
 set -euo pipefail
 [ $# -eq 2 ] || { echo "usage: brief-copy.sh <Brief folder> <inbox-zero data repo folder>"; exit 2; }
 BRIEF="$1"; DATA="$2"
@@ -21,6 +22,7 @@ note=""
 now="$(git rev-parse -q --verify HEAD:brief-copy || true)"
 if [ -f "$STATE/copy-tree" ] && [ "$now" != "$(cat "$STATE/copy-tree")" ]; then
   note="PROBLEM: brief-copy/ was changed by something other than this copy; put back. See: git log -- brief-copy"
+  bad="$(git log -1 --format=%h -- brief-copy || true)"
 fi
 rm -rf brief-copy; mkdir brief-copy
 for f in CONTEXT.md me.md tools.md actions.md; do
@@ -35,6 +37,10 @@ else
   said="brief copy: updated"
 fi
 git rev-parse HEAD:brief-copy > "$STATE/copy-tree"
-date +%Y-%m-%dT%H:%M > "$STATE/copy-last-ok"  # read by heartbeat.md
+if [ -n "$note" ]; then
+  echo "$(date +%Y-%m-%dT%H:%M) ${bad:-unknown}" > "$STATE/copy-problem"  # read by heartbeat.md
+else
+  date +%Y-%m-%dT%H:%M > "$STATE/copy-last-ok"  # read by heartbeat.md
+fi
 echo "$said"
 [ -z "$note" ] || { echo "$note"; exit 1; }
