@@ -409,6 +409,13 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: Gap check builds its line from sender, subject and date only. It runs in a local Morning that may be able to send, on mail no inbox-zero run screened.
 - Decision: job-scout's `Quiet days` is off by default like every other option; the template and CHANGELOG say so.
 - Open: job-scout's setup finds its script's install path on each run, inbox-zero copies its script to ~/.local/share. Both work; pick one way later.
+- Open: plugins/brief/tests/test_hook_news.sh fails on main since brief 0.12.1 (it expects two files in the first news commit, 0.12.1 commits one). Not touched here.
+
+## 2026-12-22: group-digest 1.3.0 evening read
+- Decision (owner): public, off by default; built straight into group-digest as an option, no local version.
+- Decision: the evening read runs headless so no window appears while the person works; the early idea of skipping it during calls was dropped (no reliable way to see camera or mic use without new permissions, and headless needs no skip).
+- Open risk: headless Chrome is new for this job and WhatsApp Web has refused headless browsers before. Before turning it on, run `wa_run.py run --evening --dry` once by hand and check it reaches "ready".
+- It shares the night read's lock, pause file and per-group "read up to" files, so the night read carries on from where the evening stopped.
 - Fixed in brief 0.13.0 (care-addons): plugins/brief/tests/test_hook_news.sh failed on main since 0.12.1; it now expects only `.brief-tools.md` in the first news commit.
 
 ## 2026-12-21 · brief 0.13.0, quality 1.2.0, safety-net 1.1.3 (step 6c, branch care-addons)

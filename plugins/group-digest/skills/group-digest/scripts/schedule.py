@@ -17,6 +17,9 @@ Jobs (each "off" in the config skips it):
                         (only with a Board group and Auto upload: yes; otherwise there is nothing to run)
   Night read (HH:MM)    com.brief-tools.group-digest.whatsapp   scripts/wa_run.py after a random wait
                         of up to Night window hours
+  Evening read (HH:MM)  com.brief-tools.group-digest.evening    scripts/wa_run.py --evening, at that time
+                        with no random wait and no browser window; only the groups marked "evening: yes".
+                        Off unless the config sets it.
   Wake time (HH:MM)     not a launchd job: waking a sleeping Mac needs sudo, so the person runs the
                         printed pmset line in their own terminal.
   Board check (HH:MM)   not a launchd job either: it needs a browser, so setup makes a scheduled task in
@@ -36,7 +39,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import settings  # noqa: E402
 
 PREFIX = "com.brief-tools.group-digest."
-JOBS = {"albums": ("album_run", "run-albums.sh"), "whatsapp": ("night_read", "run-whatsapp.sh")}
+JOBS = {"albums": ("album_run", "run-albums.sh"), "whatsapp": ("night_read", "run-whatsapp.sh"),
+        "evening": ("evening_read", "run-evening.sh")}
 SOURCE = Path(__file__).resolve().parent.parent  # the skill folder: scripts/ and launchd/ (code only)
 
 
@@ -69,6 +73,11 @@ def album_run_ready(cfg: dict) -> bool:
     return bool(cfg.get("board_group")) and cfg.get("auto_upload") == "yes"
 
 
+def evening_ready(cfg: dict) -> bool:
+    """The evening read runs only when some WhatsApp group is marked for it."""
+    return any(g.get("evening") == "yes" and g.get("whatsapp") for g in cfg.get("groups", []))
+
+
 def plan(cfg: dict, data: Path) -> tuple[dict[Path, bytes], list[list[str]], str | None]:
     app = data / "app"
     files: dict[Path, bytes] = {}
@@ -76,7 +85,7 @@ def plan(cfg: dict, data: Path) -> tuple[dict[Path, bytes], list[list[str]], str
     uid = os.getuid()
     for job, (key, _) in JOBS.items():
         at = cfg.get(key) or "off"
-        if at == "off" or (job == "albums" and not album_run_ready(cfg)):
+        if at == "off" or (job == "albums" and not album_run_ready(cfg)) or (job == "evening" and not evening_ready(cfg)):
             continue
         p = agents_dir() / f"{PREFIX}{job}.plist"
         files[p] = plist_for(job, at, app, cfg.get("night_window") or "7")

@@ -53,6 +53,18 @@
       "since": "1.0.0"
     },
     {
+      "name": "Evening read",
+      "does": "A short read of the groups you mark, at a set evening time, so a change for tomorrow reaches you before the night.",
+      "fits": "a change for tomorrow came in the evening and they saw it too late",
+      "needs": [
+        "mac"
+      ],
+      "setting": "Evening read",
+      "default": "off",
+      "how": "say \"/group-digest:setup\", give the time, and mark at least one group 'evening: yes'.",
+      "since": "1.3.0"
+    },
+    {
       "name": "Board check",
       "does": "A daily look at the kindergarten's Padlet board for new notices and albums.",
       "fits": "the kindergarten posts on a Padlet board",

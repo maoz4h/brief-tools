@@ -8,6 +8,12 @@ Morning can now leave out a notice about something that is already in your calen
 - A safety notice, or one you asked back, is never left out.
 - Its options are in the "what can I turn on?" list.
 
+## 2026-12-22 (1.3.0)
+An optional evening read: a quick look at chosen groups at a set time, so a change for tomorrow doesn't wait for the night.
+- Off by default. Turn it on with `- Evening read: 19:30` in `config/group-digest.md` and `| evening: yes` on each group to read then (a class's notices group, say), then rerun the night jobs install (`/group-digest:setup`, night jobs step).
+- It runs with no browser window, starts at the set time with no random wait, and reads only the marked groups. When one has new messages you get a notification with the group's name and the count, never the text; the messages wait for Morning, or you can ask Claude about them right away.
+- A WhatsApp warning pauses it like the night read, and it never changes your calendar by itself.
+
 ## 2026-12-21 (1.2.1)
 A reminder from the weekly schedule is now checked against its own day before it goes into your calendar, and again after.
 - An item that belongs to another day, or a notebook that was left out, stops the reminder until it's fixed. New commands: `schedule-check`, `schedule-tomorrow`; `schedule-done` now needs `--child`, `--reminders` and `--events` and reads the calendar back.
