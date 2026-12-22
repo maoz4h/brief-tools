@@ -387,3 +387,8 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: a promise moves to a new time only when the mail says it puts one off and the model copies that promise's exact words (`"puts off": "yes"`). Otherwise the same words or the same time in that thread is the same promise, as before. The mail that put it off doesn't count as the update.
 - Decision: "later today" in a mail sent after 17:00 is due the next day, judged by the mail's own time (`sent`), so a promise HQ finds late stays late.
 - Words from a mail reach hq.py only through a JSON file, also for `promise-set` (`--file` with `about`).
+
+## 2026-12-22 · brief 0.12.1: tips.md out of the Brief
+- Why: 0.12.0 wrote tips.md into the Brief from any chat, against the rule that only a chat working in the Brief changes it (the maintainer asked to fix it before installing 0.12.0).
+- tips.py takes --data; default $CLAUDE_PLUGIN_DATA, else worked out from the install path (plugins/cache/<mkt>/<plugin>/<ver> -> plugins/data/<plugin>-<mkt>), else the Brief (a checkout). An old Brief tips.md is read when the data one is missing; the first write lands in the data folder; the old file is never touched.
+- The start hook reads the data-folder tips.md, falling back to the Brief's; feature news commits only .brief-tools.md.

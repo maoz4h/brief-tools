@@ -1,5 +1,6 @@
 """tips.py: the guide's limits. One test per promise."""
 import json
+import os
 import re
 import subprocess
 import sys
@@ -40,8 +41,9 @@ class Guide(unittest.TestCase):
     def run_cli(self, *args, day="2027-03-01"):
         f = self.dir / "installed.json"
         f.write_text(json.dumps({"version": 2, "plugins": self.installed}))
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PLUGIN_DATA"}
         r = subprocess.run([sys.executable, "-I", str(ROOT / "scripts" / "tips.py"), *args, "--brief", str(self.brief),
-                            "--plugins", str(f), "--today", day], capture_output=True, text=True)
+                            "--plugins", str(f), "--today", day], capture_output=True, text=True, env=env)
         self.assertEqual(r.stderr, "")
         return r.stdout.strip()
 
@@ -273,6 +275,50 @@ class Guide(unittest.TestCase):
     def test_tips_are_only_lines_of_the_brief_folder(self):
         (self.brief / "CONTEXT.md").unlink()
         self.assertIn("no Brief", self.run_cli("stop"))
+
+
+class DataFolder(Guide):
+    """0.12.1: tips.md lives in the plugin's data folder, not the Brief: any chat may record a tip, and only a chat
+    working in the Brief may change the Brief."""
+
+    def setUp(self):
+        super().setUp()
+        self.data = self.dir / "data"
+
+    def test_a_tip_is_recorded_in_the_data_folder_not_the_brief(self):
+        self.assertEqual(self.run_cli("record", "--tip", "hq/Plain", "--moment", "fits", "--answer", "offered",
+                                      "--data", str(self.data)), "recorded")
+        self.assertIn("hq/Plain", (self.data / "tips.md").read_text())
+        self.assertFalse(self.file.exists())
+
+    def test_a_brief_from_0_12_0_is_read_once_and_left_alone(self):
+        self.file.write_text("# Tips\n\nTips: off\n")
+        self.assertTrue(self.run_cli("next", "--moment", "fits", "--have", "", "--data", str(self.data))
+                        .startswith("none:"))
+        self.assertEqual(self.run_cli("start", "--data", str(self.data)).split()[0] != "PROBLEM", True)
+        moved = (self.data / "tips.md").read_text()
+        self.assertIn("Tips:", moved)
+        self.assertEqual(self.file.read_text(), "# Tips\n\nTips: off\n")
+
+    def test_the_data_folder_comes_from_the_install(self):
+        old = tips.ROOT
+        self.addCleanup(setattr, tips, "ROOT", old)
+        os.environ.pop("CLAUDE_PLUGIN_DATA", None)
+        tips.ROOT = "/u/.claude/plugins/cache/brief-tools/brief/0.12.1"
+        self.assertEqual(tips.data_folder(), "/u/.claude/plugins/data/brief-brief-tools")
+        self.assertEqual(tips.data_folder("${CLAUDE_PLUGIN_DATA}"), "/u/.claude/plugins/data/brief-brief-tools")
+        self.assertEqual(tips.data_folder("/x/d"), "/x/d")
+        tips.ROOT = "/u/Dev/brief-tools/plugins/brief"
+        self.assertIsNone(tips.data_folder())
+
+    def test_a_symlinked_tips_file_is_refused(self):
+        self.data.mkdir()
+        (self.dir / "elsewhere.md").write_text("x")
+        (self.data / "tips.md").symlink_to(self.dir / "elsewhere.md")
+        out = self.run_cli("record", "--tip", "hq/Plain", "--moment", "fits", "--answer", "offered",
+                           "--data", str(self.data))
+        self.assertTrue(out.startswith("PROBLEM"))
+        self.assertEqual((self.dir / "elsewhere.md").read_text(), "x")
 
 
 class TheWords(unittest.TestCase):
