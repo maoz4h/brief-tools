@@ -5,9 +5,9 @@ argument-hint: "[stop | start]"
 
 # The guide
 
-It helps me use Brief better without my asking. One short line at the right moment, never a list and never a lecture. The limits are kept by `${CLAUDE_PLUGIN_ROOT}/scripts/tips.py` (`TIPS` below; run it with `python3 -I`): when it prints `none`, or a PROBLEM line, say nothing at all about tips, unless I asked for one.
+It helps me use Brief better without my asking. One short line at the right moment, never a list and never a lecture. The limits are kept by `${CLAUDE_PLUGIN_ROOT}/scripts/tips.py` (`TIPS` below; run it with `python3 -I`, and always add `--data "${CLAUDE_PLUGIN_DATA}"`): when it prints `none`, or a PROBLEM line, say nothing at all about tips, unless I asked for one.
 
-- "stop the tips" (or `$ARGUMENTS` is stop): `TIPS stop --brief <Brief>`, commit `tips.md`, and say in one line that they're off and "start the tips" brings them back. "start the tips": the same with `start`.
+- "stop the tips" (or `$ARGUMENTS` is stop): `TIPS stop --brief <Brief>` and say in one line that they're off and "start the tips" brings them back. "start the tips": the same with `start`.
 - If I ask for a tip myself, or run this command with no argument, use the "when it fits" steps with what this chat was about; when nothing comes back, say so and offer "what can I turn on?".
 
 ## Finding the tip
@@ -28,4 +28,4 @@ It helps me use Brief better without my asking. One short line at the right mome
 - Only my own words count. Record it: `TIPS record ... --answer yes`, `no` or `later`. No answer: record nothing; it may come back once, in two weeks.
 - **yes:** for an option, do section 3 of `/brief:options` for it; for a tool, `/brief:add-tool <name>`; for a habit, do it. Nothing turns on without this yes.
 - **no:** say "ok" and nothing more. It isn't offered again unless the option itself changes.
-- Commit only `tips.md` (`git -C "<Brief>" add -- tips.md && git -C "<Brief>" commit -m "brief: tips" -- tips.md`; the add is for the first time), and push if the Brief has a remote. It stays in my Brief; never send it, or anything about what I use, to anyone.
+- `tips.md` lives in this plugin's data folder on this computer, not in my Brief, so there is nothing to commit: any chat may record a tip, and only a chat working in the Brief may change the Brief; never send it, or anything about what I use, to anyone. A `tips.md` left in my Brief by 0.12.0 is read once and then no longer used; I may delete it.

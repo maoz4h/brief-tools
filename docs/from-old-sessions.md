@@ -374,3 +374,8 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: `Card language: one|source` is an optional morning config line (default one), format stays 1. With `source`, items that came in another language (group notices, town events, emails) keep it; Morning's own parts stay in Morning's language. Asked for by the maintainer 2026-12-22.
 - Each card may carry `"dir"` (ltr or rtl, whitelisted in load_cards); the widget sets it with setAttribute on the card and its summary row. Labels (Back, Skip...) stay in Morning's language; a card in another language gives its own button words.
 - Review and security review: no findings.
+
+## 2026-12-22 · brief 0.12.1: tips.md out of the Brief
+- Why: 0.12.0 wrote tips.md into the Brief from any chat, against the rule that only a chat working in the Brief changes it (the maintainer asked to fix it before installing 0.12.0).
+- tips.py takes --data; default $CLAUDE_PLUGIN_DATA, else worked out from the install path (plugins/cache/<mkt>/<plugin>/<ver> -> plugins/data/<plugin>-<mkt>), else the Brief (a checkout). An old Brief tips.md is read when the data one is missing; the first write lands in the data folder; the old file is never touched.
+- The start hook reads the data-folder tips.md, falling back to the Brief's; feature news commits only .brief-tools.md.
