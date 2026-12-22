@@ -19,7 +19,8 @@ import re
 import sys
 
 LANES = ("now", "next", "later")
-HEADING = re.compile(r"^#{1,6}\s+(.*)$")
+HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
+NOW_WORDS = ("in progress", "in-progress", "doing", "active", "started", "wip", "current")
 ITEM = re.compile(r"^\s{0,3}[-*]\s+(\[[ xX]\]\s+)?(.+)$")
 
 
@@ -57,11 +58,16 @@ def config(brief):
 
 
 def lane_of(word):
+    """The lane a heading or status names: its first lane word wins ("Later, not now" is Later)."""
     w = (word or "").strip().lower()
-    for lane in LANES + ("done",):
-        if w == lane or w.startswith(lane + " ") or re.search(r"\b" + lane + r"\b", w):
-            return lane
-    return None
+    if any(w.startswith(n) for n in NOW_WORDS):
+        return "now"
+    first = None
+    for lane in LANES + ("done", "shipped"):
+        m = re.search(r"\b" + lane + r"\b", w)
+        if m and (first is None or m.start() < first[0]):
+            first = (m.start(), "done" if lane == "shipped" else lane)
+    return first[1] if first else None
 
 
 def clean(text):
@@ -69,12 +75,16 @@ def clean(text):
 
 
 def from_markdown(text):
-    lanes, done, lane = {l: [] for l in LANES}, 0, None
+    lanes, done, lane, level = {l: [] for l in LANES}, 0, None, 0
     for line in text.splitlines():
         h = HEADING.match(line)
         if h:
-            lane = lane_of(h.group(1))
-            continue
+            depth, named = len(h.group(1)), lane_of(h.group(2))
+            if named:
+                lane, level = named, depth
+            elif depth <= level:
+                lane, level = None, 0   # a new section at the lane's level or above ends the lane
+            continue                     # a subheading inside a lane keeps it
         m = ITEM.match(line)
         if not m:
             continue
@@ -92,7 +102,7 @@ def from_json(data):
     if not isinstance(cards, list):
         raise ValueError("no cards")
     lanes, done = {l: [] for l in LANES}, 0
-    for c in sorted((c for c in cards if isinstance(c, dict)), key=lambda c: c.get("order", 0)):
+    for c in sorted((c for c in cards if isinstance(c, dict)), key=lambda c: (isinstance(c.get("order"), str), str(c.get("order", 0)).zfill(12))):
         lane = lane_of(str(c.get("column") or c.get("status") or ""))
         if lane == "done":
             done += 1

@@ -92,5 +92,19 @@ class Roadmap(unittest.TestCase):
         self.assertIn("no roadmaps listed", out)
 
 
+    def test_subheadings_stay_in_their_lane_and_the_first_lane_word_wins(self):
+        lanes, done = roadmap.from_markdown("## Now\n### Auth\n- login\n## Later, not now\n- dark mode\n"
+                                       "## Notes\n- not an item\n## Shipped\n- v1\n")
+        self.assertEqual(lanes["now"], ["login"])
+        self.assertEqual(lanes["later"], ["dark mode"])
+        self.assertEqual(done, 1)
+
+    def test_in_progress_counts_as_now_and_mixed_order_does_not_crash(self):
+        lanes, _ = roadmap.from_json({"cards": [{"title": "a", "status": "in progress", "order": 2},
+                                           {"title": "b", "column": "Next", "order": "1"},
+                                           {"title": "c", "status": "doing"}]})
+        self.assertEqual(sorted(lanes["now"]), ["a", "c"])
+        self.assertEqual(lanes["next"], ["b"])
+
 if __name__ == "__main__":
     unittest.main()

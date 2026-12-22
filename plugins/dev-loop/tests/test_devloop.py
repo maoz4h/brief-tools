@@ -115,6 +115,19 @@ class Scan(Base):
         self.assertEqual(code, 1)
         self.assertIn("gitleaks is not installed", out)
 
+    def test_a_binary_file_that_is_not_an_image_is_a_hit_unless_allowed(self):
+        (self.pub / "notes.md").write_bytes(b"kestrel\0")
+        code, out = self.scan()
+        self.assertEqual(code, 1)
+        self.assertIn("notes.md: a binary file", out)
+        with open(self.brief / "config" / "dev-loop-words.txt", "a") as f:
+            f.write("binary: *.md\n")
+        self.assertEqual(self.scan()[0], 0)
+
+    def test_utf16_text_is_read(self):
+        (self.pub / "export.txt").write_bytes("hello kestrel\n".encode("utf-16"))
+        self.assertIn("export.txt:1: private word", self.scan()[1])
+
     def test_no_config_or_nothing_to_look_for_cannot_run(self):
         (self.brief / "config" / "dev-loop-words.txt").write_text("# none yet\n")
         (self.brief / "config" / "dev-loop.md").write_text("- Private words: config/dev-loop-words.txt\n- Private data: none\n")
@@ -204,6 +217,64 @@ class Hook(Base):
         code, out = run("pre-push", "--brief", str(self.brief), stdin=f"refs/heads/x {'0' * 40} refs/heads/x {tip}\n")
         self.assertEqual(code, 0, "a deleted branch publishes nothing")
 
+    def test_a_commit_already_on_another_remote_still_counts(self):
+        subprocess.run(["git", "init", "-q", "--bare", str(self.dir / "mirror.git")], env=self.env, check=True)
+        self.git("remote", "add", "mirror", str(self.dir / "mirror.git"))
+        self.install()
+        self.commit("g.md", "kestrel\n")
+        subprocess.run(["git", "push", "-q", "--no-verify", "mirror", "main"], cwd=self.repo, env=self.env, check=True)
+        self.git("fetch", "-q", "mirror")
+        r = self.push()
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("g.md (commit", r.stdout + r.stderr)
+
+    def test_a_push_by_url_scans_only_what_the_remote_lacks(self):
+        self.commit("old.md", "kestrel\n")
+        subprocess.run(["git", "push", "-q", "--no-verify", "origin", "main"], cwd=self.repo, env=self.env, check=True)
+        url = self.git("remote", "get-url", "origin").strip()
+        self.git("update-ref", "-d", "refs/remotes/origin/main")
+        self.install()
+        self.commit("new.md", "fine\n")
+        r = subprocess.run(["git", "push", "-q", url, "main"], cwd=self.repo, capture_output=True, text=True,
+                           env=self.env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_a_file_added_in_a_merge_is_caught(self):
+        self.install()
+        self.git("checkout", "-qb", "side")
+        self.commit("side.md", "fine\n")
+        self.git("checkout", "-q", "main")
+        self.commit("main.md", "fine\n")
+        self.git("merge", "-q", "--no-commit", "side")
+        (self.repo / "evil.txt").write_text("kestrel\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "merge")
+        r = self.push()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("evil.txt", r.stdout + r.stderr)
+
+    def test_a_path_or_an_author_with_a_private_word_is_caught(self):
+        self.install()
+        (self.repo / "kestrel").mkdir()
+        self.commit("kestrel/x.md", "fine\n")
+        r = self.push()
+        self.assertIn("file names", r.stdout + r.stderr)
+        self.git("reset", "-q", "--hard", "origin/main")
+        (self.repo / "y.md").write_text("fine\n")
+        self.git("add", "-A")
+        self.git("-c", "user.email=dana@kestrel.example", "commit", "-qm", "y")
+        r = self.push()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("author", r.stdout + r.stderr)
+
+    def test_a_tag_message_is_caught(self):
+        self.install()
+        self.git("tag", "-a", "v1", "-m", "release for kestrel")
+        r = subprocess.run(["git", "push", "-q", "origin", "v1"], cwd=self.repo, capture_output=True, text=True,
+                           env=self.env)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("tag", r.stdout + r.stderr)
+
     def test_someone_elses_hook_or_hooks_path_is_left_alone(self):
         hook = self.repo / ".git" / "hooks" / "pre-push"
         hook.write_text("#!/bin/sh\nexit 0\n")
@@ -225,6 +296,14 @@ class Hook(Base):
         odd = self.dir / 'br"ief'
         os.rename(self.brief, odd)
         self.assertEqual(run("hook-install", str(self.repo), "--brief", str(odd))[0], 2)
+
+    def test_a_relative_brief_path_is_checked_as_a_whole(self):
+        odd = self.dir / "a$b"
+        odd.mkdir()
+        os.rename(self.brief, odd / "brief")
+        os.chdir(odd)
+        self.addCleanup(os.chdir, str(ROOT))
+        self.assertEqual(run("hook-install", str(self.repo), "--brief", "brief")[0], 2)
 
 
 if __name__ == "__main__":

@@ -17,6 +17,7 @@ Findings (they may name the personal detail) are printed here and logged only on
 """
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -101,23 +102,28 @@ def change_text(repo, pr):
     view = json.loads(gh("pr", "view", str(pr), "-R", repo, "--json", "title,body,headRefName,commits"))
     diff = gh("pr", "diff", str(pr), "-R", repo)
     # The model can't read a file git calls binary (one NUL byte is enough), so only images may be binary.
-    for m in re.finditer(r"(?m)^Binary files (?:a/\S+|/dev/null) and b/(\S+) differ$", diff):
-        if not m.group(1).lower().endswith(IMAGES):
-            raise RuntimeError(f"{m.group(1)} is binary, so the review can't read it; only images may be binary")
+    # Names may have spaces or come quoted ("b/\303\251.bin"), so read the line loosely and check its end.
+    for m in re.finditer(r"(?m)^Binary files (.*) differ$", diff):
+        name = m.group(1).rsplit(" and ", 1)[-1].strip().strip('"')
+        if name == "/dev/null":
+            continue  # a deleted binary file publishes nothing new
+        if not name.lower().endswith(IMAGES):
+            raise RuntimeError(f"{name} is binary, so the review can't read it; only images may be binary")
     msgs = "\n\n".join(f"commit {c['oid'][:7]}\n{c['messageHeadline']}\n{c.get('messageBody', '')}" for c in view["commits"])
     return (f"PR title: {view['title']}\nBranch: {view['headRefName']}\nPR body:\n{view['body']}\n\n"
             f"Commit messages:\n{msgs}\n\nDiff:\n{diff}")
 
 
 def review(text):
-    """One claude -p run per part: no tools, no MCP, no session saved, in an empty folder (no CLAUDE.md)."""
+    """One claude -p run per part: no tools, no MCP, no session saved, no user settings, hooks or plugins
+    (--setting-sources project, in an empty folder, so no CLAUDE.md of a project either)."""
     parts = [text[i:i + MAX_CHARS] for i in range(0, max(len(text), 1), MAX_CHARS)]
     findings, verdict = [], "pass"
     for n, part in enumerate(parts, 1):
         prompt = f"<change part=\"{n} of {len(parts)}\">\n{part}\n</change>\n\nReview this change."
         with tempfile.TemporaryDirectory() as empty:
             r = subprocess.run(
-                ["claude", "-p", "--tools", "", "--strict-mcp-config", "--no-session-persistence",
+                ["claude", "-p", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--setting-sources", "project",
                  "--output-format", "json", "--json-schema", json.dumps(SCHEMA), "--system-prompt", SYSTEM,
                  "--model", "opus"],
                 input=prompt, capture_output=True, text=True, cwd=empty, timeout=900)
@@ -140,11 +146,34 @@ def review(text):
     return verdict, findings
 
 
-def review_pr(repo, pr, sha, dry):
-    if not dry:
-        set_status(repo, sha, "pending", "model review running on the owner's computer")
+def logged(repo, pr, sha, digest):
+    """The verdict of an earlier real run on this exact change (same head, title, body and diff), or None.
+    A run that could not finish ("error") doesn't count, so the next run tries again."""
+    found = None
+    if os.path.exists(LOG):
+        with open(LOG, encoding="utf-8") as f:
+            for line in f:
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue
+                if (not e.get("dry") and e.get("repo") == repo and e.get("pr") == pr and e.get("sha") == sha
+                        and e.get("digest") == digest and e.get("verdict") in ("pass", "fail")):
+                    found = e["verdict"]
+    return found
+
+
+def review_pr(repo, pr, sha, dry, again=True):
+    """Review one PR. With again=False, a change already reviewed here (same head and same text) is skipped;
+    an edited title or body, or a run that couldn't finish, is reviewed again."""
     try:
-        verdict, findings = review(change_text(repo, pr))
+        text = change_text(repo, pr)
+        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        if not again and logged(repo, pr, sha, digest):
+            return logged(repo, pr, sha, digest) == "pass"
+        if not dry:
+            set_status(repo, sha, "pending", "model review running on the owner's computer")
+        verdict, findings = review(text)
     except (RuntimeError, ValueError, subprocess.TimeoutExpired) as e:
         print(f"{repo}#{pr} {sha[:7]}: the review could not run ({e}). Failing closed.")
         log({"repo": repo, "pr": pr, "sha": sha, "verdict": "error", "error": str(e)[:300], "dry": dry})
@@ -154,7 +183,7 @@ def review_pr(repo, pr, sha, dry):
     for f in findings:
         print(f"  PR #{pr} {f['file']}:{f['line']} ({f['kind']}): {f['why']}")
     print(f"{repo}#{pr} {sha[:7]}: model review {'clean' if verdict == 'pass' else 'FAILED, ' + str(len(findings)) + ' finding(s)'}")
-    log({"repo": repo, "pr": pr, "sha": sha, "verdict": verdict, "findings": findings, "dry": dry})
+    log({"repo": repo, "pr": pr, "sha": sha, "digest": digest, "verdict": verdict, "findings": findings, "dry": dry})
     # The branch may have moved while the review ran: set a verdict only on the commit that was reviewed.
     now = json.loads(gh("pr", "view", str(pr), "-R", repo, "--json", "headRefOid"))["headRefOid"]
     if now != sha:
@@ -256,10 +285,7 @@ def main(argv=None):
                     set_status(repo, sha, "failure", "pull requests from forks are not reviewed")
                 ok = False
                 continue
-            if not a.pr and any(s["context"] == CONTEXT and s["state"] in ("success", "failure")
-                                for s in statuses(repo, sha)):
-                continue
-            ok = review_pr(repo, pr, sha, a.dry_run) and ok
+            ok = review_pr(repo, pr, sha, a.dry_run, again=bool(a.pr)) and ok
     return 0 if ok else 1
 
 
