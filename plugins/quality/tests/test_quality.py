@@ -4,6 +4,7 @@ import datetime as dt
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -612,6 +613,65 @@ class RepoCheck(unittest.TestCase):
             text = CFG + "\n- Repo check: daily\n"
             self.assertEqual(q.result_path(brief, text, "repo-check", D(2026, 12, 17)),
                              os.path.join(brief, "docs", "quality", "repo-check", "2026-12-17.md"))
+
+
+class PublicRepos(unittest.TestCase):
+    """Optional: say when a repo is public and the person didn't list it as public on purpose."""
+    TEXT = CFG + "\n- Public repos: dana-example/kestrel-site\n"
+
+    def test_only_the_unlisted_public_one(self):
+        listed = ["Dana-Example/Kestrel-Site PUBLIC", "dana-example/notes PRIVATE", "dana-example/diary PUBLIC",
+                  "dana-example/team INTERNAL", ""]
+        self.assertEqual(q.open_repos(self.TEXT, listed), ["dana-example/diary"])
+        self.assertEqual(q.open_repos(CFG + "\n- Public repos: on\n", ["dana-example/a PUBLIC"]), ["dana-example/a"])
+
+    def test_the_options_command_turns_it_off_cleanly(self):
+        """Through the real "turn it off" command: the config stays valid and the check stops."""
+        with tempfile.TemporaryDirectory() as t:
+            os.mkdir(os.path.join(t, "config"))
+            cfg, plugins = os.path.join(t, "config", "quality.md"), os.path.join(t, "installed.json")
+            with open(cfg, "w", encoding="utf-8") as f:
+                f.write(CFG.replace("\n- ", "\n- Public repos: on\n- ", 1))
+            with open(plugins, "w", encoding="utf-8") as f:
+                json.dump({"plugins": {"quality@brief-tools": [{"installPath": os.path.join(PLUGINS, "quality")}]}}, f)
+
+            def options(*args):
+                r = subprocess.run([sys.executable, os.path.join(PLUGINS, "brief", "scripts", "options.py"), *args,
+                                    "--brief", t, "--plugins", plugins], capture_output=True, text=True)
+                return r.stdout + r.stderr
+            line = [x for x in options("list").splitlines() if "Repo public by mistake" in x]
+            self.assertEqual(len(line), 1)
+            self.assertIn("[on]", line[0])
+            options("set", "quality", "Repo public by mistake", "off")
+            with open(cfg, encoding="utf-8") as f:
+                text = f.read()
+        self.assertIn("- Public repos: off", text)
+        self.assertEqual(q.check(text), [])
+        self.assertIsNone(q.open_repos(text, ["dana-example/kestrel-site PUBLIC"]))
+        self.assertEqual(len(q.check(CFG + "\n- Public repos: none\n")), 1)
+
+    def test_off_without_the_line(self):
+        self.assertIsNone(q.open_repos(CFG, ["dana-example/diary PUBLIC"]))
+
+    def test_what_it_cannot_read_is_never_clean(self):
+        self.assertEqual(q.open_repos(self.TEXT, ["dana-example/notes", "dana-example/x SECRET", "<html> error"]),
+                         ["dana-example/notes", "dana-example/x", "unreadable line"])
+
+    def test_an_empty_list_is_a_problem_not_clean(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = os.path.join(t, "quality.md")
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(self.TEXT)
+            for given, code, said in (("\n", 2, "PROBLEM"), ("dana-example/notes PRIVATE\n", 0, "clean"),
+                                      ("dana-example/diary PUBLIC\n", 1, "OPEN dana-example/diary")):
+                r = subprocess.run([sys.executable, q.__file__, "public", "--config", p], input=given,
+                                   capture_output=True, text=True)
+                self.assertEqual(r.returncode, code, r.stdout)
+                self.assertIn(said, r.stdout)
+
+    def test_bad_values_are_named(self):
+        for line in ("- Public repos: my site", "- Auto facts: maybe", "- About me checklist: 1"):
+            self.assertEqual(len(q.check(CFG + "\n" + line + "\n")), 1, line)
 
 
 class Language(unittest.TestCase):

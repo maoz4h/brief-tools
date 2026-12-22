@@ -409,4 +409,14 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: Gap check builds its line from sender, subject and date only. It runs in a local Morning that may be able to send, on mail no inbox-zero run screened.
 - Decision: job-scout's `Quiet days` is off by default like every other option; the template and CHANGELOG say so.
 - Open: job-scout's setup finds its script's install path on each run, inbox-zero copies its script to ~/.local/share. Both work; pick one way later.
-- Open: plugins/brief/tests/test_hook_news.sh fails on main since brief 0.12.1 (it expects two files in the first news commit, 0.12.1 commits one). Not touched here.
+- Fixed in brief 0.13.0 (care-addons): plugins/brief/tests/test_hook_news.sh failed on main since 0.12.1; it now expects only `.brief-tools.md` in the first news commit.
+
+## 2026-12-21 · brief 0.13.0, quality 1.2.0, safety-net 1.1.3 (step 6c, branch care-addons)
+- Decision: "set it up like the maker's" is not a list of what one person uses. It is every tool and option that can work for this person, built from the manifests, so it never goes stale and tells nothing about anyone.
+- Decision: a proposals pull request is merged only on the person's typed answer. A private setup that merges sure items by itself keeps that rule in its own local section; it is not an option here, since the house rules say nothing merges without a yes.
+- Decision: `config/brief.md` can have optional lines (`OPTIONAL` in `config.py`), so a new option needs no format change.
+- Checked, nothing to add: safety-net's settings copy already holds the global CLAUDE.md, scheduled-task prompts, memory, skills, agents and commands. morning's heartbeat already offers a run when the computer slept through it.
+
+## 2026-12-22 · care-addons: review after the scouts were merged
+- Main (brief 0.12.1) merged in: Morning's tip keeps tips.md in the plugin data folder; care's Proposals and Weekly review parts stay around it. brief stays 0.13.0.
+- Review fixes, text only: Weekly review names CONTEXT.md; Auto facts reads the file on `Learn log:` and never calls a missing log ok; Public repos names any owner whose list couldn't be read, never clean.

@@ -2,6 +2,10 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-21
+The monthly portability drill now also looks for routines, connectors and scheduled tasks with no plan for moving them.
+- safety-net 1.1.3. It also names repos with a `CLAUDE.md` and no `AGENTS.md`.
+
 ## 2026-12-17 (1.1.1)
 safety-net 1.1.1: an older backup that still runs is no longer cleaned up with yours on the first run.
 - `Also forget tags` treats the old backup as stopped only once safety-net has 2 or more snapshots and the old one skipped at least 3 nights while safety-net ran. Until then its snapshots are all kept.

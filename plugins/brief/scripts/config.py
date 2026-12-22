@@ -43,6 +43,13 @@ FIELDS = {  # name: (allowed pattern, default)
     # The Brief file where the main chat logs what it built; brief-learn checks the Brief says it.
     "Push log": (r"none|" + _MDPATH, "none"),
 }
+# Settings a config may leave out: a missing line means off, so an older config stays valid as it is.
+OPTIONAL = {
+    # Morning shows brief-learn's open proposals pull request, numbered, and merges it on the person's answer.
+    "Proposals in Morning": (r"on|off", "off"),
+    # Once a week Morning lists the CONTEXT.md lines older than a week: keep or drop.
+    "Weekly review": (r"on|off", "off"),
+}
 FREE_TEXT = ("Brief inbox", "Inbox folder", "Outbox folder", "Learn log", "Learn signals only", "Learn skip", "Push log")  # kept as written, not lowercased
 HEADER = """# brief config
 
@@ -71,7 +78,7 @@ def parse(text):
             fmt = int(m.group(1))
             continue
         m = re.match(r"^-\s*([^:]+?):\s*(.*?)\s*$", line)
-        if m and m.group(1) in FIELDS:
+        if m and (m.group(1) in FIELDS or m.group(1) in OPTIONAL):
             values[m.group(1)] = m.group(2)
         elif line.startswith("- "):
             extra.append(line)
@@ -91,6 +98,9 @@ def upgrade(text, today):
         if name not in FREE_TEXT:
             v = v.lower()
         out[name] = v if re.fullmatch(pattern, v or "") else default
+    for name, (pattern, _) in OPTIONAL.items():
+        if re.fullmatch(pattern, values.get(name, "").strip().lower()):
+            out[name] = values[name].strip().lower()
     # 1 -> 2: brief-learn's fields are new; the defaults above keep it off until setup turns it on.
     # 2 -> 3: what brief-learn reads besides the inbox; the defaults read only Sources repos, and no push log.
     # Later formats add their steps here, each from the one before, so any old file reaches CURRENT.
@@ -113,6 +123,9 @@ def check(text):
         if name not in values:
             problems.append(f"missing '- {name}:'")
         elif not re.fullmatch(pattern, values[name]):
+            problems.append(f"'{name}: {values[name]}' is not allowed")
+    for name, (pattern, _) in OPTIONAL.items():
+        if name in values and not re.fullmatch(pattern, values[name]):
             problems.append(f"'{name}: {values[name]}' is not allowed")
     if SECRETISH.search(text):
         problems.append("something that looks like a key or token: remove it (secrets never go in config)")

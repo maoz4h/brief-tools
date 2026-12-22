@@ -82,6 +82,15 @@ class SavedFormats(unittest.TestCase):
         for line in ("- Learn: off", "- Inbox folder: inbox", "- Learn log: log.md", "- Outbox folder: outbox"):
             self.assertIn(line, out)
 
+    def test_optional_lines_may_be_missing_and_survive_an_upgrade(self):
+        base = config.upgrade("", TODAY)
+        self.assertNotIn("Weekly review", base)
+        out = config.upgrade(base.replace("- Push log: none\n", "- Push log: none\n- Weekly review: On\n- Proposals in Morning: maybe\n"), TODAY)
+        self.assertIn("- Weekly review: on\n", out)
+        self.assertNotIn("Proposals in Morning", out)
+        self.assertEqual(config.check(out), [])
+        self.assertEqual(len(config.check(out.replace("review: on", "review: monthly"))), 1)
+
     def test_missing_file_gets_defaults(self):
         out = config.upgrade("", TODAY)
         self.assertEqual(config.check(out), [])

@@ -17,6 +17,9 @@
   quality.py repos --config <config/quality.md>
         reads the person's repos on stdin ("owner/name" per line) and prints NEW (neither read nor skipped)
         and GONE (in the config, not in the list) lines, or "clean"
+  quality.py public --config <config/quality.md>
+        reads "owner/name PUBLIC|PRIVATE|INTERNAL" lines on stdin; prints OPEN for each public repo that isn't on
+        the config's optional Public repos line, or "clean"
   quality.py tools [--plugins <installed_plugins.json>]
         prints "<plugin> <brief.json> <heartbeat file or none>" for each installed plugin with a manifest
   quality.py settings --config <config/quality.md> --id <check>
@@ -48,7 +51,8 @@ REQUIRED = ["Results", "Repos", "Repo owners", "Blind sample size"] + \
 REPO_LISTS = {"blind-sample": "Blind sample repos", "coverage": "Coverage repos", "alignment": "Alignment repos",
               "repo-check": "Coverage repos"}
 OPTIONAL = ["Blind sample repos", "Coverage repos", "Alignment repos", "Repo check", "Language",
-            "Weekly check notify", "Ask fallback", "What's new to inbox"]
+            "Weekly check notify", "Ask fallback", "What's new to inbox", "Public repos", "Auto facts",
+            "About me checklist"]
 ALSO = [key + " language" for _, key in CHECKS]  # each check's own report language; the options check reads it
 NOTIFY = ("off", "push")
 DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
@@ -279,9 +283,14 @@ def check(text):
             problems.append("%s must be a language name, like English or Hebrew" % key)
     if field(text, "Weekly check notify") is not None and weekly_notify(text) not in NOTIFY:
         problems.append("Weekly check notify must be off or push")
-    v = field(text, "What's new to inbox")
-    if v is not None and v.strip().lower() not in ("yes", "no"):
-        problems.append("What's new to inbox must be yes or no")
+    for key in ("What's new to inbox", "Auto facts", "About me checklist"):
+        v = field(text, key)
+        if v is not None and v.strip().lower() not in ("yes", "no"):
+            problems.append("%s must be yes or no" % key)
+    public = (field(text, "Public repos") or "off").strip()
+    for r in [] if public.lower() in ("on", "off") else repo_list(public) or [public]:
+        if not REPO.fullmatch(r):
+            problems.append("Public repos: '%s' is not owner/repo, on (none should be public) or off" % r)
     for f in ask_fallback(text):
         if _brief_rel(f) is None:
             problems.append("Ask fallback: '%s' must be a file inside the Brief, like queue.md" % f)
@@ -420,6 +429,25 @@ def repos_report(text, listed):
     gone = sorted(r for r in all_repos(text) + list(skip_repos(text))
                   if r.lower() not in have and r.split("/")[0].lower() in owners)
     return new, gone
+
+
+def open_repos(text, listed):
+    """Public repos that aren't on the 'Public repos' line ('on' means none should be public); None when it is off or
+    missing. A line that can't
+    be read counts as open: a check about privacy never passes on what it didn't understand."""
+    raw = (field(text, "Public repos") or "off").strip()
+    if raw.lower() == "off":
+        return None
+    meant = set() if raw.lower() == "on" else {r.lower() for r in repo_list(raw)}
+    out = []
+    for line in listed:
+        parts = line.split()
+        if not parts:
+            continue
+        name = parts[0] if REPO.fullmatch(parts[0]) else "unreadable line"
+        if name.lower() not in meant and (len(parts) != 2 or parts[1].upper() not in ("PRIVATE", "INTERNAL")):
+            out.append(name)
+    return sorted(set(out))
 
 
 def installed_tools(plugins_text):
@@ -570,6 +598,14 @@ def main(argv, stdin=None):
         if not new and not gone:
             print("clean")
         return 1 if new or gone else 0
+    if cmd == "public" and _opt(argv, "--config"):
+        listed = [l for l in stdin.read().splitlines() if l.strip()]
+        found = open_repos(_read(_opt(argv, "--config")), listed)
+        if found is not None and not listed:
+            print("PROBLEM: no repos listed; is gh signed in?")
+            return 2
+        print("off" if found is None else "\n".join("OPEN %s" % r for r in found) or "clean")
+        return 1 if found else 0
     if cmd == "settings" and _opt(argv, "--config") and _opt(argv, "--id"):
         text, cid = _read(_opt(argv, "--config")), _opt(argv, "--id")
         if cid not in {c for c, _, _ in all_checks(text) if c}:
@@ -582,7 +618,10 @@ def main(argv, stdin=None):
             print("notify: %s" % weekly_notify(text))
         if cid == "whats-new":
             print("inbox: %s" % ("yes" if whats_new_inbox(text) else "no"))
+        if cid == "coverage":
+            print("about me checklist: %s" % ((field(text, "About me checklist") or "no").strip().lower()))
         if cid == "blind-sample":
+            print("auto facts: %s" % ((field(text, "Auto facts") or "no").strip().lower()))
             print("ask fallback: %s" % (", ".join(ask_fallback(text)) or "none"))
         return 0
     if cmd == "ask" and _opt(argv, "--config") and _opt(argv, "--brief") and _opt(argv, "--pr"):
