@@ -1,0 +1,70 @@
+{
+  "name": "dev-loop",
+  "interface": 2,
+  "summary": "Keeps what is yours out of the repos you make public, reviews each pull request for hints about your life, and puts every project's roadmap on one page.",
+  "runs": "both",
+  "schedule": "on every push to a repo you chose, and when you ask",
+  "reads": [
+    "config/dev-loop.md",
+    "your private words file and the private data files the config names (on this computer only)",
+    "the commits being pushed, in the repos you chose",
+    "pull requests of the repos on `Model review` (with gh)",
+    "the roadmap files listed under `## Roadmaps` (read only)"
+  ],
+  "writes": [
+    "config/dev-loop.md and the private words file (setup only)",
+    "a pre-push hook in each checkout on `Scan repos`, and a copy of the scan script in ~/.local/share/dev-loop",
+    "the commit status `model-review` on pull requests of the repos on `Model review`",
+    "~/.local/state/dev-loop/model-review.log (the findings, on this computer only)",
+    "the page on `Roadmap file` in the Brief"
+  ],
+  "morning": "none",
+  "heartbeat": "none",
+  "needs": [
+    "brief"
+  ],
+  "secrets": [],
+  "local_data": [
+    "the scan script copy and the model review log"
+  ],
+  "config_format": 1,
+  "sample": "sample.md",
+  "options": [
+    {
+      "name": "Leak scan before push",
+      "does": "Every push to a repo you chose is scanned first: your private words, lines copied from your private files, and secrets. A hit stops the push.",
+      "fits": "they make a repo public, or publish code from the same computer as their private notes",
+      "needs": [],
+      "setting": "Scan repos",
+      "default": "off",
+      "how": "say \"/dev-loop:setup\" and name the checkouts of your public repos.",
+      "since": "0.1.0"
+    },
+    {
+      "name": "Model review",
+      "does": "Claude reads each pull request of a public repo for hints about a real life that word lists miss, and sets a check you can make required.",
+      "fits": "they merge pull requests into a public repo",
+      "needs": [
+        "github"
+      ],
+      "setting": "Model review",
+      "default": "off",
+      "how": "say \"/dev-loop:setup\" and name the repos; then run /dev-loop:review after each push.",
+      "since": "0.1.0"
+    },
+    {
+      "name": "One roadmap",
+      "does": "One page in your Brief with the Now, Next and Later of every project's own roadmap.",
+      "fits": "they keep roadmaps in several repos and lose track of what's next",
+      "needs": [],
+      "setting": "Roadmap file",
+      "default": "off",
+      "how": "say \"/dev-loop:setup\" and list where each roadmap lives.",
+      "since": "0.1.0"
+    }
+  ],
+  "settings": [
+    "Private words",
+    "Private data"
+  ]
+}

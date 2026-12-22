@@ -438,3 +438,10 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Known events needs `mac`; Album run needs `option:Board check`.
 - options.py's config read is per indent (six, then four), so brief goes to 0.13.1 (0.13.0 was already merged). The old version didn't miscount either; the new test pins it down.
 - Removed a duplicate Brief 0.11.0 line from the root CHANGELOG, left by an earlier merge.
+
+## 2026-12-22 · dev-loop 0.1.0 (single-source step 4, branch dev-loop)
+- What it is: the maintainer's publish tooling made general. The leak scan is the private template-leak-scan with the word list, the data files and the allowed text moved into the person's Brief (`config/dev-loop-words.txt`, `Private data:`); the model review is brief-tools-model-review.py with the repos on `Model review:`; the roadmap page is super-roadmap.py reading any Markdown (Now/Next/Later/Done headings) or roadmap.json.
+- Decision: the pre-push hook scans every new commit's changed files as they were in that commit, and the commit messages, because the whole history is published; the private scan read only the tip.
+- Decision: no gitleaks means a failed scan, so nothing goes out unchecked; setup says how to install it.
+- Decision: the hook calls a copy of the script in ~/.local/share/dev-loop (setup copies it), so a plugin update with a new install path doesn't break it; a missing copy makes the push fail, not pass.
+- Left out on purpose: repo coverage (quality's Repo check does it since quality 1.2.0) and the hashed word list of brief-tools' own leak gate (that is this repo's CI, not a user tool). The maintainer's Mac keeps its private scripts until a switch to dev-loop passes its checks.md line.

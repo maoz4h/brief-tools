@@ -51,6 +51,18 @@ window.TOOLS = [
   ]
  },
  {
+  "plugin": "dev-loop",
+  "icon": "🔒",
+  "en": [
+   "Publish code, not your life",
+   "Before you push to a public repo, your own private words, files and secrets are checked. Each pull request gets a second read by Claude."
+  ],
+  "he": [
+   "מפרסמים קוד, לא את החיים",
+   "לפני כל דחיפה לריפו ציבורי, נבדקות המילים הפרטיות שלך, הקבצים שלך והסודות. כל בקשת מיזוג מקבלת עוד קריאה של Claude."
+  ]
+ },
+ {
   "plugin": "worth-it",
   "icon": "🎯",
   "en": [

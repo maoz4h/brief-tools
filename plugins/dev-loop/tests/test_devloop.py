@@ -1,0 +1,231 @@
+"""devloop.py: the leak scan, the pre-push hook and its install. Made-up persona Dana only."""
+import argparse
+import io
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import devloop  # noqa: E402
+
+DATA_LINE = "Dana walks to the Kestrel office on Herzl street every Tuesday at 08:10"
+
+
+def run(*argv, stdin=None):
+    out = io.StringIO()
+    with redirect_stdout(out):
+        if argv[0] == "pre-push":
+            a = argparse.Namespace(brief=argv[-1])
+            code = devloop.cmd_pre_push(a, io.StringIO(stdin or ""))
+        else:
+            code = devloop.main(list(argv))
+    return code, out.getvalue()
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.dir = Path(t.name)
+        self.brief = self.dir / "brief"
+        (self.brief / "config").mkdir(parents=True)
+        (self.brief / "config" / "dev-loop.md").write_text(
+            "# dev-loop config\n\nFormat: 1\nUpdated: 2027-03-01\n\n"
+            "- Private words: config/dev-loop-words.txt\n- Private data: me.md, projects/*.md\n")
+        (self.brief / "config" / "dev-loop-words.txt").write_text(
+            "# Dana's words\nkestrel\n050-?1234567\nallow: kestrel-example\n")
+        (self.brief / "me.md").write_text("# Me\n" + DATA_LINE + "\nshort line\n")
+        (self.brief / "projects").mkdir()
+        (self.brief / "projects" / "garden.md").write_text("A plan for the garden that is longer than forty characters.\n")
+        self.gl = self.dir / "gitleaks"
+        self.gl.write_text("#!/bin/sh\nexit 0\n")
+        self.gl.chmod(0o755)
+        os.environ["DEVLOOP_GITLEAKS"] = str(self.gl)
+        self.addCleanup(os.environ.pop, "DEVLOOP_GITLEAKS", None)
+        self.pub = self.dir / "pub"
+        self.pub.mkdir()
+        (self.pub / "README.md").write_text("A tool for everyone. See kestrel-example for a demo.\n")
+
+    def scan(self):
+        return run("scan", str(self.pub), "--brief", str(self.brief))
+
+
+class Scan(Base):
+    def test_clean(self):
+        code, out = self.scan()
+        self.assertEqual(code, 0, out)
+        self.assertIn("leak scan: clean (1 files)", out)
+
+    def test_a_private_word_any_case(self):
+        (self.pub / "a.py").write_text("x = 1\n# made at KESTREL\n")
+        code, out = self.scan()
+        self.assertEqual(code, 1)
+        self.assertIn("a.py:2: private word", out)
+
+    def test_a_regex_word(self):
+        (self.pub / "b.md").write_text("call 0501234567\n")
+        self.assertIn("b.md:1: private word", self.scan()[1])
+
+    def test_an_allowed_span_is_not_a_hit_but_the_rest_of_the_line_is(self):
+        (self.pub / "c.md").write_text("kestrel-example only\nkestrel-example and kestrel\n")
+        code, out = self.scan()
+        self.assertNotIn("c.md:1:", out)
+        self.assertIn("c.md:2:", out)
+
+    def test_a_line_copied_from_private_data(self):
+        (self.pub / "d.md").write_text("intro\n\n  " + DATA_LINE + "  \n")
+        code, out = self.scan()
+        self.assertEqual(code, 1)
+        self.assertIn("d.md:3: a line from your private me.md", out)
+
+    def test_short_lines_are_not_compared(self):
+        (self.pub / "e.md").write_text("short line\n")
+        self.assertEqual(self.scan()[0], 0)
+
+    def test_a_private_file_name_outside_templates(self):
+        (self.pub / "me.md").write_text("generic\n")
+        (self.pub / "templates").mkdir()
+        (self.pub / "templates" / "garden.md").write_text("generic\n")
+        out = self.scan()[1]
+        self.assertIn("me.md: a file named like your private me.md", out)
+        self.assertNotIn("templates", out)
+
+    def test_binary_files_are_skipped_and_git_is_not_read(self):
+        (self.pub / "img.png").write_bytes(b"\x89PNG\0kestrel")
+        (self.pub / ".git").mkdir()
+        (self.pub / ".git" / "config").write_text("kestrel\n")
+        self.assertEqual(self.scan()[0], 0)
+
+    def test_a_secret_and_no_gitleaks(self):
+        self.gl.write_text("#!/bin/sh\necho 'File:        " + str(self.pub) + "/key.txt'\nexit 1\n")
+        out = self.scan()[1]
+        self.assertIn("secrets found by gitleaks in:", out)
+        os.environ["DEVLOOP_GITLEAKS"] = ""
+        path = os.environ.get("PATH")
+        os.environ["PATH"] = str(self.dir / "nothing")
+        try:
+            code, out = self.scan()
+        finally:
+            os.environ["PATH"] = path
+        self.assertEqual(code, 1)
+        self.assertIn("gitleaks is not installed", out)
+
+    def test_no_config_or_nothing_to_look_for_cannot_run(self):
+        (self.brief / "config" / "dev-loop-words.txt").write_text("# none yet\n")
+        (self.brief / "config" / "dev-loop.md").write_text("- Private words: config/dev-loop-words.txt\n- Private data: none\n")
+        code, out = self.scan()
+        self.assertEqual(code, 2)
+        self.assertIn("nothing to look for", out)
+        (self.brief / "config" / "dev-loop.md").unlink()
+        self.assertEqual(self.scan()[0], 2)
+
+    def test_a_bad_regex_is_read_as_plain_words(self):
+        (self.brief / "config" / "dev-loop-words.txt").write_text("dana (home\n")
+        (self.pub / "f.md").write_text("dana (home office\n")
+        self.assertIn("f.md:1:", self.scan()[1])
+
+
+class Hook(Base):
+    def git(self, *args, cwd=None):
+        return subprocess.run(["git", *args], cwd=cwd or self.repo, capture_output=True, text=True,
+                              env=self.env, check=True).stdout
+
+    def setUp(self):
+        super().setUp()
+        self.env = dict(os.environ, HOME=str(self.dir), GIT_CONFIG_GLOBAL=str(self.dir / "gitconfig"),
+                        GIT_CONFIG_NOSYSTEM="1")
+        (self.dir / "gitconfig").write_text("[user]\n name = Dana\n email = dana@example.com\n"
+                                            "[init]\n defaultBranch = main\n")
+        subprocess.run(["git", "init", "-q", "--bare", str(self.dir / "origin.git")], env=self.env, check=True)
+        subprocess.run(["git", "clone", "-q", str(self.dir / "origin.git"), str(self.dir / "repo")], env=self.env,
+                       check=True, capture_output=True)
+        self.repo = self.dir / "repo"
+        (self.repo / "README.md").write_text("hello\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "start")
+        self.git("push", "-q", "origin", "main")
+        self.home = os.environ.get("HOME")
+        os.environ["HOME"] = str(self.dir)
+        self.addCleanup(os.environ.__setitem__, "HOME", self.home)
+
+    def commit(self, name, text, msg="change"):
+        (self.repo / name).write_text(text)
+        self.git("add", "-A")
+        self.git("commit", "-qm", msg)
+
+    def push(self):
+        return subprocess.run(["git", "push", "-q", "origin", "main"], cwd=self.repo, capture_output=True, text=True,
+                              env=self.env)
+
+    def install(self):
+        code, out = run("hook-install", str(self.repo), "--brief", str(self.brief))
+        self.assertEqual(code, 0, out)
+
+    def test_the_hook_blocks_a_push_with_a_private_word_and_lets_a_clean_one_go(self):
+        self.install()
+        self.assertTrue((self.dir / ".local/share/dev-loop/devloop.py").is_file())
+        self.commit("a.md", "fine\n")
+        self.assertEqual(self.push().returncode, 0)
+        self.commit("b.md", "from kestrel\n")
+        r = self.push()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("b.md (commit", r.stdout + r.stderr)
+        self.assertIn("Nothing was pushed", r.stdout + r.stderr)
+
+    def test_a_word_removed_by_a_later_commit_is_still_caught(self):
+        self.install()
+        self.commit("c.md", "kestrel\n")
+        self.commit("c.md", "clean now\n")
+        self.assertNotEqual(self.push().returncode, 0)
+
+    def test_a_commit_message_is_scanned(self):
+        self.install()
+        self.commit("d.md", "fine\n", msg="notes from kestrel")
+        r = self.push()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("message", r.stdout + r.stderr)
+
+    def test_pre_push_reads_only_the_new_commits(self):
+        self.commit("e.md", "kestrel\n")
+        subprocess.run(["git", "push", "-q", "--no-verify", "origin", "main"], cwd=self.repo, env=self.env, check=True)
+        tip = self.git("rev-parse", "HEAD").strip()
+        self.commit("f.md", "fine\n")
+        new = self.git("rev-parse", "HEAD").strip()
+        os.chdir(self.repo)
+        self.addCleanup(os.chdir, str(ROOT))
+        code, out = run("pre-push", "--brief", str(self.brief),
+                        stdin=f"refs/heads/main {new} refs/heads/main {tip}\n")
+        self.assertEqual(code, 0, out)
+        code, out = run("pre-push", "--brief", str(self.brief), stdin=f"refs/heads/x {'0' * 40} refs/heads/x {tip}\n")
+        self.assertEqual(code, 0, "a deleted branch publishes nothing")
+
+    def test_someone_elses_hook_or_hooks_path_is_left_alone(self):
+        hook = self.repo / ".git" / "hooks" / "pre-push"
+        hook.write_text("#!/bin/sh\nexit 0\n")
+        code, out = run("hook-install", str(self.repo), "--brief", str(self.brief))
+        self.assertEqual(code, 2)
+        self.assertEqual(hook.read_text(), "#!/bin/sh\nexit 0\n")
+        hook.unlink()
+        self.git("config", "core.hooksPath", ".githooks")
+        code, out = run("hook-install", str(self.repo), "--brief", str(self.brief))
+        self.assertEqual(code, 2)
+        self.assertIn("core.hooksPath", out)
+
+    def test_hook_check(self):
+        self.assertEqual(run("hook-check", str(self.repo))[0], 1)
+        self.install()
+        self.assertEqual(run("hook-check", str(self.repo)), (0, "hook: on\n"))
+
+    def test_a_brief_path_with_a_quote_is_refused(self):
+        odd = self.dir / 'br"ief'
+        os.rename(self.brief, odd)
+        self.assertEqual(run("hook-install", str(self.repo), "--brief", str(odd))[0], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
