@@ -7,6 +7,11 @@ Morning can now leave out a notice about something that is already in your calen
 - New optional line in `config/group-digest.md`: `- Known events: hide` (no line means every notice shows, as before). You still see what a notice adds, and one line names what was left out.
 - Its options are in the "what can I turn on?" list.
 
+## 2026-12-21 (1.2.1)
+A reminder from the weekly schedule is now checked against its own day before it goes into your calendar, and again after.
+- An item that belongs to another day, or a notebook that was left out, stops the reminder until it's fixed. New commands: `schedule-check`, `schedule-tomorrow`; `schedule-done` now needs `--child`, `--reminders` and `--events` and reads the calendar back.
+- A scanned schedule with no text can't be checked this way, and the output says so.
+
 ## 2026-12-21 (1.2.0)
 The kindergarten's board can now be checked every day by itself, and `/group-digest:board` checks it on demand.
 - New optional line in `config/group-digest.md`: `- Board check: <HH:MM or off>` (no line means off). Setup makes the scheduled task in the Claude desktop app, on your yes.

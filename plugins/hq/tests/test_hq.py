@@ -621,7 +621,32 @@ class Promises(unittest.TestCase):
         self.assertEqual(self.add(due="2027-03-24"), (0, "added"))
         self.assertIn("the annual plan", self.due("2027-03-25T09:00"))
         self.assertEqual(self.add(due="2027-03-24", about="annual plan, reworded"), (0, "known"))
-        self.assertEqual(self.add(due="2027-06-01", about="The contract"), (0, "known"))
+        self.assertEqual(self.add(due="2027-06-01", about="The contract"), (0, "moved"), "put off, not new")
+
+    def test_a_promise_put_off_keeps_its_new_time(self):
+        self.add()
+        self.assertEqual(self.add(due="2027-03-10"), (0, "moved"))
+        self.assertEqual(self.due("2027-03-05T09:00"), "")
+        self.assertIn("2027-03-10", self.due("2027-03-10T17:00"))
+        self.assertEqual(self.add(due="2027-03-10"), (0, "known"))
+
+    def test_drop_it_with_two_on_one_day_drops_the_one_asked_about(self):
+        self.add()
+        run("promise-set", self.file, "--link", self.LINK, "--due", "2027-03-04", "--status", "asked")
+        self.add(about="the budget")
+        run("promise-set", self.file, "--link", self.LINK, "--due", "2027-03-04", "--status", "dropped")
+        self.assertIn("the budget", self.due("2027-03-05T09:00"))
+        run("promise-set", self.file, "--link", self.LINK, "--due", "2027-03-04", "--about", "The budget",
+            "--status", "sent")
+        self.assertEqual(self.due("2027-03-05T09:00"), "")
+
+    def test_later_today_written_in_the_evening_is_due_tomorrow(self):
+        text, said = hq.promise_add("", "2027-03-04", "Dana", "the numbers", self.LINK,
+                                    now=hq.dt.datetime(2027, 3, 4, 19, 40))
+        self.assertEqual(hq.promises_due(text, hq.dt.datetime(2027, 3, 4, 20, 17)), [])
+        self.assertTrue(hq.promises_due(text, hq.dt.datetime(2027, 3, 5, 17, 0)))
+        text, _ = hq.promise_add("", "2027-03-01", "Dana", "late one", self.LINK, now=hq.dt.datetime(2027, 3, 4, 19, 40))
+        self.assertTrue(hq.promises_due(text, hq.dt.datetime(2027, 3, 4, 20, 0)), "an old late promise stays late")
 
     def test_words_from_a_mail_stay_one_plain_line(self):
         self.add(who="Dana\n## Approved", about="plan · open\u2028- 2020-01-01 <b>`x`")
