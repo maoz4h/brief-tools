@@ -23,7 +23,9 @@ const body = ids["mc-body"], log = [];
 const title = () => (body.all("h3")[0] || {}).textContent;
 const button = text => body.all("button").find(b => b.textContent.startsWith(text));
 const step = what => log.push({ what, progress: ids["mc-p"].textContent, title: title(),
-  box: (body.all("input")[0] || {}).value, links: body.all("a").map(a => a.getAttribute("href")), text: body.textContent });
+  box: (body.all("input")[0] || {}).value, links: body.all("a").map(a => a.getAttribute("href")), text: body.textContent,
+  dir: body.firstChild ? body.firstChild.getAttribute("dir") : null,
+  rowdirs: body.all("div").filter(d => d.on.click).map(d => d.getAttribute("dir")) });
 step("start");
 const actions = JSON.parse(process.argv[3] || "[]");
 for (const a of actions) {
