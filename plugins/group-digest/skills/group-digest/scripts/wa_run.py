@@ -315,6 +315,9 @@ def stop(wa, state: str, step: str) -> int:
     return 1
 
 
+LOCK = Path(tempfile.gettempdir()) / "group-digest-wa.lock"  # one read at a time, night or evening
+
+
 def nightly(wa, cfg: dict, dry: bool = False, evening: bool = False) -> int:
     groups = group_list(cfg, evening)
     if not groups:
@@ -357,6 +360,8 @@ def nightly(wa, cfg: dict, dry: bool = False, evening: bool = False) -> int:
                 fresh.append((group, r["messages"]))
             s = wa.ready_state()
             if s != "ready":
+                if fresh:  # what was already read still gets its notification
+                    notify(evening_note(fresh))
                 return stop(wa, s, f"after {slug(group)}")
         except DatesUnclear as e:
             failed += 1
@@ -364,6 +369,8 @@ def nightly(wa, cfg: dict, dry: bool = False, evening: bool = False) -> int:
             notices.add_status(f"WhatsApp group '{group}' was not read tonight: its dates could not be read for sure.")
         except ViewerStuck as e:  # the viewer would cover every later group: stop the night here
             log(f"WA {slug(group)}: {e}")
+            if fresh:
+                notify(evening_note(fresh))
             return stop(wa, "viewer", f"in {slug(group)}")
         except NotTheSameGroup as e:
             failed += 1
@@ -433,7 +440,7 @@ def main() -> int:
         log("WA: evening read is off in the config; nothing read")
         return 0
     from wa_browser import WA
-    lock = open(tempfile.gettempdir() + "/group-digest-wa.lock", "w")
+    lock = open(LOCK, "w")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:

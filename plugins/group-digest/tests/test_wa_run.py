@@ -388,8 +388,6 @@ class TestCheckTitles(unittest.TestCase):
         self.assertIn("MISSING", out)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class TestEvening(unittest.TestCase):
@@ -427,6 +425,11 @@ class TestEvening(unittest.TestCase):
         self.assertEqual(wa_run.nightly(wa, self.CFG, evening=True), 0)
         self.assertEqual(wa.opened, [])
 
+    def test_stop_midway_still_notifies_what_was_read(self):
+        wa = FakeWA(groups={"כיתה": ROWS}, later_state="logged out")
+        wa_run.nightly(wa, self.CFG, evening=True)
+        self.assertEqual(len([n for n in self.notified if "Evening read" in n]), 1)
+
     def test_main_evening_opens_no_window_and_respects_off(self):
         import wa_browser
         import housekeeping
@@ -442,13 +445,14 @@ class TestEvening(unittest.TestCase):
             def close(self):
                 pass
 
-        old = (wa_browser.WA, housekeeping.run, wa_run.CONFIG, wa_run.nightly, sys.argv, wa_run.time.sleep)
+        old = (wa_browser.WA, housekeeping.run, wa_run.CONFIG, wa_run.nightly, sys.argv, wa_run.time.sleep, wa_run.check_titles, wa_run.LOCK)
         try:
             wa_browser.WA = FakeBrowser
             housekeeping.run = lambda *a, **k: None
             wa_run.time.sleep = lambda s: None
             wa_run.nightly = lambda wa, cfg, dry=False, evening=False: 0
             cfgfile = self.t / "config.json"
+            wa_run.LOCK = self.t / "test.lock"
             wa_run.CONFIG = cfgfile
             for state, expect in (("19:30", [(["כיתה"], True)]), ("off", [])):
                 seen.clear()
@@ -469,5 +473,9 @@ class TestEvening(unittest.TestCase):
                     self.assertEqual(wa_run.main(), 0)
                 self.assertEqual(seen, expect, state)
         finally:
-            wa_browser.WA, housekeeping.run, wa_run.CONFIG, wa_run.nightly, sys.argv, wa_run.time.sleep = old
+            (wa_browser.WA, housekeeping.run, wa_run.CONFIG, wa_run.nightly, sys.argv, wa_run.time.sleep,
+             wa_run.check_titles, wa_run.LOCK) = old
 
+
+if __name__ == "__main__":
+    unittest.main()
