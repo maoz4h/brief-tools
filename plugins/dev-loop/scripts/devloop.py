@@ -116,21 +116,50 @@ def load_rules(brief, cfg):
 # ---------- scan
 
 IMAGES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".bmp", ".tif", ".tiff", ".heic")
+MAGIC = {".png": (b"\x89PNG",), ".jpg": (b"\xff\xd8\xff",), ".jpeg": (b"\xff\xd8\xff",), ".gif": (b"GIF8",),
+         ".ico": (b"\0\0\1\0",), ".bmp": (b"BM",), ".tif": (b"II*\0", b"MM\0*"), ".tiff": (b"II*\0", b"MM\0*")}
 
-def text_of(path):
-    """The file's text, or None when it is binary. UTF-16 text (with its byte-order mark) is read as text."""
-    with open(path, "rb") as f:
-        raw = f.read()
-    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
-        return raw.decode("utf-16", errors="replace")
-    if b"\0" in raw[:8192]:
+
+def is_image(name, raw):
+    """An image by its name AND its first bytes, so a renamed file can't pass as one."""
+    ext = os.path.splitext(name.lower())[1]
+    if ext not in IMAGES:
+        return False
+    if ext == ".webp":
+        return raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"
+    if ext == ".heic":
+        return raw[4:8] == b"ftyp"
+    return raw.startswith(MAGIC[ext])
+
+
+def bom_text(raw):
+    """The text of a file that starts with a UTF-32 or UTF-16 byte-order mark and decodes strictly to text with
+    no NUL in it, else None."""
+    enc = "utf-32" if raw[:4] in (b"\xff\xfe\0\0", b"\0\0\xfe\xff") else \
+        "utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else None
+    if not enc:
         return None
-    return raw.decode("utf-8", errors="replace")
+    try:
+        text = raw.decode(enc)
+    except (UnicodeDecodeError, ValueError):
+        return None
+    return None if "\0" in text else text
+
+
+def readings(raw):
+    """Every way the bytes could read as text: UTF-8, the strict UTF-16/32 text of a file with a byte-order mark,
+    and the bytes with NULs dropped (ASCII words inside UTF-16/32, or inside an image's metadata)."""
+    out = [raw.decode("utf-8", errors="replace")]
+    if bom_text(raw) is not None:
+        out.append(bom_text(raw))
+    if b"\0" in raw:
+        out.append(raw.replace(b"\0", b"").decode("utf-8", errors="replace"))
+    return out
 
 
 def binary_allowed(rel, rules):
     name = rel.replace(os.sep, "/")
-    return name.lower().endswith(IMAGES) or any(fnmatch.fnmatch(name, g) for g in rules[4])
+    return any(fnmatch.fnmatch(name, g) for g in rules[4])
 
 
 def files_under(root):
@@ -158,6 +187,24 @@ def scan_text(label, text, rules, hits):
             hits.append(f"{label}:{text.count(chr(10), 0, i) + 1}: a line from your private {source}")
 
 
+def scan_blob(label, rel, raw, rules, hits):
+    """One file's name and bytes. Every reading is scanned; a binary file that isn't a real image (or allowed by a
+    `binary:` line) is a hit of its own, since nobody can read it."""
+    parts = rel.replace(os.sep, "/").split("/")
+    if parts[-1].lower() in rules[3] and not SAFE_DIRS & set(parts[:-1]):
+        hits.append(f"{label}: a file named like your private {parts[-1]} (keep it out of public repos)")
+    found = []
+    for text in readings(raw):
+        scan_text(label, text, rules, found)
+    for h in found:
+        if h not in hits:
+            hits.append(h)
+    binary = b"\0" in raw[:8192] and bom_text(raw) is None
+    if binary and not (is_image(parts[-1], raw) or binary_allowed(rel, rules)):
+        hits.append(f"{label}: a binary file, so it can't be checked; publish only images as binary, "
+                    "or add a `binary: <pattern>` line to your words file for files you checked")
+
+
 def gitleaks(root, label_of, hits):
     exe = os.environ.get("DEVLOOP_GITLEAKS") or shutil.which("gitleaks")
     if not exe:
@@ -171,25 +218,14 @@ def gitleaks(root, label_of, hits):
         hits.append("secrets found by gitleaks in: " + (", ".join(label_of(f) for f in found) or "(see gitleaks)"))
 
 
-def scan_folder(root, rules, label_of=None):
-    """Hits for every text file under root (and its file names). label_of maps a path to what to print."""
-    label_of = label_of or (lambda p: os.path.relpath(p, root))
-    hits = []
-    count = 0
+def scan_folder(root, rules):
+    hits, count = [], 0
     for p in files_under(root):
         rel = os.path.relpath(p, root)
-        parts = rel.split(os.sep)
-        if os.path.basename(p).lower() in rules[3] and not SAFE_DIRS & set(parts[:-1]):
-            hits.append(f"{label_of(p)}: a file named like your private {os.path.basename(p)} (keep it out of public repos)")
-        text = text_of(p)
-        if text is None:
-            if not (binary_allowed(rel, rules) or binary_allowed(rel.split(os.sep, 1)[-1], rules)):
-                hits.append(f"{label_of(p)}: a binary file, so it can't be checked; publish only images as binary, "
-                            "or add a `binary: <pattern>` line to your words file for files you checked")
-            continue
+        with open(p, "rb") as f:
+            scan_blob(rel, rel, f.read(), rules, hits)
         count += 1
-        scan_text(label_of(p), text, rules, hits)
-    gitleaks(root, lambda f: label_of(f) if os.path.isabs(f) else f, hits)
+    gitleaks(root, lambda f: os.path.relpath(f, root) if os.path.isabs(f) else f, hits)
     return hits, count
 
 
@@ -219,23 +255,31 @@ def git(repo, *args, check=True):
     return r.stdout
 
 
-def pushed(repo, remote, lines):
-    """Each ref being pushed: (its local ref name, its remote ref name, its sha, the commits it publishes).
-    A commit counts as published already only when the remote being pushed to has it: the sha it reports for the
-    ref, or a tracking ref of that remote. Another remote (a private mirror) doesn't count."""
+def on_remote(repo, where):
+    """The commits the remote really has, as it says itself (ls-remote) and only those we have here. Tracking refs
+    are never trusted: they can be stale, or belong to the URL the remote had before."""
+    if not where:
+        return []
+    r = subprocess.run(["git", "-C", repo, "ls-remote", "--", where], capture_output=True, text=True, timeout=120)
+    shas = {l.split()[0] for l in r.stdout.splitlines() if l.strip()} if r.returncode == 0 else set()
+    return sorted(x for x in shas if subprocess.run(["git", "-C", repo, "cat-file", "-e", x + "^{commit}"],
+                                                    capture_output=True).returncode == 0)
+
+
+def pushed(repo, where, lines):
+    """Each ref being pushed: (local ref, remote ref, sha, the commits it publishes)."""
     out = []
     has = lambda sha: subprocess.run(["git", "-C", repo, "cat-file", "-e", sha + "^{commit}"],
                                      capture_output=True).returncode == 0
+    known = None
     for line in lines:
         f = line.split()
         if len(f) != 4 or f[1] == ZERO:
             continue  # a deleted ref publishes nothing
         local_ref, sha, remote_ref, remote_sha = f
-        args = ["rev-list", sha]
-        if remote_sha != ZERO and has(remote_sha):
-            args.append("^" + remote_sha)
-        if remote and re.fullmatch(r"[A-Za-z0-9._-]+", remote):
-            args += ["--not", f"--glob=refs/remotes/{remote}/*"]
+        if known is None:
+            known = on_remote(repo, where)
+        args = ["rev-list", sha, "--not"] + [x for x in [remote_sha] + known if x != ZERO and has(x)]
         out.append((local_ref, remote_ref, sha, git(repo, *args).split()))
     return out
 
@@ -245,34 +289,37 @@ def cmd_pre_push(a, stdin=None):
     lines = (stdin if stdin is not None else sys.stdin).read().splitlines()
     rules = load_rules(a.brief, read_config(a.brief))
     hits, count = [], 0
+    where = getattr(a, "url", None) or getattr(a, "remote", None)
     with tempfile.TemporaryDirectory() as tmp:
-        for local_ref, remote_ref, sha, new in pushed(repo, getattr(a, "remote", None), lines):
+        names = {}
+        for local_ref, remote_ref, sha, new in pushed(repo, where, lines):
             scan_text("ref name", f"{local_ref}\n{remote_ref}", rules, hits)
-            if git(repo, "cat-file", "-t", sha).strip() == "tag":
-                scan_text(f"tag {remote_ref}", git(repo, "cat-file", "tag", sha), rules, hits)
-            # Every new commit is published, not only the tip: its message, its author and committer, the paths it
-            # touches, and each changed file as it was in that commit (for a merge, against every parent).
+            obj = sha
+            while git(repo, "cat-file", "-t", obj).strip() == "tag":   # a tag of a tag: every level is published
+                raw = git(repo, "cat-file", "tag", obj)
+                scan_text(f"tag {remote_ref}", raw, rules, hits)
+                obj = raw.split("\n", 1)[0].split()[1]
+            # Every new commit is published, not only the tip: the whole commit object (author, committer, message,
+            # any extra header), the paths it touches, and each changed file as it was in it (a merge: every parent).
             for c in new:
-                scan_text(f"commit {c[:7]} message", git(repo, "log", "-1", "--format=%B", c), rules, hits)
-                scan_text(f"commit {c[:7]} author", git(repo, "log", "-1", "--format=%an%n%ae%n%cn%n%ce", c),
-                          rules, hits)
+                scan_text(f"commit {c[:7]} message and author", git(repo, "cat-file", "commit", c), rules, hits)
                 changed = git(repo, "diff-tree", "--no-commit-id", "--name-only", "-r", "-m", "--root", "-z", c)
                 paths = sorted(set(filter(None, changed.split("\0"))))
                 scan_text(f"commit {c[:7]} file names", "\n".join(paths), rules, hits)
                 for p in paths:
-                    blob = subprocess.run(["git", "-C", repo, "show", f"{c}:{p}"], capture_output=True)
+                    blob = subprocess.run(["git", "-C", repo, "cat-file", "blob", f"{c}:{p}"], capture_output=True)
                     if blob.returncode != 0:
-                        continue  # the commit deletes it
-                    dest = os.path.join(tmp, c[:12], p)
-                    os.makedirs(os.path.dirname(dest), exist_ok=True)
+                        continue  # the commit deletes it, or it is a submodule link (no content here)
+                    label = f"{p} (commit {c[:7]})"
+                    scan_blob(label, p, blob.stdout, rules, hits)
+                    count += 1
+                    # gitleaks reads files: numbered names, so two paths differing only in case both get there
+                    dest = os.path.join(tmp, str(len(names)))
+                    names[dest] = label
                     with open(dest, "wb") as f:
                         f.write(blob.stdout)
-        if os.listdir(tmp):
-            def label(p):
-                c, rel = os.path.relpath(p, tmp).split(os.sep, 1)
-                return f"{rel} (commit {c[:7]})"
-            more, count = scan_folder(tmp, rules, label)
-            hits += more
+        if names:
+            gitleaks(tmp, lambda f: names.get(f if os.path.isabs(f) else os.path.join(tmp, f), f), hits)
     code = report(hits, count)
     if code:
         print("Nothing was pushed. Fix the lines above, then push again.")

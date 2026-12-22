@@ -1,4 +1,5 @@
 """model_review.py with a fake gh and a fake review: what status each case leaves. Made-up persona Dana only."""
+import base64
 import io
 import json
 import os
@@ -22,6 +23,8 @@ class FakeGitHub:
         self.status = {}
         self.head_after = SHA
         self.body = "b"
+        self.files = {}
+        self.base = "b" * 40
         self.diff = "diff --git a/x.md b/x.md\n+generic text\n"
 
     def __call__(self, *args, input=None):
@@ -32,7 +35,10 @@ class FakeGitHub:
         if args[:2] == ("pr", "view"):
             if "headRefOid" in args:
                 return json.dumps({"headRefOid": self.head_after})
-            return json.dumps({"title": "t", "body": self.body, "headRefName": "x", "commits": []})
+            return json.dumps({"title": "t", "body": self.body, "headRefName": "x", "headRefOid": SHA,
+                               "baseRefName": "main", "baseRefOid": self.base, "commits": []})
+        if args[0] == "api" and "/contents/" in args[1]:
+            return json.dumps({"content": base64.b64encode(self.files.get(args[1], b"")).decode()})
         if args[0] == "api" and args[1] == "-X":
             sha = args[3].rsplit("/", 1)[1]
             state = [a.split("=", 1)[1] for a in args if a.startswith("state=")][0]
@@ -128,6 +134,14 @@ class ModelReview(unittest.TestCase):
         self.assertEqual(len(calls), 2)
         self.assertIn("now with more words", calls[1])
 
+    def test_a_new_base_is_reviewed_again(self):
+        calls = []
+        mr.review = lambda text: calls.append(text) or ("pass", [])
+        self.run_mr("--repo", REPO)
+        self.gh.base = "c" * 40
+        self.run_mr("--repo", REPO)
+        self.assertEqual(len(calls), 2)
+
     def test_a_run_that_could_not_finish_is_tried_again(self):
         def boom(text):
             raise RuntimeError("no answer")
@@ -136,6 +150,12 @@ class ModelReview(unittest.TestCase):
         mr.review = lambda text: ("pass", [])
         self.assertEqual(self.run_mr("--repo", REPO)[0], 0)
         self.assertEqual(self.state(), "success")
+
+    def test_an_image_must_really_be_one(self):
+        self.gh.diff = "diff --git a/p.png b/p.png\nBinary files /dev/null and b/p.png differ\n"
+        self.assertEqual(self.run_mr("--repo", REPO, "--pr", "7")[0], 1)
+        self.gh.files["repos/" + REPO + "/contents/p.png?ref=" + SHA] = b"\x89PNG\r\n"
+        self.assertEqual(self.run_mr("--repo", REPO, "--pr", "7")[0], 0)
 
     def test_a_binary_name_with_a_space_or_quotes_is_still_caught(self):
         for line in ('Binary files /dev/null and b/my notes.docx differ',

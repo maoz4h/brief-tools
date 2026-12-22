@@ -16,6 +16,7 @@ Findings (they may name the personal detail) are printed here and logged only on
 ~/.local/state/dev-loop/model-review.log. The public status says only how many findings, never what they are.
 """
 import argparse
+import base64
 import datetime
 import hashlib
 import json
@@ -24,6 +25,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import urllib.parse
 
 CONTEXT = "model-review"
 LOG = os.path.expanduser(os.path.join("~", ".local", "state", "dev-loop", "model-review.log"))
@@ -98,8 +100,22 @@ def set_status(repo, sha, state, description):
 IMAGES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico")
 
 
+MAGIC = (b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"\0\0\1\0", b"<svg", b"<?xml")
+
+
+def real_image(repo, ref, path):
+    """The file's first bytes on GitHub start like an image (a renamed file doesn't). Can't tell: not an image."""
+    try:
+        meta = json.loads(gh("api", f"repos/{repo}/contents/{urllib.parse.quote(path)}?ref={ref}"))
+        raw = base64.b64decode(meta.get("content") or "")
+    except (RuntimeError, ValueError, TypeError):
+        return False
+    return raw.startswith(MAGIC) or (raw[:4] == b"RIFF" and raw[8:12] == b"WEBP")
+
+
 def change_text(repo, pr):
-    view = json.loads(gh("pr", "view", str(pr), "-R", repo, "--json", "title,body,headRefName,commits"))
+    view = json.loads(gh("pr", "view", str(pr), "-R", repo, "--json",
+                         "title,body,headRefName,headRefOid,baseRefName,baseRefOid,commits"))
     diff = gh("pr", "diff", str(pr), "-R", repo)
     # The model can't read a file git calls binary (one NUL byte is enough), so only images may be binary.
     # Names may have spaces or come quoted ("b/\303\251.bin"), so read the line loosely and check its end.
@@ -109,8 +125,11 @@ def change_text(repo, pr):
             continue  # a deleted binary file publishes nothing new
         if not name.lower().endswith(IMAGES):
             raise RuntimeError(f"{name} is binary, so the review can't read it; only images may be binary")
+        if not real_image(repo, view.get("headRefOid", ""), name[2:] if name.startswith("b/") else name):
+            raise RuntimeError(f"{name} is named like an image but isn't one, so the review can't read it")
     msgs = "\n\n".join(f"commit {c['oid'][:7]}\n{c['messageHeadline']}\n{c.get('messageBody', '')}" for c in view["commits"])
-    return (f"PR title: {view['title']}\nBranch: {view['headRefName']}\nPR body:\n{view['body']}\n\n"
+    return (f"PR title: {view['title']}\nBranch: {view['headRefName']} into {view.get('baseRefName', '')} "
+            f"at {view.get('baseRefOid', '')}\nPR body:\n{view['body']}\n\n"
             f"Commit messages:\n{msgs}\n\nDiff:\n{diff}")
 
 

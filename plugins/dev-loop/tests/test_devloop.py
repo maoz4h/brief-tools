@@ -95,11 +95,22 @@ class Scan(Base):
         self.assertIn("me.md: a file named like your private me.md", out)
         self.assertNotIn("templates", out)
 
-    def test_binary_files_are_skipped_and_git_is_not_read(self):
-        (self.pub / "img.png").write_bytes(b"\x89PNG\0kestrel")
+    def test_a_real_image_passes_and_git_is_not_read(self):
+        (self.pub / "img.png").write_bytes(b"\x89PNG\0\0\x01plain pixels")
         (self.pub / ".git").mkdir()
         (self.pub / ".git" / "config").write_text("kestrel\n")
         self.assertEqual(self.scan()[0], 0)
+
+    def test_a_word_inside_an_image_or_a_fake_image_is_caught(self):
+        (self.pub / "img.png").write_bytes(b"\x89PNG\0\0exif: kestrel")
+        self.assertIn("img.png:1: private word", self.scan()[1])
+        (self.pub / "img.png").write_bytes(b"\0\0not an image at all")
+        self.assertIn("img.png: a binary file", self.scan()[1])
+
+    def test_a_byte_order_mark_does_not_hide_text(self):
+        for raw in (b"\xff\xfekestrel here\n", "kestrel\n".encode("utf-32"), "kestrel\n".encode("utf-16-be")):
+            (self.pub / "t.txt").write_bytes(raw)
+            self.assertIn("private word", self.scan()[1], raw)
 
     def test_a_secret_and_no_gitleaks(self):
         self.gl.write_text("#!/bin/sh\necho 'File:        " + str(self.pub) + "/key.txt'\nexit 1\n")
@@ -116,7 +127,7 @@ class Scan(Base):
         self.assertIn("gitleaks is not installed", out)
 
     def test_a_binary_file_that_is_not_an_image_is_a_hit_unless_allowed(self):
-        (self.pub / "notes.md").write_bytes(b"kestrel\0")
+        (self.pub / "notes.md").write_bytes(b"plain\0data")
         code, out = self.scan()
         self.assertEqual(code, 1)
         self.assertIn("notes.md: a binary file", out)
@@ -238,6 +249,37 @@ class Hook(Base):
         r = subprocess.run(["git", "push", "-q", url, "main"], cwd=self.repo, capture_output=True, text=True,
                            env=self.env)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_two_paths_that_differ_only_in_case_are_both_scanned(self):
+        self.install()
+        blob_bad = subprocess.run(["git", "hash-object", "-w", "--stdin"], input="kestrel\n", cwd=self.repo,
+                                  capture_output=True, text=True, env=self.env, check=True).stdout.strip()
+        blob_ok = subprocess.run(["git", "hash-object", "-w", "--stdin"], input="fine\n", cwd=self.repo,
+                                 capture_output=True, text=True, env=self.env, check=True).stdout.strip()
+        self.git("update-index", "--add", "--cacheinfo", f"100644,{blob_bad},Notes.txt")
+        self.git("update-index", "--add", "--cacheinfo", f"100644,{blob_ok},notes.txt")
+        self.git("commit", "-qm", "two")
+        r = self.push()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("Notes.txt", r.stdout + r.stderr)
+
+    def test_a_tag_inside_a_tag_is_read(self):
+        self.install()
+        self.git("tag", "-a", "inner", "-m", "kestrel note")
+        self.git("tag", "-a", "outer", "-m", "clean", "inner")
+        r = subprocess.run(["git", "push", "-q", "origin", "outer"], cwd=self.repo, capture_output=True, text=True,
+                           env=self.env)
+        self.assertNotEqual(r.returncode, 0)
+
+    def test_a_stale_tracking_ref_is_not_trusted(self):
+        self.commit("p.md", "kestrel\n")
+        subprocess.run(["git", "push", "-q", "--no-verify", "origin", "main"], cwd=self.repo, env=self.env, check=True)
+        subprocess.run(["git", "init", "-q", "--bare", str(self.dir / "new.git")], env=self.env, check=True)
+        self.git("remote", "set-url", "origin", str(self.dir / "new.git"))
+        self.install()
+        r = self.push()
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("p.md", r.stdout + r.stderr)
 
     def test_a_file_added_in_a_merge_is_caught(self):
         self.install()
