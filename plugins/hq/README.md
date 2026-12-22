@@ -8,6 +8,9 @@ The hourly heartbeat of your Brief. It keeps your work moving and says nothing w
 - **Meetings, read in full** (optional, with a meeting-notes connector such as Granola): the full transcript, never the app's summary, into the right project file, with your own tasks in Morning. Private coaching tips are off unless you turn them on.
 - **Prep before meetings** (optional, with a calendar): a short note before a work meeting in the next 2 hours.
 - **Notes from the cloud** (with the brief plugin's outbox): what a cloud chat left while your computer was off gets done or queued, and each note is filed only after every item in it is checked to be in your Brief.
+- **Updates you promised** (optional, with an email connector): you wrote "I'll update you after the meeting"; when it's due and not sent, one line and a draft in the thread. It never sends.
+- **In Morning** (optional): today's meetings with the one thing to remember, and once a week the finished sessions in one yes-or-no question.
+- **Notes and changes** (optional): a note you sent your bot that needs a decision is quoted back to you, and everything HQ changed gets a line in a file of your Brief.
 - **Your own steps,** hourly, daily or on given days, in `config/hq.md`.
 - **Your phone rings only for gates** (optional): a Telegram bot you make yourself, its token kept in your own keychain.
 

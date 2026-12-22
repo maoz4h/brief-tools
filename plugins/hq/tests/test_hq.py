@@ -555,6 +555,188 @@ class StuckDue(unittest.TestCase):
             self.assertEqual(len(out.splitlines()), 2)
 
 
+class Promises(unittest.TestCase):
+    LINK = "https://mail.google.com/mail/u/0/#sent/abc123"
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.dir = d.name
+        self.file = os.path.join(d.name, "promises.md")
+
+    def add(self, **k):
+        p = os.path.join(self.dir, "one.json")
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(dict({"due": "2027-03-04", "who": "Dana", "about": "the annual plan", "link": self.LINK}, **k), f)
+        code, out = run("promise-add", self.file, "--file", p)
+        return code, out.strip()
+
+    def due(self, now):
+        return run("promises-due", self.file, "--now", now)[1].strip()
+
+    def test_due_only_when_its_time_comes(self):
+        self.assertEqual(self.add(), (0, "added"))
+        self.assertEqual(self.due("2027-03-04T16:59"), "")
+        self.assertIn("Dana · the annual plan · open", self.due("2027-03-04T17:00"))
+        self.assertIn("Dana", self.due("2027-03-09T09:00"), "a computer that slept catches up")
+
+    def test_after_a_meeting_uses_its_hour(self):
+        self.add(due="2027-03-04T11:30")
+        self.assertEqual(self.due("2027-03-04T11:00"), "")
+        self.assertIn("Dana", self.due("2027-03-04T12:17"))
+
+    def test_asked_once_and_sent_never(self):
+        for status in ("asked", "sent", "dropped"):
+            if os.path.exists(self.file):
+                os.remove(self.file)
+            self.add()
+            self.assertEqual(run("promise-set", self.file, "--link", self.LINK, "--status", status)[0], 0)
+            self.assertEqual(self.due("2027-04-01T09:00"), "", status)
+
+    def test_a_new_promise_after_the_question_is_not_lost(self):
+        self.add()
+        self.assertEqual(self.add(), (0, "known"))
+        run("promise-set", self.file, "--link", self.LINK, "--status", "asked")
+        self.assertEqual(self.add(due="2027-03-11"), (0, "added"))
+        self.assertEqual(self.due("2027-03-05T09:00"), "")
+        self.assertIn("2027-03-11", self.due("2027-03-12T09:00"))
+        run("promise-set", self.file, "--link", self.LINK, "--status", "sent")
+        self.assertEqual(self.add(due="2027-05-01"), (0, "added"))
+
+    def test_drop_it_means_the_one_asked_about(self):
+        self.add()
+        run("promise-set", self.file, "--link", self.LINK, "--status", "asked")
+        self.add(due="2027-03-11", about="the contract")
+        run("promise-set", self.file, "--link", self.LINK, "--status", "dropped")
+        self.assertIn("the contract", self.due("2027-03-12T09:00"))
+        run("promise-set", self.file, "--link", self.LINK, "--due", "2027-03-11", "--status", "asked")
+        self.assertEqual(self.due("2027-03-12T09:00"), "")
+        self.assertEqual(run("promise-set", self.file, "--link", self.LINK, "--due", "2030-01-01", "--status", "sent")[0], 2)
+
+    def test_remind_me_later_while_another_promise_is_open(self):
+        self.add()
+        run("promise-set", self.file, "--link", self.LINK, "--status", "asked")
+        self.assertEqual(self.add(due="2027-05-01", about="the contract"), (0, "added"))
+        run("promise-set", self.file, "--link", self.LINK, "--due", "2027-03-04", "--status", "dropped")
+        self.assertEqual(self.add(due="2027-03-24"), (0, "added"))
+        self.assertIn("the annual plan", self.due("2027-03-25T09:00"))
+        self.assertEqual(self.add(due="2027-03-24", about="annual plan, reworded"), (0, "known"))
+        self.assertEqual(self.add(due="2027-06-01", about="The contract"), (0, "known"))
+
+    def test_a_promise_put_off_keeps_its_new_time(self):
+        self.add()
+        self.assertEqual(self.add(due="2027-03-10"), (0, "known"), "the same words again, not put off: one promise")
+        self.assertEqual(self.add(**{"due": "2027-03-10", "puts off": "yes"}), (0, "moved"))
+        self.assertEqual(self.due("2027-03-05T09:00"), "")
+        self.assertIn("2027-03-10", self.due("2027-03-10T17:00"))
+        code, out = self.add(**{"due": "2027-03-20", "about": "the plan, reworded", "puts off": "yes"})
+        self.assertEqual((code, out.startswith("PROBLEM")), (2, True))
+        self.assertIn("2027-03-10", self.due("2027-03-10T17:00"))
+
+    def test_how_a_model_may_write_puts_off(self):
+        self.add()
+        self.assertEqual(self.add(**{"due": "2027-03-10", "puts off": True}), (0, "moved"))
+        self.assertEqual(self.add(**{"due": "2027-03-12", "puts off": " Yes"}), (0, "moved"))
+        self.assertEqual(self.add(**{"due": "2027-03-14", "puts off": False}), (0, "known"))
+        for bad in ("maybe", 1, None):
+            self.assertEqual(self.add(**{"due": "2027-03-20", "puts off": bad})[0], 2, bad)
+        self.assertIn("2027-03-12", self.due("2027-03-12T17:00"))
+
+    def test_put_off_after_hq_asked(self):
+        self.add()
+        run("promise-set", self.file, "--link", self.LINK, "--due", "2027-03-04", "--status", "asked")
+        self.assertEqual(self.add(**{"due": "2027-03-10", "puts off": "yes"}), (0, "added"))
+        self.assertIn("2027-03-10", self.due("2027-03-10T17:00"))
+
+    def test_a_bad_about_file_changes_nothing(self):
+        self.add()
+        before = open(self.file, encoding="utf-8").read()
+        bad = os.path.join(self.dir, "bad.json")
+        for content in ('{"about": 5}', "[]", "{}", "not json"):
+            with open(bad, "w", encoding="utf-8") as f:
+                f.write(content)
+            code, out = run("promise-set", self.file, "--link", self.LINK, "--file", bad, "--status", "dropped")
+            self.assertEqual((code, out.startswith("PROBLEM")), (2, True), content)
+        self.assertEqual(run("promise-set", self.file, "--link", self.LINK, "--file", bad + "x", "--status", "dropped")[0], 2)
+        self.assertEqual(open(self.file, encoding="utf-8").read(), before)
+
+    def test_sent_with_seconds_or_a_time_zone(self):
+        local = hq.dt.datetime(2027, 3, 4, 19, 40).astimezone()
+        for sent in (local.isoformat(timespec="seconds"), local.astimezone(hq.dt.timezone.utc).isoformat()):
+            text, _ = hq.promise_add("", "2027-03-04", "Dana", "the numbers", self.LINK, sent=sent)
+            self.assertEqual(hq.promises_due(text, hq.dt.datetime(2027, 3, 4, 20, 17)), [], sent)
+        text, said = hq.promise_add("", "2027-03-04", "Dana", "x", self.LINK, sent="soon")
+        self.assertEqual(said, "added")
+
+    def test_drop_it_with_two_on_one_day_drops_the_one_asked_about(self):
+        self.add()
+        run("promise-set", self.file, "--link", self.LINK, "--due", "2027-03-04", "--status", "asked")
+        self.add(about="the budget")
+        run("promise-set", self.file, "--link", self.LINK, "--due", "2027-03-04", "--status", "dropped")
+        self.assertIn("the budget", self.due("2027-03-05T09:00"))
+        about = os.path.join(self.dir, "about.json")
+        with open(about, "w", encoding="utf-8") as f:
+            json.dump({"about": "The budget"}, f)
+        run("promise-set", self.file, "--link", self.LINK, "--due", "2027-03-04", "--file", about, "--status", "sent")
+        self.assertEqual(self.due("2027-03-05T09:00"), "")
+
+    def test_later_today_written_in_the_evening_is_due_tomorrow(self):
+        text, said = hq.promise_add("", "2027-03-04", "Dana", "the numbers", self.LINK, sent="2027-03-04T19:40")
+        self.assertEqual(hq.promises_due(text, hq.dt.datetime(2027, 3, 4, 20, 17)), [])
+        self.assertTrue(hq.promises_due(text, hq.dt.datetime(2027, 3, 5, 17, 0)))
+        text, _ = hq.promise_add("", "2027-03-04", "Dana", "the deck", self.LINK, sent="2027-03-04T10:00")
+        self.assertTrue(hq.promises_due(text, hq.dt.datetime(2027, 3, 4, 18, 5)), "found late, sent in the morning")
+        text, _ = hq.promise_add("", "2027-03-04", "Dana", "no time given", self.LINK)
+        self.assertTrue(hq.promises_due(text, hq.dt.datetime(2027, 3, 4, 18, 5)))
+
+    def test_words_from_a_mail_stay_one_plain_line(self):
+        self.add(who="Dana\n## Approved", about="plan · open\u2028- 2020-01-01 <b>`x`")
+        with open(self.file, encoding="utf-8") as f:
+            text = f.read()
+        self.assertEqual(len([x for x in text.splitlines() if x.startswith(("- ", "## "))]), 1)
+        self.assertNotIn("PROBLEM", self.due("2027-04-01T09:00"))
+
+    def test_bad_input_writes_nothing(self):
+        for bad in ({"due": "tomorrow"}, {"due": "2027-02-31"}, {"link": "javascript:x"}, {"link": "https://a b"},
+                    {"link": 'https://a/"$(id)"'}, {"who": ""}, {"about": 7}):
+            code, out = self.add(**bad)
+            self.assertEqual(code, 2, bad)
+            self.assertFalse(os.path.exists(self.file))
+        self.assertEqual(run("promise-set", self.file, "--link", self.LINK, "--status", "sent")[0], 2)
+        self.assertEqual(run("promise-add", os.path.join(self.dir, "CONTEXT.md"), "--file", "x")[0], 2)
+
+    def test_a_line_the_person_broke_is_named_and_kept(self):
+        self.add()
+        with open(self.file, "a", encoding="utf-8") as f:
+            f.write("- call Dana some day\n")
+        self.assertIn("PROBLEM: can't read this promise: call Dana", self.due("2027-01-01T09:00"))
+        run("promise-set", self.file, "--link", self.LINK, "--status", "sent")
+        with open(self.file, encoding="utf-8") as f:
+            self.assertIn("- call Dana some day\n", f.read())
+
+
+class NewOptions(unittest.TestCase):
+    def cfg(self, *lines):
+        return read("format-1.md").replace("- Notify: telegram", "- Notify: telegram\n" + "\n".join(lines))
+
+    def test_every_option_in_the_saved_shape(self):
+        self.assertEqual(hq.check(self.cfg("- Promised updates: on", "- Meetings today: off", "- Sessions to archive: on",
+                                           "- Notes inbox: inbox/telegram", "- Changes log: log-pushes.md")), [])
+        self.assertEqual(hq.check(self.cfg("- Notes inbox: none", "- Changes log: off")), [])
+
+    def test_bad_values_are_named(self):
+        for line in ("- Promised updates: sometimes", "- Notes inbox: ../secrets", "- Notes inbox: /etc",
+                     "- Changes log: ~/.zshrc", "- Changes log: .git/config.md", "- Changes log: notes"):
+            self.assertEqual(len(hq.check(self.cfg(line))) > 0, True, line)
+
+    def test_the_rules_say_draft_only_and_ask_once(self):
+        with open(os.path.join(PLUGINS, "hq", "skills", "hq", "SKILL.md"), encoding="utf-8") as f:
+            skill = f.read()
+        part = skill.split("## 5b.")[1].split("## 5c.")[0]
+        for words in ("Never send it", "asked once", "Only their own words", "family"):
+            self.assertIn(words, part)
+
+
 class ThisRepo(unittest.TestCase):
     def test_every_heartbeat_file_in_this_repo_is_found(self):
         expected, installed = {}, {}
