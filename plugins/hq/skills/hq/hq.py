@@ -65,7 +65,7 @@ REQUIRED = ["Hours", "Repos", "Meetings", "Coaching", "Meeting prep", "Notify"]
 ON_OFF = ["Meetings", "Coaching", "Meeting prep"]
 # Lines a config may leave out: a missing one means off.
 OPTIONAL = ["Skip heartbeats", "Back online after", "Promised updates", "Meetings today", "Sessions to archive",
-            "Notes inbox", "Changes log"]
+            "Notes inbox", "Changes log", "Open questions"]
 OPTIONAL_ON_OFF = ["Promised updates", "Meetings today", "Sessions to archive"]
 DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 QUEUE = ["Proposed", "Approved", "In progress", "Stuck", "Done"]
@@ -196,6 +196,11 @@ def check(text):
     if (field(text, "Changes log") or "off").lower() not in ("off", "none") and \
             not field(text, "Changes log").endswith(".md"):
         problems.append("Changes log must be an .md file in the Brief")
+    oq = field(text, "Open questions")
+    if oq and oq.lower() not in ("off", "on"):
+        for name in [p.strip() for p in oq.split(",") if p.strip()]:
+            if not re.fullmatch(r"[A-Za-z0-9-]{1,39}", name):
+                problems.append("Open questions must be on, off, or GitHub owners: '%s' is not one" % name)
     if field(text, "Back online after") is not None and away_minutes(text) is None:
         problems.append("Back online after must be <minutes> minutes, from 60 to 1440")
     if not re.search(r"^## Local steps\s*$", text or "", re.M):

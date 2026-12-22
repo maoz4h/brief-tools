@@ -35,7 +35,9 @@
   "heartbeat": "heartbeat.md",
   "needs": [],
   "secrets": [],
-  "local_data": [],
+  "local_data": [
+    "the open-questions list (~/.local/state/brief/open-questions.json, or $BRIEF_OPEN_QUESTIONS) and the questions you put off, only while Open questions is on"
+  ],
   "config_format": 2,
   "options": [
     {
@@ -115,6 +117,18 @@
       "default": "off",
       "value": "on",
       "since": "0.13.0"
+    },
+    {
+      "name": "Open questions",
+      "does": "A strip above the message box lists each question a chat or a tool is waiting on, with its answer buttons, until you answer it. In the Claude desktop app (and a terminal), not on the phone: there the questions still come at the end of each chat.",
+      "fits": "they lose track of which questions in which chats still wait for them",
+      "needs": [
+        "desktop"
+      ],
+      "setting": "Open questions",
+      "default": "off",
+      "how": "say \"turn on Open questions\": it runs the plugin's scripts/open_questions.py on and adds `- Open questions: on` to config/brief.md. The strip starts in your next session.",
+      "since": "0.14.0"
     }
   ],
   "settings": [

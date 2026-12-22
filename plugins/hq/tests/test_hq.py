@@ -801,5 +801,13 @@ class Notify(unittest.TestCase):
             self.assertNotIn("424242", r.stdout + r.stderr)
 
 
+class OpenQuestionsLine(unittest.TestCase):
+    def test_on_off_or_owners(self):
+        base = read("format-1.md")
+        for good in ("on", "off", "dana-example, dana-org"):
+            self.assertEqual([p for p in hq.check(base + "\n- Open questions: " + good + "\n") if "Open" in p], [], good)
+        bad = hq.check(base + "\n- Open questions: dana;rm\n")
+        self.assertTrue(any("Open questions" in p for p in bad))
+
 if __name__ == "__main__":
     unittest.main()

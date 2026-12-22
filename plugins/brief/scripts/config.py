@@ -49,6 +49,8 @@ OPTIONAL = {
     "Proposals in Morning": (r"on|off", "off"),
     # Once a week Morning lists the CONTEXT.md lines older than a week: keep or drop.
     "Weekly review": (r"on|off", "off"),
+    # The strip of open questions above the message box (scripts/open_questions.py turns it on and off).
+    "Open questions": (r"on|off", "off"),
 }
 FREE_TEXT = ("Brief inbox", "Inbox folder", "Outbox folder", "Learn log", "Learn signals only", "Learn skip", "Push log")  # kept as written, not lowercased
 HEADER = """# brief config

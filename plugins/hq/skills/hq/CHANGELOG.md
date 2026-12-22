@@ -2,6 +2,10 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-22
+If you turn on the Brief plugin's open-questions strip, HQ can now fill it every hour with your pull requests ready to merge, sessions waiting on you and Morning's unanswered cards.
+- hq 1.4.0. `Open questions: on` in `config/hq.md` (or `Open questions: <GitHub owner, owner>` to also list your own pull requests whose checks passed). The strip itself, and turning it on, are in the Brief plugin (0.14.0); without it this does nothing. Sessions are passed to `scripts/open_questions_sync.py` as a JSON file, never on the command line.
+
 ## 2026-12-21
 HQ can now remember updates you promised people by email: when one is due and you haven't sent it, you get one line and a draft in the thread, never sent for you.
 - hq 1.3.0. All new options are off until you turn them on (say "what can I turn on?" or run `/hq:setup`): `Promised updates`, `Meetings today` and `Sessions to archive` in Morning, `Notes inbox` and `Changes log`.
