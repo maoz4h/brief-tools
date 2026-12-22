@@ -43,6 +43,7 @@ The message, in this order:
 
 ## 2. Post
 - **One message,** sections in the order above, with empty ones left out. One line per item. Write it with the humanizer skill, in the language `config/brief.md` sets (English when it sets none).
+- **Card language:** with `- Card language: source` in `config/morning.md`, an item that came in another language (a group's notice, a town event, an email or a post written in it) stays in that language, in the message and on its card, so no detail is lost in translation. Everything else (shipped, checks, projects, Morning's own lines) stays in Morning's language. Without the line, or with `one`, every item is in Morning's language.
 - **Numbering:** every item in the message gets a number, in one running sequence across all sections (1, 2, 3 ...), so no number repeats. Links in a section header don't get a number.
 - **Links:** every PR, page, file or event you name gets its full clickable link. When a section's source gives an item no link of its own, use the link the section says to use instead (for example a search link); when there's none at all, give no link and say "(no link)", never a made-up one.
 - **Ending:** end with the first decision as a question, with the choices in words. One question at a time.
@@ -58,6 +59,7 @@ The same items as the message, as cards the person answers one by one, most urge
 
 **Build the cards.** Gather and write every item as section 2 says (numbers, links, the humanizer, the language), then make one card per numbered item and write them, as JSON, to the cards file: `brief-morning-cards.json` next to the state file (`morning.py cards --config CFG` reads it there). It's local and holds today's items only. Never put it in the Brief or any repo; each Morning overwrites it.
 - Top: `"date"` (today), `"dir"` (`rtl` for right-to-left languages), and `"labels"` translating the buttons when the language isn't English: `back`, `skip`, `got_it`, `add`, `none`, `progress` (keeps `{done}` and `{total}`), `send`, `summary`, `skipped`, `header`, `no_date`, `copy` (shown with the answers if the app can't fill the chat box), `type` (the reply box's hint), `reply` (its button), `note` (the word before a typed reply in the answers), `empty` (shown when Reply is pressed with nothing typed).
+- A card in a language other than the top `"dir"`'s (see "Card language") gets its own `"dir"` (`rtl` or `ltr`) and its own button words in that language; Back, Skip and the other labels stay in Morning's language.
 - Each card: `"item"` (its number in the message), `"section"`, `"tag"` (the source tool in plain words: Inbox, Events Scout, Kids' groups, Quality, Safety net, Sessions, Shipped, Checks, On you ...), `"title"` (one line), `"context"` (short lines: which child, group or project, who posted, the date, what to do, and the deadline or the `no_date` label), `"links"` (`{"label", "url"}`, every link the item has; every event gets its link; only http or https), and `"tier"`:
   - `urgent`: "worse" checks, a late Waiting PR, the `first` lines, anything due today;
   - `risk`: security or quality findings (a leak, a failed backup, a tool that stopped);
