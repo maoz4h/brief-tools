@@ -118,7 +118,7 @@
       "default": "off",
       "value": "hide",
       "off": "show",
-      "since": "1.3.0"
+      "since": "1.4.0"
     }
   ],
   "settings": [

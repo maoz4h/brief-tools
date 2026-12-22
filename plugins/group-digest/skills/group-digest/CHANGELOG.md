@@ -2,7 +2,7 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
-## 2026-12-21 (1.3.0)
+## 2026-12-22 (1.4.0)
 Morning can now leave out a notice about something that is already in your calendar.
 - New optional line in `config/group-digest.md`: `- Known events: hide` (no line means every notice shows, as before). You still see what a notice adds, and one line names what was left out.
 - A safety notice, or one you asked back, is never left out.

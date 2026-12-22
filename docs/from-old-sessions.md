@@ -421,7 +421,7 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Main (brief 0.12.1) merged in: Morning's tip keeps tips.md in the plugin data folder; care's Proposals and Weekly review parts stay around it. brief stays 0.13.0.
 - Review fixes, text only: Weekly review names CONTEXT.md; Auto facts reads the file on `Learn log:` and never calls a missing log ok; Public repos names any owner whose list couldn't be read, never clean.
 
-## 2026-12-21 · group-digest 1.3.0: known events (step 6c, branch digest-options)
+## 2026-12-21 · group-digest 1.4.0 (was 1.3.0 until #60 took that number): known events (step 6c, branch digest-options)
 - Decision: a notice left out gets its own status, `known`, not `seen`, and `notices.py reopen` brings it back. `seen` is the person's own answer and is kept as an example of what matters to them.
 - Decision: in doubt the notice shows, and the ones left out are always named, so a wrong guess can be noticed.
 - `options.py check` now also reads a config shape indented by four spaces, as group-digest's setup writes it; before, that plugin would have passed with nothing described. The WAITING list in its test is empty.
