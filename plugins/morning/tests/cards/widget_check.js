@@ -21,11 +21,14 @@ let sent = null; if (process.argv[4] !== "nosend") global.sendPrompt = t => { se
 eval(script);
 const body = ids["mc-body"], log = [];
 const title = () => (body.all("h3")[0] || {}).textContent;
-const button = text => body.all("button").find(b => b.textContent.startsWith(text));
+const label = b => b.textContent.replace(/^\u2713 /, "");  // a ticked option starts with a check mark
+const button = text => body.all("button").find(b => label(b).startsWith(text));
 const step = what => log.push({ what, progress: ids["mc-p"].textContent, title: title(),
   box: (body.all("input")[0] || {}).value, links: body.all("a").map(a => a.getAttribute("href")), text: body.textContent,
   dir: body.firstChild ? body.firstChild.getAttribute("dir") : null,
-  rowdirs: body.all("div").filter(d => d.on.click).map(d => d.getAttribute("dir")) });
+  rowdirs: body.all("div").filter(d => d.on.click).map(d => d.getAttribute("dir")),
+  buttons: body.all("button").map(b => ({ text: b.textContent, pressed: b.getAttribute("aria-pressed"),
+    bg: b.style.background || "" })) });
 step("start");
 const actions = JSON.parse(process.argv[3] || "[]");
 for (const a of actions) {
