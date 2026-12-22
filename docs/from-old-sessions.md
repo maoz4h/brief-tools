@@ -353,3 +353,8 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - `schedule-tomorrow` exists, but no job runs it for everyone; it needs a session with the calendar.
 - The code review found eleven things in the first version, all fixed with tests: a notebook needed every day was taken for the line that opens a lesson; an approved day with no event passed; one colour covered two things; a day header with no date was dropped; plurals weren't seen; an item a newer message cancelled was reported; a scanned replacement left the old week active; other events at the reminder time were checked too.
 - `schedule-done` therefore also takes `--reminders` (the approved days), so an event that was never created stops it.
+
+## 2026-12-22 · morning 1.4.0: each item in its own language
+- Decision: `Card language: one|source` is an optional morning config line (default one), format stays 1. With `source`, items that came in another language (group notices, town events, emails) keep it; Morning's own parts stay in Morning's language. Asked for by the maintainer 2026-12-22.
+- Each card may carry `"dir"` (ltr or rtl, whitelisted in load_cards); the widget sets it with setAttribute on the card and its summary row. Labels (Back, Skip...) stay in Morning's language; a card in another language gives its own button words.
+- Review and security review: no findings.
