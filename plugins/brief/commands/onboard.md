@@ -95,6 +95,10 @@ Use the real folder path. If the line (or one pointing at the same folder) is al
 
 Follow sections 2 to 5 of `${CLAUDE_PLUGIN_ROOT}/commands/setup.md` (where tools run by default, the update channel, the inbox repo, brief-learn and its schedule): one question at a time, as everywhere here. Note "Settings: done" in the progress file.
 
+## 4c. The open-questions strip (recommended)
+
+Only when I'm in the Claude desktop app or a terminal (skip it in a cloud chat, and say nothing). Ask once: "Want a strip of open questions above the message box? Each question a chat or a tool is waiting on shows there with its answer buttons, until you answer it. It shows in the Claude desktop app (and a terminal), not on your phone: there, questions still come at the end of each chat. Recommended. yes or no". On yes: run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/open_questions.py on`, add `- Open questions: on` to `config/brief.md` in my Brief, and say it starts in my next session. On no: write `- Open questions: off`. Either way note "Open questions: done" in the progress file, and don't ask again.
+
 ## 5. Lessons
 
 Say once: "Your Brief is ready. Now 8 short lessons on how it all works, one at a time. Say next, skip, stop, or ask me anything."

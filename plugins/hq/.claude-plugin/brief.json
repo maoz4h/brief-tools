@@ -155,6 +155,20 @@
       "default": "off",
       "value": "log-pushes.md",
       "since": "1.3.0"
+    },
+    {
+      "name": "Open questions",
+      "does": "Every hour, the Brief plugin's open-questions strip gets what HQ finds waiting on you: your own pull requests whose checks passed, sessions waiting on you, Morning's unanswered cards and each question HQ asks. Needs the Brief plugin's Open questions strip turned on first.",
+      "fits": "they use the Brief strip and want it to show their merges and waiting sessions too",
+      "needs": [
+        "desktop",
+        "plugin:brief"
+      ],
+      "setting": "Open questions",
+      "default": "off",
+      "off": "off",
+      "how": "say \"/hq:setup\" and turn on Open questions; name your GitHub user to also list pull requests ready to merge.",
+      "since": "1.4.0"
     }
   ],
   "settings": [

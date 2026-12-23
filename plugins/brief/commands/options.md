@@ -32,4 +32,4 @@ For someone who wants the whole experience instead of picking one by one ("set i
 - Check it: run the tool's own `check-config` when it has one. If that finds a problem the change made, set it back and tell me.
 - Commit only that file in my Brief ("<tool>: <option> on") and push if the Brief has a remote. Add the usual line to `checks.md`, dated for when the option will first have done something.
 - Say when I'll first see it work.
-- Turning off something that also has a schedule, a routine or a copy elsewhere (brief-learn, quick checks, worth-it on the phone): the line alone isn't enough. Say what else stops with it, and do that on my yes. When `set` says one line can't turn it off, edit or remove the line yourself after showing me.
+- Turning off something that also has a schedule, a routine or a copy elsewhere (brief-learn, quick checks, worth-it on the phone, the Open questions strip, which `scripts/open_questions.py off` stops): the line alone isn't enough. Say what else stops with it, and do that on my yes. When `set` says one line can't turn it off, edit or remove the line yourself after showing me.

@@ -10,4 +10,4 @@ description: Turn HQ off - stops its hourly run and removes it from your Brief's
    - `config/hq.md` and `queue.md` in my Brief (`coaching.md`, `promises.md` and the changes log too, if there are any)
    - `~/.local/state/brief-hq/`
    - the Telegram items in my keychain, if I made them: `security delete-generic-password -s brief-hq-telegram-token` and the same with `brief-hq-telegram-chat`
-4. Other tools keep their heartbeat files. If I install HQ again, they are checked again with no edit.
+4. The Brief plugin's open-questions strip stays as it is, without HQ's hourly items; it has its own off. Other tools keep their heartbeat files. If I install HQ again, they are checked again with no edit.

@@ -32,4 +32,5 @@ Settings for the Brief plugin. This file lives only in your own private Brief, a
 - Learn skip: repos it never reads, even when they are checked out or named under Sources. Comma separated, or none.
 - Proposals in Morning (optional): on shows brief-learn's open pull request in Morning, one numbered line per change, and merges it on your answer there. No line means off.
 - Weekly review (optional): on lists the CONTEXT.md lines older than a week, once a week in Morning, to keep or drop. No line means off.
+- Open questions (optional): on shows a strip above the message box in the Claude desktop app (and a terminal; not on the phone) with each question a chat or a tool is waiting on, and its answer buttons. Turned on with `scripts/open_questions.py on`, off with `off`. No line means off.
 - Push log: the file in your Brief where your main chat logs what it built (new tools, moved routines, new rules), or none. brief-learn checks that your Brief already says each line since its last run, and fixes it when it doesn't.

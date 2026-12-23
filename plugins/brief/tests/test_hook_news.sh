@@ -22,7 +22,7 @@ run "two no's: stopped"           none  "Feature news: stopped"
 run "yes, features left"          offer "Feature news: yes
 Features offered: installed-note, remember"
 run "yes, all offered"            none  "Feature news: yes
-Features offered: build-loop, installed-note, remember, no-worse, house-rules, settings, worth-it-recall, tools-generated, keep-moving, brief-learn, options, guide, everything, paid-yes, project-folder"
+Features offered: build-loop, installed-note, remember, no-worse, house-rules, settings, worth-it-recall, tools-generated, keep-moving, brief-learn, options, guide, everything, paid-yes, project-folder, open-questions"
 printf '%s\n' "Tips: off" > "$B/tips.md"
 run "tips stopped: no news"       none  "Feature news: yes"
 printf '%s\n' "- 2026-12-02 · hq/Meeting prep · ab12cd34 · fits · offered" > "$B/tips.md"
