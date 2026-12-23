@@ -1,7 +1,8 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Pick, Question } from '../types'
+import type { Deck, Pick, Question, Replies } from '../types'
+import { answered, answersIn, carried, deckFrom, deckOf, fileMessage, nextOpen, progress, SKIPPED, typed } from './cards'
 
 // The Brief plugin's "Open questions" option (off by default). A JSON list of { q, since, answers, src } in one
 // file that every tool shares: ~/.local/state/brief/open-questions.json, or the path in $BRIEF_OPEN_QUESTIONS.
@@ -21,6 +22,11 @@ export function dismissedFile(list: string): string {
   return list.replace(/\.json$/, '') + '-dismissed.json'
 }
 
+/** Where a tool leaves checked cards for the panel (Morning: what `morning.py cards` prints). Read once, then removed. */
+export function cardsFile(list: string): string {
+  return list.replace(/\.json$/, '') + '-cards.json'
+}
+
 const list = atom({ plugin: 'brief', key: 'list' } as const, [] as Question[])
 const open = atom({ plugin: 'brief', key: 'open' } as const, '')
 const all = atom({ plugin: 'brief', key: 'all' } as const, false)
@@ -35,10 +41,28 @@ const idle = atom({ plugin: 'brief', key: 'idle' } as const, -1)
 // "Answer as cards": 0 when free, the press time while it waits for its turn, minus that time once its own turn started.
 const asked = atom({ plugin: 'brief', key: 'asked' } as const, 0)
 
+// The cards panel: its cards, the card it shows (their count: the summary), the answers so far, and a pick card's ticks.
+const PANE = 'cards'
+const deck = atom({ plugin: 'brief', key: 'deck' } as const, null as Deck | null)
+const place = atom({ plugin: 'brief', key: 'at' } as const, 0)
+const replies = atom({ plugin: 'brief', key: 'replies' } as const, {} as Replies)
+const ticks = atom({ plugin: 'brief', key: 'ticks' } as const, [] as string[])
+
 const CARDS_REQUEST = 'Show my open questions as cards (from the strip).'
 
 const PICKED = '#C9F2D0'
 const PICKED_INK = '#14401F'
+const PROGRESS = '#2E9E4F'
+
+/** The pressed answer's box. A border would make it three rows tall in a terminal. */
+function green(surface: string) {
+  return {
+    flexShrink: 0,
+    backgroundColor: PICKED,
+    paddingX: 1,
+    ...(surface === 'terminal' ? {} : { borderStyle: 'round' as const, borderColor: PICKED }),
+  } as const
+}
 
 /** A turn ended: free the button if that was the cards turn, keep it held if the request is still queued. */
 export function afterTurn(asked: number): number {
@@ -119,6 +143,18 @@ export function fillFor(draft: string, q: string, answer: string): { text: strin
   return { text: rest.join('\n'), mode: 'replace' }
 }
 
+/** Several answers at once, by the same rule: the whole draft when a line of it changes, else only what is added. */
+export function fillAll(draft: string, answers: { q: string; answer: string }[]): { text: string; mode: 'replace' | 'append' } {
+  let text = draft
+  let isReplaced = false
+  for (const a of answers) {
+    const f = fillFor(text, a.q, a.answer)
+    text = f.mode === 'replace' ? f.text : text + f.text
+    if (f.mode === 'replace') isReplaced = true
+  }
+  return isReplaced ? { text, mode: 'replace' } : { text: text.slice(draft.length), mode: 'append' }
+}
+
 /** The strip's questions that a set of question buttons answered, as reply lines. A button's text starts with the strip's words. */
 export function linesFrom(items: Question[], answers: unknown): string {
   if (!answers || typeof answers !== 'object') return ''
@@ -190,6 +226,17 @@ export function withQuestion(items: Question[], q: Question, since: string, sess
   return [...rest, { ...q, since, session }]
 }
 
+/**
+ * The answer a typed message gives when it is only that answer's words, or null. Only with one question waiting: with
+ * two, nothing says which one was meant.
+ */
+export function typedAnswer(items: Question[], text: string): Pick | null {
+  const [x] = items
+  if (!x || items.length !== 1) return null
+  const answer = (x.answers ?? ['Yes', 'No']).find(a => a === text.trim())
+  return answer === undefined ? null : { q: x.q, answer }
+}
+
 export function isLater(answer: string): boolean {
   return /^(not yet|later|skip)$/i.test(answer.trim())
 }
@@ -240,7 +287,29 @@ async function change($: EngineInterface, fn: (items: Question[]) => Question[])
   await settle($, next)
 }
 
-let lastIdle = -1
+type Line = { line: string; on: boolean }
+
+// The empty strip's line, one for all open windows and kept from session to session: `on` while the list is empty,
+// and afterwards the last line shown, so the next one differs. This copy serves when the plugin's store can't be read.
+let ownLine: Line = { line: '', on: false }
+
+async function sharedLine($: EngineInterface): Promise<Line> {
+  try {
+    const d = (await $.store.get('empty-line')) as Partial<Line> | null | undefined
+    return { line: typeof d?.line === 'string' ? d.line : '', on: d?.on === true }
+  } catch {
+    return ownLine
+  }
+}
+
+async function shareLine($: EngineInterface, l: Line) {
+  ownLine = l
+  try {
+    await $.store.set('empty-line', l)
+  } catch {
+    // only a joke: it never stops the strip
+  }
+}
 
 /** After the list changes: drop the marks of questions that left, and choose a line when it empties. */
 async function settle($: EngineInterface, items: Question[]) {
@@ -248,9 +317,72 @@ async function settle($: EngineInterface, items: Question[]) {
     const live = cur.filter(x => items.some(i => i.q === x.q))
     return live.length === cur.length ? cur : live
   })
-  await update($, idle, cur => (items.length > 0 ? -1 : cur < 0 ? nextIdle(lastIdle, Math.random()) : cur))
-  const line = await read($, idle)
-  if (line >= 0) lastIdle = line
+  const kept = await sharedLine($)
+  if (items.length > 0) {
+    if (kept.on) await shareLine($, { ...kept, on: false })
+    await update($, idle, () => -1)
+    return
+  }
+  // The first window that sees the list empty picks the line; the others show the same one.
+  let i = kept.on ? IDLE_LINES.indexOf(kept.line) : -1
+  if (i < 0) {
+    i = nextIdle(IDLE_LINES.indexOf(kept.line), Math.random())
+    await shareLine($, { line: IDLE_LINES[i] ?? '', on: true })
+  }
+  await update($, idle, () => i)
+}
+
+/**
+ * Show a deck in the panel. False when nothing here can draw it now (a phone, a narrow terminal, a run with nobody
+ * there); then it is closed again, so it doesn't come up later next to the fallback.
+ */
+async function show($: EngineInterface, d: Deck): Promise<boolean> {
+  const kept = carried(await read($, deck), await read($, replies), d)
+  await update($, deck, () => d)
+  await update($, replies, () => kept)
+  await update($, ticks, () => [])
+  await update($, place, () => nextOpen(d, kept, -1))
+  try {
+    if ((await $.ui.open({ id: PANE, title: d.header })).isPlaced) return true
+    await $.ui.close({ id: PANE })
+  } catch {
+    // no panel here: the caller falls back
+  }
+  return false
+}
+
+/** Move to card `i`, with a pick card's ticks as they were answered. */
+async function go($: EngineInterface, d: Deck, i: number) {
+  const c = d.cards[i]
+  const v = c?.kind === 'pick' ? (await read($, replies))[String(c.n)] : undefined
+  const on = v === undefined ? [] : v.split(' | ')
+  await update($, ticks, () => (c ? c.answers.filter(a => on.includes(a)) : []))
+  await update($, place, () => i)
+}
+
+/** Answer card `i` (or skip it: an answer it already has stays) and go on. */
+async function reply($: EngineInterface, d: Deck, i: number, value: string) {
+  const n = String(d.cards[i]?.n)
+  await update($, replies, cur => (value === SKIPPED && n in cur ? cur : { ...cur, [n]: value }))
+  await go($, d, nextOpen(d, await read($, replies), i))
+}
+
+/** Every answer into the message box, for the person to send. The panel closes only once the box holds them. */
+async function putAnswers($: EngineInterface, d: Deck) {
+  const got = await read($, replies)
+  const draft = (await $.prompt.read()).text
+  const given = answersIn(d, got)
+  const fill = d.from === 'strip'
+    ? fillAll(draft, given)
+    : { text: `${draft === '' || draft.endsWith('\n') ? '' : '\n'}${fileMessage(d, got)}`, mode: 'append' as const }
+  if (!(await $.prompt.fill(fill)).isFilled) {
+    $.ui.toast("The message box didn't take your answers. They are still in the panel: press again.")
+    return
+  }
+  if (d.from === 'strip') for (const a of given) await update($, picks, cur => pick(cur, a.q, a.answer))
+  await update($, deck, () => null)
+  await update($, replies, () => ({}))
+  await $.ui.close({ id: PANE })
 }
 
 async function dismiss($: EngineInterface, src: string) {
@@ -281,6 +413,17 @@ async function onReply($: EngineInterface, text: string) {
   await change($, cur => afterReply(cur, text, session))
 }
 
+// The questions the strip shows in this chat now; none until it is drawn here.
+let drawn: string[] = []
+
+/** A typed message as the reply lines it stands for: a lone answer to the one question on screen is a press of it. */
+async function asReply($: EngineInterface, text: string): Promise<string> {
+  const a = typedAnswer((await current($)) ?? [], text)
+  if (!a || drawn.length !== 1 || drawn[0] !== a.q) return text
+  await update($, picks, cur => pick(cur, a.q, a.answer))
+  return answerLine(a.q, a.answer)
+}
+
 async function refresh($: EngineInterface) {
   const items = await current($)
   const f = items ? null : await files($)
@@ -297,7 +440,125 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await refresh($)
     $.clock.every(20000, () => refresh($))
+    try {
+      const f = await files($)
+      if (f) {
+        await $.tool.register({
+          name: 'show_cards',
+          description: `Show checked cards in a panel beside the chat, one at a time, with no more model calls. First write the output of \`morning.py cards\` to ${cardsFile(f.file)}; this reads that file once and removes it. Takes no input. Says whether the panel is on screen; when it isn't, use the skill's other way to show them.`,
+          inputSchema: { type: 'object', properties: {} },
+        })
+      }
+    } catch {
+      // without the tool, Morning shows its cards the way it did before
+    }
     return next(e)
+  })
+
+  on('tool.run', { tool: 'mcp__brief__show_cards' }, async $ => {
+    const f = await files($)
+    if (!f) return { result: 'Not shown: the Open questions option is off.' }
+    let d: Deck | null = null
+    try {
+      d = deckOf(await $.fs.read(cardsFile(f.file)))
+      await $.fs.remove(cardsFile(f.file))
+    } catch {
+      // no file, or it couldn't be removed: a deck that was read is still shown
+    }
+    if (!d) return { result: `Not shown: ${cardsFile(f.file)} is missing or isn't the output of morning.py cards.` }
+    return { result: (await show($, d)) ? `Shown: ${d.cards.length} cards.` : 'Not shown: nothing here can draw the panel.' }
+  }).catch(() => ({ result: 'Not shown: the panel failed.' }))
+
+  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    const { Box, Button, Input, Link, Progress, Text } = $.ui.resolve(e)
+    const d = await read($, deck)
+    if (!d) return <Text dimColor>No cards.</Text>
+    const got = await read($, replies)
+    const bar = progress(d, got)
+    if (e.props.placement === 'widget') return <Text>{bar}</Text>
+    const at = await read($, place)
+    const ticked = await read($, ticks)
+    const L = d.labels
+    const c = d.cards[at]
+    const top = (
+      <Box flexDirection="column" gap="sm">
+        <Progress label={d.header} value={answered(got)} max={d.cards.length} valueText={bar} color={PROGRESS} />
+        <Box flexDirection="row" gap="sm">
+          {at > 0 ? <Button key="back" label={L.back} onPress={() => go($, d, at - 1)} /> : null}
+          {c ? <Button key="skip" label={L.skip} onPress={() => reply($, d, at, SKIPPED)} /> : null}
+        </Box>
+      </Box>
+    )
+    if (!c) {
+      return (
+        <Box flexDirection="column" gap="md">
+          {top}
+          <Text bold>{L.summary}</Text>
+          {d.cards.map((x, i) => {
+            const v = got[String(x.n)]
+            return (
+              <Button key={`sum${x.n}`} plain label={`${x.n}. ${x.title}`} onPress={() => go($, d, i)}>
+                <Text wrap="wrap" dir={x.dir ?? d.dir}>{x.n}. {x.title} <Text dimColor>— {v === undefined || v === SKIPPED ? L.skipped : v}</Text></Text>
+              </Button>
+            )
+          })}
+          {answered(got) > 0 ? <Button key="send" variant="primary" label={L.send} onPress={() => putAnswers($, d)} /> : null}
+        </Box>
+      )
+    }
+    const mine = got[String(c.n)]
+    const dir = c.dir ?? d.dir
+    return (
+      <Box flexDirection="column" gap="md">
+        {top}
+        <Text dimColor dir={dir}>{c.tag}</Text>
+        <Text bold wrap="wrap" dir={dir}>{c.n}. {c.title}</Text>
+        {c.context.map(x => <Text wrap="wrap" dir={dir}>• {x}</Text>)}
+        {c.links.map(l => <Link href={l.url} label={l.label} />)}
+        <Box flexDirection="row" flexWrap="wrap" gap="sm">
+          {c.answers.map((a, j) => {
+            if (c.kind === 'pick') {
+              const isOn = ticked.includes(a)
+              return (
+                <Button
+                  key={`a${j}`}
+                  label={isOn ? `✓ ${a}` : a}
+                  onPress={() => update($, ticks, cur => (cur.includes(a) ? cur.filter(x => x !== a) : [...cur, a]))}
+                />
+              )
+            }
+            return mine === a ? (
+              <Box key={`a${j}`} {...green(e.surface)}>
+                <Text color={PICKED_INK}>{a}</Text>
+              </Box>
+            ) : (
+              <Button key={`a${j}`} label={a} onPress={() => reply($, d, at, a)} />
+            )
+          })}
+        </Box>
+        {c.kind === 'pick' ? (
+          <Box flexDirection="row" gap="sm">
+            <Button
+              key="add"
+              variant="primary"
+              label={ticked.length > 0 ? `${L.add} (${ticked.length})` : L.add}
+              onPress={() => (ticked.length > 0 ? reply($, d, at, c.answers.filter(a => ticked.includes(a)).join(' | ')) : undefined)}
+            />
+            <Button key="none" label={L.none} onPress={() => reply($, d, at, L.none ?? 'None')} />
+          </Box>
+        ) : null}
+        <Input
+          key={`note${c.n}`}
+          placeholder={L.type}
+          submitLabel={L.reply}
+          onSubmit={v => {
+            const words = typed(d, v)
+            if (words) void reply($, d, at, words)
+          }}
+        />
+        {mine !== undefined && mine !== SKIPPED && !c.answers.includes(mine) ? <Text dimColor wrap="wrap">✓ {mine}</Text> : null}
+      </Box>
+    )
   })
 
   // The cards request's own turn began: only its end frees the button.
@@ -332,7 +593,7 @@ export const register: Register = on => {
   // Clearing an answered question must never hold up the prompt: on any failure, the prompt goes on as typed.
   on('prompt.submit', async ($, e, next) => {
     const kind = e.origin.kind
-    if (kind === 'composer' || kind === 'bridge') await onReply($, e.text)
+    if (kind === 'composer' || kind === 'bridge') await onReply($, await asReply($, e.text))
     return next(e)
   }).catch(($, e, next) => next(e))
 
@@ -353,6 +614,7 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const items = await read($, list)
+    if (e.surface !== 'mobile') drawn = e.props.hasSurvey ? [] : items.map(x => x.q) // a phone doesn't show the strip
     if (e.props.hasSurvey) return next(e)
     if (items.length === 0) {
       const line = IDLE_LINES[await read($, idle)]
@@ -378,6 +640,9 @@ export const register: Register = on => {
             label={asking ? 'On the way…' : 'Answer as cards'}
             onPress={async () => {
               const t = await $.clock.now()
+              if (isAsking(await read($, asked), t)) return
+              // The panel opens at once, with no model call. Only where it can't be drawn is Claude asked to show them.
+              if (await show($, deckFrom(items))) return
               let first = false
               await update($, asked, cur => {
                 first = !isAsking(cur, t)
@@ -412,13 +677,7 @@ export const register: Register = on => {
               </Box>
               {(x.answers ?? ['Yes', 'No']).map((ans, j) =>
                 mark?.answer === ans ? (
-                  <Box
-                    key={`q${i}a${j}`}
-                    flexShrink={0}
-                    backgroundColor={PICKED}
-                    paddingX={1}
-                    {...(e.surface === 'terminal' ? {} : { borderStyle: 'round' as const, borderColor: PICKED })}
-                  >
+                  <Box key={`q${i}a${j}`} {...green(e.surface)}>
                     <Text color={PICKED_INK}>{ans}</Text>
                   </Box>
                 ) : (
