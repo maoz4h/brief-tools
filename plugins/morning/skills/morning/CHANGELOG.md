@@ -2,6 +2,10 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-23 (1.5.0)
+If you turned on the Brief plugin's strip of open questions, Morning's cards now open in its panel beside the chat.
+- Nothing to do. Without the strip, cards come as before. In the panel, a typed reply takes the place of a button's answer; it isn't added to it. Still format 1.
+
 ## 2026-12-22 (1.4.1)
 On a card where you tick options, a ticked option now shows a check mark and a highlight, and the Add button counts how many you picked.
 - Nothing to do. Still format 1.

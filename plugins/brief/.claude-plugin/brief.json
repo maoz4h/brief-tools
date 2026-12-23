@@ -36,7 +36,7 @@
   "needs": [],
   "secrets": [],
   "local_data": [
-    "the open-questions list (~/.local/state/brief/open-questions.json, or $BRIEF_OPEN_QUESTIONS) and the questions you put off, only while Open questions is on"
+    "the open-questions list (~/.local/state/brief/open-questions.json, or $BRIEF_OPEN_QUESTIONS), the questions you put off, the line an empty strip shows, and Morning's cards on their way to the panel (removed once read), only while Open questions is on"
   ],
   "config_format": 2,
   "options": [
@@ -120,7 +120,7 @@
     },
     {
       "name": "Open questions",
-      "does": "A strip above the message box lists each question a chat or a tool is waiting on, with its answer buttons, until you answer it. In the Claude desktop app (and a terminal), not on the phone: there the questions still come at the end of each chat.",
+      "does": "A strip above the message box lists each question a chat or a tool is waiting on, with its answer buttons, until you answer it. \"Answer as cards\" shows them one at a time in a panel beside the chat, at once and with no call to Claude. In the Claude desktop app (and a terminal), not on the phone: there the questions still come at the end of each chat.",
       "fits": "they lose track of which questions in which chats still wait for them",
       "needs": [
         "desktop"

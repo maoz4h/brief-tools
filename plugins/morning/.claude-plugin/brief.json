@@ -22,7 +22,8 @@
     "the Brief's log, and push log when set (a dated 'Morning posted' line)",
     "config/morning.md (setup, remove, upgrade only)",
     "local: the state file (config's State line, default ~/.local/state/brief-morning-date)",
-    "local: today's cards file (brief-morning-cards.json next to the state file), overwritten each Morning"
+    "local: today's cards file (brief-morning-cards.json next to the state file), overwritten each Morning",
+    "local: the same cards, checked, for the Brief plugin's panel (open-questions-cards.json next to its list), only while its Open questions strip is on; removed once read"
   ],
   "morning": "none",
   "heartbeat": "heartbeat.md",
