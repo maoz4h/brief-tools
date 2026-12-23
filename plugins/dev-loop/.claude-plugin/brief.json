@@ -8,7 +8,7 @@
     "config/dev-loop.md",
     "your private words file and the private data files the config names (on this computer only)",
     "the commits being pushed, in the repos you chose",
-    "pull requests of the repos on `Model review` (with gh)",
+    "pull requests of the repos on `Model review`, and their `model-review` status (with gh)",
     "the roadmap files listed under `## Roadmaps` (read only)"
   ],
   "writes": [
@@ -19,7 +19,7 @@
     "the page on `Roadmap file` in the Brief"
   ],
   "morning": "none",
-  "heartbeat": "none",
+  "heartbeat": "heartbeat.md",
   "needs": [
     "brief"
   ],
@@ -51,6 +51,20 @@
       "default": "off",
       "how": "say \"/dev-loop:setup\" and name the repos; then run /dev-loop:review after each push.",
       "since": "0.1.0"
+    },
+    {
+      "name": "Review check",
+      "does": "Once a day HQ tells you about an open pull request whose model review never ran, never finished or failed: its number and what's wrong, never what the review found.",
+      "fits": "a pull request waited because nobody ran its model review",
+      "needs": [
+        "github",
+        "plugin:hq",
+        "option:Model review"
+      ],
+      "setting": "Review check",
+      "default": "off",
+      "value": "on",
+      "since": "0.2.0"
     },
     {
       "name": "One roadmap",
