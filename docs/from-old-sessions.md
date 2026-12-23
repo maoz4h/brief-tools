@@ -455,6 +455,13 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Review fixes, kept through the move: closing questions only from the last line (not code, URLs or a question the paragraph answers); chat items carry their session id; writes go through a temp file and a rename, and a list that can't be read is never written over; merge questions only for your own PRs with at least one check; sessions passed as a JSON file (a quote in a question broke the shell line); `off` removes everything the option kept.
 - Second review (after the move), all fixed: hq's option named brief's option as its own need (options.py reads `option:` within one tool), so it needs `plugin:brief` and says so in words; turning it off from /brief:options or /brief:remove now runs `open_questions.py off`; `BRIEF_OPEN_QUESTIONS` takes only an absolute path or `~/...`, the same in all three readers; the module doesn't bring the list back if it was turned off mid-write; a folder at the list's path is refused.
 - Version: brief 0.13.2 (dev-loop, #62) and 0.13.3 (brief-rules) are taken by open branches; this is 0.14.0.
+## 2026-12-22 · brief 0.13.3 rules (branch brief-rules)
+- Two new rules, written generally: paid runs only on a yes that shows the cost (Part A), and one folder per project's material (Part C).
+- Version: brief 0.13.2 is dev-loop's (#62). If this merges first, renumber one of them.
+- Review fix (same day): the folder rule now offers and saves only on the user's yes (Part A says the Brief changes only when the user asks), keeps code only in a project's own repo (no raw code in the Brief), never keeps secrets, and keeps a link and a summary when a file can't be kept without other people's details.
+## 2026-12-22 · job-scout 0.7.1 (branch gotfriends-main)
+- The home fetch now skips when the data repo is on another branch than the one the morning run reads, and exits 3, so the fail counter rises and hq's health check speaks after two runs, instead of skipping silently forever.
+- Review fix (same day): zsh runs TRAPEXIT in `$(...)` subshells too, which reset the fail counter to 0 on every run (on main already, via the commit line's `$(...)`). The trap now returns early when `ZSH_SUBSHELL` isn't 0. A remote whose default branch isn't recorded as origin/HEAD is asked with `git ls-remote --symref`.
 
 ## 2026-12-23 · worth-it 1.2.0: X posts with no video (branch worth-it-x-posts)
 - Why: `ingest.sh` said NO_VIDEO on an X text post and only a browser could read it, so a phone or cloud session couldn't.

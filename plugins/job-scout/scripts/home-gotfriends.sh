@@ -12,10 +12,24 @@ FAILS="${BRIEF_JOB_SCOUT_STATE:-$HOME/.local/state/brief-job-scout}/gotfriends-f
 mkdir -p "${FAILS:h}"
 TRAPEXIT() {
   local code=$? n=0
+  (( ZSH_SUBSHELL == 0 )) || return 0  # a $(...) inherits this trap: count only the script's own exit
   if [[ $code -ne 0 ]]; then n=$(( $(grep -Eom1 '^[0-9]{1,6}$' "$FAILS" 2>/dev/null || echo 0) + 1 )); fi
   print -r -- $n > "$FAILS"
 }
 cd "$DATA"
+# Commit only on the branch the cloud run reads: a session working in the data repo may have it on another branch,
+# and commits there never reach the morning run. Counted as a failed run, so the health check says so.
+WANT=$(git symbolic-ref --short -q refs/remotes/origin/HEAD 2>/dev/null || true)
+WANT=${WANT#origin/}
+if [[ -z "$WANT" ]]; then  # origin/HEAD not recorded here: ask the remote which branch is its default
+  WANT=$(git ls-remote --symref origin HEAD 2>/dev/null | awk '$1 == "ref:" && $3 == "HEAD" {sub("refs/heads/", "", $2); print $2; exit}' || true)
+fi
+WANT=${WANT:-main}
+HAVE=$(git rev-parse --abbrev-ref HEAD)
+if [[ "$HAVE" != "$WANT" ]]; then
+  print -r -- "job-scout data repo is on branch $HAVE, not $WANT: skipped (switch it back to $WANT)"
+  exit 3
+fi
 git pull -q --ff-only
 python3 -I "$HERE/collect.py" --data "$DATA" --gotfriends-only local/gotfriends.json >/dev/null
 python3 -I "$HERE/collect.py" --data "$DATA" --jobify local/jobify.json >/dev/null || echo "jobify: failed this run"

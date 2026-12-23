@@ -30,5 +30,20 @@ class KeepMovingRule(unittest.TestCase):
         self.assertLessEqual(tuple(map(int, shipped.split("."))), tuple(map(int, version.split("."))))
 
 
+class PaidAndFolderRules(unittest.TestCase):
+    def test_paid_runs_wait_for_a_yes_with_the_cost(self):
+        rule = part_a().split("**Paid runs only on a yes that shows the cost.**", 1)[1].split("\n- **", 1)[0]
+        self.assertIn("estimated cost", rule)
+        self.assertIn("Free tests", rule)
+
+    def test_one_folder_per_project_is_a_tidy_rule(self):
+        text = (ROOT / "rules.md").read_text()
+        part_c = text.split("## Part C", 1)[1]
+        rule = part_c.split("**One folder per project's material.**", 1)[1].split("\n- **", 1)[0]
+        for words in ("in full", "README.md", "docs/<project>/files/", "personal details", "on the user's yes",
+                      "Never keep secrets", "code go only there"):
+            self.assertIn(words, rule)
+
+
 if __name__ == "__main__":
     unittest.main()
