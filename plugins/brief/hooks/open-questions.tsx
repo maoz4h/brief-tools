@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Question } from '../types'
+import type { Pick, Question } from '../types'
 
 // The Brief plugin's "Open questions" option (off by default). A JSON list of { q, since, answers, src } in one
 // file that every tool shares: ~/.local/state/brief/open-questions.json, or the path in $BRIEF_OPEN_QUESTIONS.
@@ -26,6 +26,52 @@ const open = atom({ plugin: 'brief', key: 'open' } as const, '')
 const all = atom({ plugin: 'brief', key: 'all' } as const, false)
 const now = atom({ plugin: 'brief', key: 'now' } as const, 0)
 const handled = atom({ plugin: 'brief', key: 'handled' } as const, [] as string[])
+// Whether the option is on (the list file is there): an empty strip shows a line only then.
+const isOn = atom({ plugin: 'brief', key: 'on' } as const, false)
+// The answer pressed for each question: only that answer is drawn green.
+const picks = atom({ plugin: 'brief', key: 'picks' } as const, [] as Pick[])
+// Which line an empty strip shows; -1 while there are questions.
+const idle = atom({ plugin: 'brief', key: 'idle' } as const, -1)
+// "Answer as cards": 0 when free, the press time while it waits for its turn, minus that time once the turn started.
+const asked = atom({ plugin: 'brief', key: 'asked' } as const, 0)
+
+const PICKED = '#C9F2D0'
+const PICKED_INK = '#14401F'
+
+/** A turn ended: free the button if that was the cards turn, keep it held if the request is still queued. */
+export function afterTurn(asked: number): number {
+  return asked < 0 ? 0 : asked
+}
+
+export const IDLE_LINES = [
+  'Nothing is waiting on you. Suspicious.',
+  'All clear. Even the bots are bored.',
+  'You answered everything. Who are you?',
+  'Empty. I could make up a question, if you miss me.',
+  'Inbox zero has a cousin. You just met it.',
+  'No decisions left. You may now choose what to have for lunch.',
+  'All done. I will pretend to look busy.',
+  'Nothing here. Please do not start a new project to celebrate.',
+  'Clean strip. Take a screenshot, nobody will believe you.',
+  'The queue is empty. The agents are playing cards.',
+  'No questions. This line is unemployed too.',
+  'Quiet. Too quiet.',
+]
+
+/** A line for an empty strip, never the same one twice in a row. */
+export function nextIdle(last: number, random: number): number {
+  const i = Math.min(IDLE_LINES.length - 1, Math.floor(random * IDLE_LINES.length))
+  return i === last ? (i + 1) % IDLE_LINES.length : i
+}
+
+export function pick(cur: Pick[], q: string, answer: string): Pick[] {
+  return [...cur.filter(x => x.q !== q), { q, answer }]
+}
+
+/** Is a cards request still on its way? A stuck one frees the button after half an hour. */
+export function isAsking(asked: number, at: number): boolean {
+  return asked !== 0 && at - Math.abs(asked) < 30 * 60000
+}
 
 /** The list, or null when the text isn't a JSON list (a file caught half written: never write over it). */
 export function parse(text: string): Question[] | null {
@@ -165,6 +211,20 @@ async function change($: EngineInterface, fn: (items: Question[]) => Question[])
   if (JSON.stringify(next) === JSON.stringify(items)) return
   await put($, f.file, f.file, JSON.stringify(next, null, 1))
   await update($, list, () => next)
+  await settle($, next)
+}
+
+let lastIdle = -1
+
+/** After the list changes: drop the marks of questions that left, and choose a line when it empties. */
+async function settle($: EngineInterface, items: Question[]) {
+  await update($, picks, cur => {
+    const live = cur.filter(x => items.some(i => i.q === x.q))
+    return live.length === cur.length ? cur : live
+  })
+  await update($, idle, cur => (items.length > 0 ? -1 : cur < 0 ? nextIdle(lastIdle, Math.random()) : cur))
+  const line = await read($, idle)
+  if (line >= 0) lastIdle = line
 }
 
 async function dismiss($: EngineInterface, src: string) {
@@ -199,8 +259,11 @@ async function refresh($: EngineInterface) {
   const items = await current($)
   const f = items ? null : await files($)
   const at = await $.clock.now()
-  if (items) await update($, list, () => items)
-  else if (!f) await update($, list, () => []) // off: nothing shown; a half-written file keeps what was shown
+  if (items) {
+    await update($, list, () => items)
+    await settle($, items)
+  } else if (!f) await update($, list, () => []) // off: nothing shown; a half-written file keeps what was shown
+  await update($, isOn, () => items !== null || f !== null)
   await update($, now, () => at)
 }
 
@@ -213,6 +276,8 @@ export const register: Register = on => {
 
   on('turn.complete', async ($, e, next) => {
     const r = await next(e)
+    // Free the cards button when its own turn ends, not when a turn that was already running does.
+    await update($, asked, afterTurn)
     if (e.reason === 'answer') {
       const session = await $.session.id()
       const q = closingQuestion(r.text ?? '')
@@ -247,8 +312,16 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const items = await read($, list)
-    if (e.props.hasSurvey || items.length === 0) return next(e)
+    if (e.props.hasSurvey) return next(e)
+    if (items.length === 0) {
+      const line = IDLE_LINES[await read($, idle)]
+      if (!(await read($, isOn)) || !line) return next(e)
+      const { Text } = $.ui.resolve(e)
+      return <Text dimColor>✓ {line}</Text>
+    }
     const at = await read($, now)
+    const marks = await read($, picks)
+    const asking = isAsking(await read($, asked), at)
     const opened = await read($, open)
     const showAll = await read($, all)
     const { Box, Button, Text } = $.ui.resolve(e)
@@ -261,15 +334,26 @@ export const register: Register = on => {
           </Box>
           <Button
             key="cards"
-            label="Answer as cards"
-            onPress={() => {
+            label={asking ? 'On the way…' : 'Answer as cards'}
+            onPress={async () => {
+              const t = await $.clock.now()
+              let first = false
+              await update($, asked, cur => {
+                first = !isAsking(cur, t)
+                return first ? t : cur
+              })
+              if (!first) return
               // Resolves only when that turn starts: don't hold the press open.
-              void $.prompt.submit({ text: 'Show my open questions as cards (from the strip).' }).catch(() => undefined)
+              void $.prompt.submit({ text: 'Show my open questions as cards (from the strip).' }).then(
+                () => update($, asked, cur => (cur === t ? -t : cur)),
+                () => update($, asked, () => 0),
+              )
             }}
           />
         </Box>
         {shown.map((x, i) => {
           const a = age(x.since, at)
+          const mark = marks.find(m => m.q === x.q)
           return (
             <Box key={`row${i}`} flexDirection="row" gap="sm">
               <Box flexGrow={1} flexShrink={1}>
@@ -285,15 +369,28 @@ export const register: Register = on => {
                   </Text>
                 </Button>
               </Box>
-              {(x.answers ?? ['Yes', 'No']).map((ans, j) => (
-                <Button
-                  key={`q${i}a${j}`}
-                  label={ans}
-                  onPress={async () => {
-                    await $.prompt.fill({ text: answerLine(x.q, ans), mode: 'append' })
-                  }}
-                />
-              ))}
+              {(x.answers ?? ['Yes', 'No']).map((ans, j) =>
+                mark?.answer === ans ? (
+                  <Box
+                    key={`q${i}a${j}`}
+                    flexShrink={0}
+                    backgroundColor={PICKED}
+                    paddingX={1}
+                    {...(e.surface === 'terminal' ? {} : { borderStyle: 'round' as const, borderColor: PICKED })}
+                  >
+                    <Text color={PICKED_INK}>{ans}</Text>
+                  </Box>
+                ) : (
+                  <Button
+                    key={`q${i}a${j}`}
+                    label={ans}
+                    onPress={async () => {
+                      await $.prompt.fill({ text: answerLine(x.q, ans), mode: 'append' })
+                      await update($, picks, cur => pick(cur, x.q, ans))
+                    }}
+                  />
+                ),
+              )}
             </Box>
           )
         })}
