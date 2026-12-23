@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- worth-it 1.2.0: reads X posts that have no video by itself, long posts, articles and quoted posts included, so a phone or cloud session can judge them. X is asked first, with no sign-in; when it cuts the text, a session with a browser opens the page as before, and one without gets the full text from FxEmbed (a public service X doesn't run), which is sent only the post's number. Claude is told the source and whether the text is whole. Links with a video work as before.
 - Brief plugin 0.13.2: dev-loop is in the list of tools Claude offers ("show me the Brief tools").
 - dev-loop 0.1.0, new: for people who publish code. A leak scan before every push to a public repo you choose (your own private words, lines copied from your private files, a file named like one of them, and secrets with gitleaks; every pushed commit, not only the last), a model review of each pull request by your own Claude Code that sets a `model-review` check you can make required, and one page in your Brief with every project's Now, Next and Later. Each part is off until you turn it on; your words and files stay in your Brief.
 - Brief plugin 0.14.0: a strip of open questions above the message box, off until you turn it on (onboarding offers it; or say "turn on Open questions"). Each question a chat or a tool is waiting on shows with its answer buttons until you answer it. In the Claude desktop app and a terminal, not on the phone. The plugin's first hooks module (`plugins/brief/hooks/open-questions.tsx`); off, it shows and writes nothing.

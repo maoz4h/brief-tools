@@ -1,15 +1,22 @@
 #!/bin/bash
 # worth-it: turn a social-media video link into something Claude can judge.
-#   ingest.sh <url> [out-dir]
+#   ingest.sh <url> [out-dir] [--no-browser]
+#                              --no-browser: this session has no browser tools, so when X's own answer cuts a
+#                              text post, get the full text from FxEmbed (it gets the post's number, nothing else)
 #   ingest.sh --setup          install the tools only (the cloud environment's setup script runs this)
 # Writes into out-dir (default: a new temp folder, printed at the end):
 #   info.txt        title, author, date, caption, length, views (from the post)
 #   transcript.txt  what is said, word for word (whisper.cpp, local, Hebrew and English)
 #   frames/NN.jpg   one frame every few seconds, at most 16 (what is shown on screen)
-# Nothing leaves the computer except the download itself. The video and audio are deleted at the end.
+# An X post with no video: info.txt gets its text (x_post.py); no transcript or frames.
+# Nothing leaves the computer except the download itself and, for an X text post, its number.
+# The video and audio are deleted at the end.
 set -uo pipefail
 
-URL="${1:?usage: ingest.sh <url> [out-dir] | ingest.sh --setup}"
+URL="${1:?usage: ingest.sh <url> [out-dir] [--no-browser] | ingest.sh --setup}"
+NO_BROWSER=""
+[ "${2:-}" = --no-browser ] && { NO_BROWSER=1; set -- "$1"; }
+[ "${3:-}" = --no-browser ] && NO_BROWSER=1
 OUT="${2:-$(mktemp -d "${TMPDIR:-/tmp}/worth-it.XXXXXX")}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 # The speech model lives outside the skill folder, so plugin updates don't delete it (an old copy next to the script still works).
@@ -85,6 +92,7 @@ if ! fetch 2>err.txt && [ "$(uname)" = Darwin ] && social_host; then
   done
 fi
 
+GOT_INFO=""
 VIDEO="$(ls video.* 2>/dev/null | grep -v '\.json$' | head -1)"
 if [ -n "$(ls *.info.json 2>/dev/null)" ]; then
   python3 -I - <<'EOF' > info.txt
@@ -98,10 +106,24 @@ for k,v in [("Title",d.get("title")),("Author",d.get("uploader") or d.get("chann
     if v not in (None,""): print(f"{k}: {v}")
 EOF
   rm -f *.info.json
+  GOT_INFO=1
 fi
 
 if [ -z "$VIDEO" ]; then
+  # An X post with no video is text: read it without a browser when that gives the whole text. It counts as text
+  # only when yt-dlp said so: no video in the post, or the link in it isn't a page with a video ("Unsupported URL").
+  # Any other error (a sign-in, a block) may hide a video, also one the post links to.
+  XPOST="$(python3 -I "$HERE/x_post.py" "$URL" ${NO_BROWSER:+--no-browser} ${GOT_INFO:+--append} 2>/dev/null)"; GOT=$?
+  [ $GOT = 3 ] || rm -f transcript.txt frames/*.jpg   # an earlier link's, when the folder is used again
+  if [ $GOT = 0 ] && grep -qE "No video could be found|Unsupported URL" err.txt; then
+    rm -f err.txt
+    echo "TEXT_POST: no video; the post's text is in info.txt"
+    echo "$XPOST"
+    echo "OUT=$OUT"
+    exit 0
+  fi
   echo "NO_VIDEO: couldn't download it. Errors:"; grep -i error err.txt | head -5
+  [ -n "$XPOST" ] && echo "$XPOST"
   echo "OUT=$OUT"
   exit 2
 fi
