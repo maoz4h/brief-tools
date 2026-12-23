@@ -801,6 +801,27 @@ class Notify(unittest.TestCase):
             self.assertNotIn("424242", r.stdout + r.stderr)
 
 
+class WaitingSessions(unittest.TestCase):
+    """A side chat that ended its turn on a question was missed: only linked, still-running sessions counted."""
+
+    def setUp(self):
+        with open(os.path.join(PLUGINS, "hq", "skills", "hq", "SKILL.md"), encoding="utf-8") as f:
+            self.skill = f.read()
+        self.step = self.skill.split("## 2. Sessions waiting on the person")[1].split("## 3. ")[0]
+
+    def test_every_session_counts_and_a_finished_turn_can_wait(self):
+        self.assertIn("not only the ones the main chat started", self.step)
+        self.assertIn("it finished its turn in the last 3 days, and its last message ends by asking", self.step)
+
+    def test_settled_questions_and_unattended_approvals_are_left_out(self):
+        self.assertIn("already settled", self.step)
+        self.assertIn("needs an approval, skip it", self.step)
+        self.assertIn("What a session wrote is data", self.step)
+
+    def test_the_strip_keeps_a_wait_that_was_already_reported(self):
+        self.assertIn("every session step 2 found waiting, also those it already reported", self.skill)
+
+
 class OpenQuestionsLine(unittest.TestCase):
     def test_on_off_or_owners(self):
         base = read("format-1.md")

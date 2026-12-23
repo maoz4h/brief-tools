@@ -2,6 +2,10 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-23
+HQ now notices any session that stopped on a question for you, not only the ones it started itself.
+- hq 1.4.1. Before, only sessions the main chat started that were still running with no activity counted, so a side chat that finished its turn with a question never showed, on the strip or in a message. Now every session from the last 3 days counts; a settled question (its pull request merged or closed) is left out. HQ reads the last few messages of those sessions, on your computer.
+
 ## 2026-12-22
 If you turn on the Brief plugin's open-questions strip, HQ can now fill it every hour with your pull requests ready to merge, sessions waiting on you and Morning's unanswered cards.
 - hq 1.4.0. `Open questions: on` in `config/hq.md` (or `Open questions: <GitHub owner, owner>` to also list your own pull requests whose checks passed). The strip itself, and turning it on, are in the Brief plugin (0.14.0); without it this does nothing. Sessions are passed to `scripts/open_questions_sync.py` as a JSON file, never on the command line.
