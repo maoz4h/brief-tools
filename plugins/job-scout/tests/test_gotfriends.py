@@ -34,7 +34,8 @@ class HomeFetchCounter(unittest.TestCase):
             os.mkdir(fake)
             for name in ("git", "python3"):
                 with open(os.path.join(fake, name), "w") as f:
-                    f.write('#!/bin/sh\n[ "$0 $FAIL" = "%s/python3 yes" ] && exit 1\nexit 0\n' % fake)
+                    f.write('#!/bin/sh\n[ "$0 $FAIL" = "%s/python3 yes" ] && exit 1\n'
+                            '[ "$1 $2" = "rev-parse --abbrev-ref" ] && echo main\nexit 0\n' % fake)
                 os.chmod(os.path.join(fake, name), 0o755)
 
             def run(fail):

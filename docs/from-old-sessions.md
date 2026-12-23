@@ -451,6 +451,9 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Two new rules, written generally: paid runs only on a yes that shows the cost (Part A), and one folder per project's material (Part C).
 - Version: brief 0.13.2 is dev-loop's (#62). If this merges first, renumber one of them.
 - Review fix (same day): the folder rule now offers and saves only on the user's yes (Part A says the Brief changes only when the user asks), keeps code only in a project's own repo (no raw code in the Brief), never keeps secrets, and keeps a link and a summary when a file can't be kept without other people's details.
+## 2026-12-22 · job-scout 0.7.1 (branch gotfriends-main)
+- The home fetch now skips when the data repo is on another branch than the one the morning run reads, and exits 3, so the fail counter rises and hq's health check speaks after two runs, instead of skipping silently forever.
+- Review fix (same day): zsh runs TRAPEXIT in `$(...)` subshells too, which reset the fail counter to 0 on every run (on main already, via the commit line's `$(...)`). The trap now returns early when `ZSH_SUBSHELL` isn't 0. A remote whose default branch isn't recorded as origin/HEAD is asked with `git ls-remote --symref`.
 
 ## 2026-12-23 · worth-it 1.2.0: X posts with no video (branch worth-it-x-posts)
 - Why: `ingest.sh` said NO_VIDEO on an X text post and only a browser could read it, so a phone or cloud session couldn't.
