@@ -4,6 +4,8 @@ Paste a link to an Instagram reel, a TikTok, a YouTube video, an X post or a Lin
 
 How it works: it downloads the video, transcribes it on your own computer with [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (any language), and pulls up to 16 frames. Claude reads the transcript, looks at the frames, checks the claims against the original source, and relates it to your Brief: your projects, priorities and tools. The video and audio are deleted afterwards.
 
+An X post with no video is read as text: first from X itself, with no sign-in. When X cuts a long post, Claude opens the page in your browser; in a session with no browser (your phone, the cloud) it gets the full text from [FxEmbed](https://github.com/FxEmbed/FxEmbed), a public service X doesn't run. It gets the post's number, nothing about you.
+
 ## Install
 
     /plugin install worth-it@brief-tools
@@ -19,7 +21,7 @@ The first link takes a few minutes: it installs yt-dlp, ffmpeg and whisper.cpp (
 
 - **Your settings:** `config/worth-it.md` in your private Brief.
 - **Your data:** `log.md` (every link and verdict), `lessons.md` (your corrections, which it reads before every verdict), `todo.md` (the steps from every Focus and Later verdict), `asked.md` (questions it asked you). In your own data folder or private repo, never in this plugin. Updates never touch them.
-- **Nothing is uploaded**, except a one-line note to your own Brief inbox when a post touches one of your projects (you approve it there; turn it off in setup).
+- **Nothing of yours is uploaded**, except a one-line note to your own Brief inbox when a post touches one of your projects (you approve it there; turn it off in setup).
 
 **Starting a new project?** It looks back through the links you sent, Skips included, and shows up to 3 that fit the new project, once. Say "recall for <project>" any time.
 
@@ -37,5 +39,6 @@ Nothing to do. That marketplace now installs this same plugin, so updates keep c
 ## Limits
 
 - Instagram and others sometimes block downloads from servers or ask for a sign-in. On a Mac the script falls back to your browser's cookies, read locally and offered only to the big social sites. Otherwise Claude reads the page text or asks for a screenshot.
+- X text posts: a poll, and a picture in the post, aren't read. FxEmbed can be down or change; then Claude judges from what X gave and says it was cut, or asks for a screenshot.
 - Claude reads the transcript and frames; it doesn't watch the video.
 - Personal use: it runs yt-dlp on your own computer to look at posts you chose. Downloading from these platforms may be against their terms, so use it only for your own viewing. It never posts, likes, follows or shares anything.

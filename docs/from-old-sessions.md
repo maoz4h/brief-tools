@@ -447,3 +447,14 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - The code review (2026-12-22) found ten holes, all fixed with a failing test first: `--not --remotes` trusted any remote (a private mirror) and flipped `^remote_sha`; merges, paths, authors, tags and binary files weren't scanned; the model review skipped on any old status (edits and errors never re-reviewed). Hourly review now skips only a logged pass/fail with the same head and the same text hash.
 - A second security read found seven more (all fixed, tests fail on the old code): BOM and UTF-32 hiding words, fake images, case-colliding paths on macOS, nested tags, stale tracking refs (now `git ls-remote`, which needs the network the push uses anyway). Known limit, said in the README: an edited PR keeps its old model-review verdict until the next run.
 - Left out on purpose: repo coverage (quality's Repo check does it since quality 1.2.0) and the hashed word list of brief-tools' own leak gate (that is this repo's CI, not a user tool). The maintainer's Mac keeps its private scripts until a switch to dev-loop passes its checks.md line.
+
+## 2026-12-23 · worth-it 1.2.0: X posts with no video (branch worth-it-x-posts)
+- Why: `ingest.sh` said NO_VIDEO on an X text post and only a browser could read it, so a phone or cloud session couldn't.
+- Decision: X's own oEmbed first. FxEmbed's public API only with `--no-browser`, because it is run by a third party; it gets the post's number and nothing else. Not self-hosted. If it goes away, sessions with a browser lose nothing.
+- Decision: X's oEmbed never says that it cut a text, so `x_post.py` treats a text as cut when it ends with "…", ends with a t.co link (a quoted post or an article shows up only as that link), has no words, or is within 20 of X's 280 characters. In doubt it is "not whole"; a wrong guess costs one more read.
+- The X step runs only after yt-dlp found no video, so links with a video never reach it. An X video that failed to download still ends in NO_VIDEO, now with the post's text beside it.
+- Decision: a post counts as text only when yt-dlp said "No video could be found" or "Unsupported URL". yt-dlp follows the first link of a post, so any other error can hide a video the post points to; then it stays NO_VIDEO with the errors, and the text beside it.
+- Decision: an FxEmbed answer that lost the quoted post or article X's link hinted at, or has an article part of an unknown kind, is "not whole" too.
+- Open, older than this change: a `video.*` left in an out-dir by an interrupted run is still taken as the next link's video. Skill runs should use a new folder per link.
+- Checked 2026-12-22: X's syndication feed answers 403, and the page without a browser has no text.
+- Not read: polls, and pictures in a post (the `X_POST:` line says when there is one).

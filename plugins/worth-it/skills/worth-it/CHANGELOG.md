@@ -2,6 +2,11 @@
 
 Newest first. The first line under each date is what the skill shows users after an update, so keep it to one plain sentence.
 
+## 2026-12-23
+worth-it now reads X posts that have no video by itself, long posts and articles included, so your phone can judge them too.
+- It asks X first, with no sign-in. When X cuts a long post, a session with a browser opens the page as before; one without a browser gets the full text from FxEmbed (api.fxtwitter.com), a public service that X doesn't run. Only the post's number is sent.
+- It tells Claude which source it used and whether the text is whole, so a cut post is never judged as if it were all there.
+
 ## 2026-12-14
 worth-it moved to the brief-tools collection and now reads your Brief, so its ideas name your real projects and tools; your log, lessons and to-do come along untouched.
 - Nothing to do: your profile, lessons, log and to-do stay where they are, and old installs keep updating.
