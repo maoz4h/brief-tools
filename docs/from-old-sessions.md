@@ -484,3 +484,9 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Open, older than this change: a `video.*` left in an out-dir by an interrupted run is still taken as the next link's video. Skill runs should use a new folder per link.
 - Checked 2026-12-22: X's syndication feed answers 403, and the page without a browser has no text.
 - Not read: polls, and pictures in a post (the `X_POST:` line says when there is one).
+
+## 2026-12-23 · hq 1.4.1: every waiting session (branch hq-sessions-waiting)
+- Why: a side chat that ended its turn on a question was neither "running with no activity" nor always linked to the main chat, so the strip stayed empty while a session waited.
+- Decision: 3 days back, last few messages only, to keep the hourly run cheap. Settled questions are left out, because an old "merge this?" stays in a chat after the merge.
+- Decision: the strip gets every waiting session on each run, also ones already reported, because `sync --sessions` replaces the session items: passing only new ones would drop a question after an hour.
+- Not checked: how long an hourly run takes with many open sessions.

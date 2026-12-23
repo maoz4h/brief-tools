@@ -3,7 +3,7 @@
 The hourly heartbeat of your Brief. It keeps your work moving and says nothing when nothing changed.
 
 - **Your tools stay healthy.** A plugin with a `heartbeat` file in its `brief.json` is checked every hour once installed, with no edit here.
-- **Nothing waits on you unseen.** A session idle for 30 minutes, a scheduled run stuck on a permission prompt, a pull request ready for your yes: one line each, once.
+- **Nothing waits on you unseen.** A session that ended on a question for you (any session, not only ones HQ started) or sat idle for 30 minutes, a scheduled run stuck on a permission prompt, a pull request ready for your yes: one line each, once.
 - **Your work queue moves.** `queue.md` in your Brief: Proposed, Approved, In progress, Stuck, Done. One session per task; items move forward only on your typed yes.
 - **Meetings, read in full** (optional, with a meeting-notes connector such as Granola): the full transcript, never the app's summary, into the right project file, with your own tasks in Morning. Private coaching tips are off unless you turn them on.
 - **Prep before meetings** (optional, with a calendar): a short note before a work meeting in the next 2 hours.
