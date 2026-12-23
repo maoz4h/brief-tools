@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- group-digest 1.4.2, dev-loop 0.2.1: setup says how to get Homebrew when a new Mac doesn't have it, as safety-net's already does.
+
+## v2026.12.23
 - job-scout 0.7.2, inbox-zero 0.3.1, events-scout 0.5.1, newsletter 0.5.2, binge-scout 0.3.2: each has a remove command (`/job-scout:remove` and so on), as the other tools already do. It stops the scheduled runs after your yes, takes the tool off your Brief's list and says what stays. It deletes nothing.
 - safety-net 1.1.4: setup says how to get Homebrew when a new Mac doesn't have it.
 - dev-loop 0.2.0: optional `Review check: on`. With hq, you hear once a day about an open pull request whose model review never ran, never finished, couldn't run or found something, and about a `model-review` status this computer didn't set. Only the number and the reason, never the finding; it starts no review and changes nothing.

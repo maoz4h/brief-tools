@@ -12,9 +12,10 @@ read them at run time. Examples and tests use only the fake persona Dana (`dana@
    - `leak-gate` (GitHub Actions, `.github/leak-gate/`): the hashed personal word list, generic detectors, data files,
      image metadata, commit messages, the PR text, gitleaks.
    - `model-review`: Claude reads the change for hints about a real life. It runs on the maintainer's Mac, not in
-     GitHub. **Maintainer's sessions: right after every push to a PR branch, run**
-     `python3 ~/Dev/Brief/scripts/brief-tools-model-review.py --pr <number>`
-     (it sets the `model-review` status in about a minute; an hourly check runs it as a backup).
+     GitHub. **Maintainer's sessions: right after every push to a PR branch, run** `/dev-loop:review` ("review
+     <number>") from the installed dev-loop plugin, never the script in this checkout: a pull request could change
+     its own reviewer. It sets the `model-review` status in about a minute. Nothing runs it later on its own; hq only
+     says when a pull request has no review.
 4. Every plugin needs `.claude-plugin/brief.json` (the interface v2 manifest) and a sample message file named in its
    `sample` field, using only Dana. A new plugin without them fails; older plugins get a warning until migrated.
    A new plugin also needs its card on the sales page: an entry in `site/tools.js` (English and Hebrew);

@@ -2,6 +2,9 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-23 (1.4.2)
+Setup says how to get Homebrew when a new Mac doesn't have it.
+
 ## 2026-12-23 (1.4.1)
 With hq, you now hear when group-digest takes too much space on your Mac, or when its nightly cleanup stops running.
 - One line, once a day, with the fix: private files over 50 MB, the WhatsApp profile over 300 MB, temporary files left after two runs in a row, or no cleanup for 36 hours.

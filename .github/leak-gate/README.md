@@ -29,8 +29,8 @@ status there is no merge. A pull request may not add a job named like a required
   every change passes through it.
 - A pull request cannot add its own job called `leak-gate` or `model-review` to pass in place of the real one: the gate
   refuses any workflow that defines such a job with triggers other than main's gate workflow.
-- Limit: a commit status can be set by anyone with write access. The owner's Mac logs every review it runs and the
-  hourly check compares the statuses on open pull requests with that log.
+- Limit: a commit status can be set by anyone with write access. The owner's Mac logs every review it runs, and
+  dev-loop's `Review check` compares the statuses on open pull requests with that log.
 
 ## The personal word list, without a word list in public
 

@@ -2,6 +2,9 @@
 
 Newest first. The first line under each date is what Morning shows after an update, so keep it to one plain sentence.
 
+## 2026-12-23 (0.2.1)
+Setup says how to get Homebrew when a new Mac doesn't have it.
+
 ## 2026-12-23 (0.2.0)
 Optional: with hq, you hear about an open pull request whose model review never ran or never finished.
 - Off until you say "turn on Review check" (or `- Review check: on` in `config/dev-loop.md`). It needs Model review and the hq plugin.

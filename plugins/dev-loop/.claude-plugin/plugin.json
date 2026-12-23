@@ -1,6 +1,6 @@
 {
   "name": "dev-loop",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "For people who publish code: a leak scan before every push to a public repo (your own private words and files, plus secrets), a model review of each pull request that sets a required check, and one page with all your projects' roadmaps. Your word list stays in your own Brief.",
   "license": "MIT",
   "author": { "name": "brief-tools" },
