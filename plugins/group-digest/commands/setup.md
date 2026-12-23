@@ -18,7 +18,7 @@ In three short lines: the night read uses WhatsApp Web as a linked device, which
 
 ## 3. The data folder and the Python env (one step per message)
 1. **Data folder:** `python3 $S/settings.py where`. Default `~/.local/share/brief-group-digest`. Ask whether that's fine. A different one: `python3 $S/settings.py set-data <folder>` (it refuses a folder inside the plugin, outside my home folder, in a cloud-synced folder such as iCloud Drive or Dropbox, or one that already holds other things: pick a new or empty folder). The backup may include it (it holds my children's reference photos, so only an encrypted backup).
-2. **uv:** `command -v uv`. Missing: I run `brew install uv` in my own terminal.
+2. **uv:** `command -v uv`. Missing: I run `brew install uv` in my own terminal. No `brew` either (a new Mac doesn't have it): it is the Mac's standard installer; I install it first by pasting the one command from https://brew.sh into my own terminal.
 3. **Env and models:** `bash ${CLAUDE_PLUGIN_ROOT}/skills/group-digest/setup.sh` (needs network, about a minute). It makes the venv and downloads the two OpenCV face models from their upstream, keeping each only if its pinned hash matches. It ends with `OK: opencv` and `DATA=`. From here, `PY` is the `VENV=` folder from `settings.py where` plus `/bin/python`.
 
 ## 4. Ask only what's missing, one at a time

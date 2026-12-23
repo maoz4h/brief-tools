@@ -363,6 +363,13 @@ class ThisRepo(unittest.TestCase):
             if (commands / "setup.md").is_file():
                 self.assertTrue((commands / "remove.md").is_file(), f"{name} has a setup command and no remove command")
 
+    def test_setup_that_needs_homebrew_says_where_to_get_it(self):
+        """A new Mac has no Homebrew, so "brew install" alone stops a new person."""
+        for name in self.names:
+            setup = PLUGINS / name / "commands" / "setup.md"
+            if setup.is_file() and "brew install" in setup.read_text(encoding="utf-8"):
+                self.assertIn("https://brew.sh", setup.read_text(encoding="utf-8"), f"{name}'s setup")
+
 
 if __name__ == "__main__":
     unittest.main()
