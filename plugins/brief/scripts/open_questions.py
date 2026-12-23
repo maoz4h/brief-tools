@@ -2,14 +2,15 @@
 """The list behind the open-questions strip above the message box (option "Open questions", off by default).
 
 One file every tool shares: ~/.local/state/brief/open-questions.json, or the path in $BRIEF_OPEN_QUESTIONS.
-  [{"q": "<question>", "answers": ["Yes", "No"], "src": "<kind>:<id>", "since": "<ISO time>"}, ...]
+  [{"q": "<question>", "answers": ["Yes", "No"], "src": "<kind>:<id>", "since": "<ISO time>",
+    "context": ["<up to 3 short lines of plain text>"]}, ...]   (context may be left out)
 The strip (hooks/open-questions.tsx) shows it only while the file exists, so off means no strip and no writes.
 Any tool may add its questions; hq's hourly sync also adds pull requests, sessions and Morning's cards.
 
   open_questions.py on                     create the file (an empty list): the strip starts in the next session
   open_questions.py off                    delete the file and what it kept: the strip stops
   open_questions.py status                 prints "on, <n> waiting" or "off"
-  open_questions.py add --file <json>      add {"q", "answers"?, "src"?} (a file, so no words pass a shell)
+  open_questions.py add --file <json>      add {"q", "answers"?, "src"?, "context"?} (a file, so no words pass a shell)
   open_questions.py remove --src <src>     remove the item with that source
 Without the file, add and remove do nothing and print nothing.
 """
@@ -43,6 +44,13 @@ def save(path, data):
     os.replace(path + ".tmp", path)
 
 
+def context_of(raw):
+    """Up to three short lines of plain text, shown on the question's card; [] when there are none."""
+    lines = [" ".join("".join(ch if ch.isprintable() else " " for ch in c).split())[:200]
+             for c in (raw if isinstance(raw, list) else []) if isinstance(c, str)]
+    return [c for c in lines if c][:3]
+
+
 def opt(argv, name):
     return argv[argv.index(name) + 1] if name in argv and argv.index(name) + 1 < len(argv) else None
 
@@ -67,6 +75,8 @@ def main(argv):
         if os.path.isdir(state):
             for f in os.listdir(state):
                 if f == os.path.basename(file) or f == os.path.basename(dismissed) or \
+                        f in (name + "-cards.json", name + "-empty.json") or \
+                        (f.startswith(name + "-empty.json.") and f.endswith(".tmp")) or \
                         f.startswith(name + "-morning-") or (f.startswith(os.path.basename(file) + ".") and f.endswith(".tmp")):
                     os.remove(os.path.join(state, f))
         print("open questions: off")
@@ -100,6 +110,8 @@ def main(argv):
     new["answers"] = answers or ["Yes", "No"]
     if isinstance(item.get("src"), str) and item["src"].strip():
         new["src"] = item["src"].strip()
+    if context_of(item.get("context")):
+        new["context"] = context_of(item["context"])
     same = [x for x in old if (new.get("src") and x.get("src") == new.get("src")) or x.get("q") == new["q"]]
     at = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     new["since"] = same[0].get("since") if same and same[0].get("since") else at

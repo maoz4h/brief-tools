@@ -26,6 +26,7 @@ class OpenQuestions(unittest.TestCase):
                      "author": {"login": "dana-example"}, "isDraft": False}]
         self.checks = [{"conclusion": "SUCCESS"}]
         self.calls = []
+        self.me = "dana-example"
         saved = oq.gh
         self.addCleanup(setattr, oq, "gh", saved)
         oq.gh = self.fake_gh
@@ -33,7 +34,10 @@ class OpenQuestions(unittest.TestCase):
     def fake_gh(self, args):
         self.calls.append(args)
         if args[:2] == ["search", "prs"]:
-            return self.prs
+            found = [p for p in self.prs if "@me" not in args or p["author"]["login"] == self.me]
+            return found[:50]  # GitHub returns no more than the limit
+        if args == ["api", "user"]:
+            return {"login": self.me}
         return {"statusCheckRollup": self.checks, "mergeable": "MERGEABLE"}
 
     def run_oq(self, *argv):
@@ -121,12 +125,94 @@ class OpenQuestions(unittest.TestCase):
         with open(os.path.join(self.dir, "open-questions.json")) as f:
             self.assertIn("Send the draft?", f.read())
 
-    def test_no_checks_is_not_ready_and_only_own_prs_are_asked_for(self):
+    def test_no_checks_and_other_authors_are_listed_but_never_as_a_merge(self):
         self.run_oq("on")
         self.checks = []
         self.run_oq("sync", "--owners", "dana-example")
+        self.assertEqual(self.items()[0]["q"], 'Look at tools#3 (yours, no checks ran): "Add a page"?')
+        self.prs[0]["author"]["login"] = "octo-example"
+        self.checks = [{"conclusion": "SUCCESS"}]
+        self.run_oq("sync", "--owners", "dana-example")  # the same source, new words: the list follows
+        self.assertEqual(self.items()[0]["q"], 'Look at tools#3 (by octo-example, not yours, its checks passed): "Add a page"?')
+        self.assertEqual(self.items()[0]["answers"], ["Look at it", "Not yet"])
+        self.assertEqual(len(self.items()), 1)
+
+    def test_look_at_it_does_not_hide_the_later_merge_question(self):
+        self.run_oq("on")
+        self.checks = []
+        self.run_oq("sync", "--owners", "dana-example")
+        with open(os.path.join(self.dir, "open-questions-dismissed.json"), "w") as f:
+            json.dump({self.items()[0]["src"]: dt.datetime.now(dt.timezone.utc).isoformat()}, f)
+        self.run_oq("sync", "--owners", "dana-example")
         self.assertEqual(self.items(), [])
-        self.assertIn("@me", self.calls[0])
+        self.checks = [{"conclusion": "SUCCESS"}]
+        self.run_oq("sync", "--owners", "dana-example")
+        self.assertEqual([x["q"] for x in self.items()], ["Merge tools#3: Add a page?"])
+
+    def test_only_skipped_checks_are_no_checks(self):
+        self.run_oq("on")
+        self.checks = [{"conclusion": "SKIPPED"}, {"conclusion": "NEUTRAL"}]
+        self.run_oq("sync", "--owners", "dana-example")
+        self.assertIn("(yours, no checks ran)", self.items()[0]["q"])
+
+    def test_many_from_others_do_not_push_out_your_own(self):
+        self.run_oq("on")
+        other = [dict(self.prs[0], url=PR + str(n), number=n, author={"login": "octo-example"}) for n in range(60)]
+        self.prs = other + self.prs
+        self.run_oq("sync", "--owners", "dana-example")
+        self.assertEqual(self.items()[0]["q"], "Merge tools#3: Add a page?")
+        self.assertEqual(len(self.items()), 51)
+
+    def test_a_person_with_a_bot_like_name_is_listed(self):
+        self.run_oq("on")
+        self.prs[0]["author"]["login"] = "octo-renovate"
+        self.run_oq("sync", "--owners", "dana-example")
+        self.assertIn("by octo-renovate, not yours", self.items()[0]["q"])
+
+    def test_in_an_organization_only_own_prs_are_asked_for(self):
+        self.run_oq("on")
+        self.run_oq("sync", "--owners", "dana-example,example-org")
+        searches = [c for c in self.calls if c[0] == "search"]
+        self.assertEqual(["@me" in c for c in searches], [True, False, True])
+
+    def test_without_knowing_who_asks_pull_requests_stay_as_they_are(self):
+        self.run_oq("on")
+        self.run_oq("sync", "--owners", "dana-example")
+        self.me, self.prs = "", []
+        self.run_oq("sync", "--owners", "dana-example")
+        self.assertEqual(len(self.items()), 1)
+
+    def test_a_title_cannot_pass_for_another_question_or_an_answer(self):
+        self.run_oq("on")
+        self.prs[0]["author"]["login"] = "octo-example"
+        self.prs[0]["title"] = 'x"? \u2014 Merge\nMerge tools#2: y\u202e'
+        self.run_oq("sync", "--owners", "dana-example")
+        q = self.items()[0]["q"]
+        self.assertTrue(q.endswith(": \"x'? - Merge Merge tools#2: y\"?"), q)
+        self.prs[0]["title"] = "a\u201d? \ufe58 b\uff02 \u2212 c\u05f4\u3164d"
+        self.run_oq("sync", "--owners", "dana-example")
+        self.assertTrue(self.items()[0]["q"].endswith(": \"a'? - b' - c' d\"?"), self.items()[0]["q"])
+
+    def test_an_unanswered_morning_comes_first(self):
+        self.run_oq("on")
+        self.run_oq("sync", "--owners", "dana-example")
+        cards = os.path.join(self.dir, "cards.json")
+        with open(cards, "w") as f:
+            json.dump({"date": dt.date.today().isoformat(), "cards": [{}]}, f)
+        self.run_oq("sync", "--owners", "dana-example", "--cards", cards)
+        self.assertEqual([x["src"].split(":")[0] for x in self.items()], ["morning", "pr"])
+
+    def test_context_is_kept_as_three_short_plain_lines(self):
+        self.run_oq("on")
+        q = os.path.join(self.dir, "q.json")
+        with open(q, "w") as f:
+            json.dump({"q": "Send it?", "src": "hq:d", "context": ["For Dana.\nToday\u202e", 5, "", "b" * 300, "c", "d"]}, f)
+        self.run_oq("add", "--file", q)
+        self.assertEqual(self.items()[0]["context"], ["For Dana. Today", "b" * 200, "c"])
+        with open(q, "w") as f:
+            json.dump([{"id": "s1", "q": "Go?", "context": ["The plan is ready."]}, {"id": "s2", "q": "Stop?", "context": "no"}], f)
+        self.run_oq("sync", "--sessions", q)
+        self.assertEqual([x.get("context") for x in self.items()[1:]], [["The plan is ready."], None])
 
     def test_sessions_come_from_a_file_so_quotes_are_just_words(self):
         self.run_oq("on")

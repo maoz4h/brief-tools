@@ -11,7 +11,7 @@ The hourly heartbeat of your Brief. It keeps your work moving and says nothing w
 - **Updates you promised** (optional, with an email connector): you wrote "I'll update you after the meeting"; when it's due and not sent, one line and a draft in the thread. It never sends.
 - **In Morning** (optional): today's meetings with the one thing to remember, and once a week the finished sessions in one yes-or-no question.
 - **Notes and changes** (optional): a note you sent your bot that needs a decision is quoted back to you, and everything HQ changed gets a line in a file of your Brief.
-- **Your merges and waiting sessions in the Brief strip** (optional, with the Brief plugin's Open questions strip on): every hour HQ adds what's waiting on you there: your own pull requests ready to merge, sessions waiting on you, Morning's unanswered cards and its own questions.
+- **Your merges and waiting sessions in the Brief strip** (optional, with the Brief plugin's Open questions strip on): every hour HQ adds what's waiting on you there: your own pull requests ready to merge, sessions waiting on you, Morning's unanswered cards and its own questions. For your own GitHub user it also lists other people's pull requests in your repos, and yours that no checks ran on: the question says so and offers "Look at it", never a merge.
 - **Your own steps,** hourly, daily or on given days, in `config/hq.md`.
 - **Your phone rings only for gates** (optional): a Telegram bot you make yourself, its token kept in your own keychain.
 
