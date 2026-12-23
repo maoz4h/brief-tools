@@ -450,3 +450,14 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 ## 2026-12-22 · job-scout 0.7.1 (branch gotfriends-main)
 - Closes the gap from the single-source switches list (Switch 4): the maintainer's private GotFriends script skipped when the data repo wasn't on main; the plugin's didn't. The plugin's now skips too, but exits 3 so the fail counter rises and hq's health check speaks after two runs, instead of skipping silently forever.
 - Review fix (same day): zsh runs TRAPEXIT in `$(...)` subshells too, which reset the fail counter to 0 on every run (on main already, via the commit line's `$(...)`). The trap now returns early when `ZSH_SUBSHELL` isn't 0. A remote whose default branch isn't recorded as origin/HEAD is asked with `git ls-remote --symref`.
+
+## 2026-12-23 · worth-it 1.2.0: X posts with no video (branch worth-it-x-posts)
+- Why: `ingest.sh` said NO_VIDEO on an X text post and only a browser could read it, so a phone or cloud session couldn't.
+- Decision: X's own oEmbed first. FxEmbed's public API only with `--no-browser`, because it is run by a third party; it gets the post's number and nothing else. Not self-hosted. If it goes away, sessions with a browser lose nothing.
+- Decision: X's oEmbed never says that it cut a text, so `x_post.py` treats a text as cut when it ends with "…", ends with a t.co link (a quoted post or an article shows up only as that link), has no words, or is within 20 of X's 280 characters. In doubt it is "not whole"; a wrong guess costs one more read.
+- The X step runs only after yt-dlp found no video, so links with a video never reach it. An X video that failed to download still ends in NO_VIDEO, now with the post's text beside it.
+- Decision: a post counts as text only when yt-dlp said "No video could be found" or "Unsupported URL". yt-dlp follows the first link of a post, so any other error can hide a video the post points to; then it stays NO_VIDEO with the errors, and the text beside it.
+- Decision: an FxEmbed answer that lost the quoted post or article X's link hinted at, or has an article part of an unknown kind, is "not whole" too.
+- Open, older than this change: a `video.*` left in an out-dir by an interrupted run is still taken as the next link's video. Skill runs should use a new folder per link.
+- Checked 2026-12-22: X's syndication feed answers 403, and the page without a browser has no text.
+- Not read: polls, and pictures in a post (the `X_POST:` line says when there is one).
