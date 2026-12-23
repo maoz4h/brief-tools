@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { afterTurn, IDLE_LINES, isAsking, nextIdle, pick } from './open-questions'
+import { afterTurn, answerTo, fillFor, IDLE_LINES, isAsking, linesFrom, nextIdle, pick } from './open-questions'
 
 const STRIP = { plugin: 'brief', component: 'AbovePrompt', props: { hasSurvey: false }, surface: 'desktop' } as never
 const ONE = '[{"q":"Merge it?","answers":["Merge","Not yet"]}]'
@@ -10,6 +10,7 @@ function world(on: any, file: string | null) {
   on('env.get', (_: unknown, e: any) => ({ value: JSON.stringify(e).includes('HOME') ? '/home/dana' : undefined }))
   on('fs.exists', () => ({ value: file !== null }))
   on('fs.read', () => ({ value: file ?? '' }))
+  on('prompt.read', () => ({ value: { text: '', cursor: 0 } }))
   on('prompt.fill', () => ({ isFilled: true }))
   on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
 }
@@ -72,4 +73,33 @@ test('a turn that was already running does not free a queued cards request', () 
   expect(afterTurn(1000)).toBe(1000)
   expect(afterTurn(-1000)).toBe(0)
   expect(afterTurn(0)).toBe(0)
+})
+
+test('changing an answer replaces its line when the draft can be read', () => {
+  expect(fillFor('', 'A?', 'Yes')).toEqual({ text: 'A? — Yes\n', mode: 'append' })
+  expect(fillFor('hello', 'A?', 'Yes')).toEqual({ text: '\nA? — Yes\n', mode: 'append' })
+  expect(fillFor('hello\nA? — Yes\nB? — No\n', 'A?', 'No')).toEqual({ text: 'hello\nA? — No\nB? — No\n', mode: 'replace' })
+})
+
+test('picks on the question buttons become reply lines, the longest match first', () => {
+  const items = [{ q: 'Merge it?' }, { q: 'Merge it? Today?' }, { q: 'Other?' }]
+  expect(linesFrom(items, { 'Merge it? From the docs PR.': 'Not yet', 'Unknown?': 'Yes' })).toBe('Merge it? — Not yet\n')
+  expect(linesFrom(items, { 'Merge it? Today? x': 'Yes' })).toBe('Merge it? Today? — Yes\n')
+  expect(linesFrom(items, undefined)).toBe('')
+})
+
+test('two answers to one question in a message: the last one counts', () => {
+  expect(answerTo('A?', 'A? — Merge\nA? — Not yet\n')).toBe('Not yet')
+})
+
+test('a refused cards request frees the button', async ($, on) => {
+  let sent = 0
+  world(on, ONE)
+  on('prompt.submit', () => { sent++; return { drop: 'stopped' } as never })
+  await start($)
+  const ui = await $.ui.mount(STRIP)
+  await ui.press({ key: 'cards' })
+  await ui.press({ key: 'cards' })
+  expect(sent).toBe(2)
+  await ui.unmount()
 })

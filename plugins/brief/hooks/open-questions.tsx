@@ -32,8 +32,10 @@ const isOn = atom({ plugin: 'brief', key: 'on' } as const, false)
 const picks = atom({ plugin: 'brief', key: 'picks' } as const, [] as Pick[])
 // Which line an empty strip shows; -1 while there are questions.
 const idle = atom({ plugin: 'brief', key: 'idle' } as const, -1)
-// "Answer as cards": 0 when free, the press time while it waits for its turn, minus that time once the turn started.
+// "Answer as cards": 0 when free, the press time while it waits for its turn, minus that time once its own turn started.
 const asked = atom({ plugin: 'brief', key: 'asked' } as const, 0)
+
+const CARDS_REQUEST = 'Show my open questions as cards (from the strip).'
 
 const PICKED = '#C9F2D0'
 const PICKED_INK = '#14401F'
@@ -104,6 +106,30 @@ export function answerLine(q: string, answer: string): string {
   return `${q} — ${answer}\n`
 }
 
+/**
+ * How an answer goes into the message box: in place of this question's earlier answer when the draft can be read and
+ * has one, else at the end. (Where the draft can't be read, both lines stay, and the last one counts.)
+ */
+export function fillFor(draft: string, q: string, answer: string): { text: string; mode: 'replace' | 'append' } {
+  const lines = draft.split('\n')
+  const at = lines.findIndex(l => l.startsWith(`${q} — `))
+  if (at < 0) return { text: `${draft === '' || draft.endsWith('\n') ? '' : '\n'}${answerLine(q, answer)}`, mode: 'append' }
+  const rest = lines.filter((l, i) => i === at || !l.startsWith(`${q} — `))
+  rest[at] = answerLine(q, answer).trimEnd()
+  return { text: rest.join('\n'), mode: 'replace' }
+}
+
+/** The strip's questions that a set of question buttons answered, as reply lines. A button's text starts with the strip's words. */
+export function linesFrom(items: Question[], answers: unknown): string {
+  if (!answers || typeof answers !== 'object') return ''
+  let out = ''
+  for (const [k, v] of Object.entries(answers)) {
+    const x = items.filter(i => k.startsWith(i.q)).sort((a, b) => b.q.length - a.q.length)[0]
+    if (x && typeof v === 'string' && v.trim() !== '') out += answerLine(x.q, v.replace(/\s+/g, ' ').trim())
+  }
+  return out
+}
+
 export function age(since: string | undefined, at: number): string {
   if (!since) return ''
   const t = Date.parse(since)
@@ -152,7 +178,7 @@ export function afterReply(items: Question[], reply: string, session: string): Q
 
 /** The answer a reply gives to a question ("<q> — <answer>"), or null. */
 export function answerTo(q: string, reply: string): string | null {
-  const at = reply.indexOf(`${q} — `)
+  const at = reply.lastIndexOf(`${q} — `) // the last answer counts
   if (at < 0) return null
   return reply.slice(at + q.length + 3).split('\n')[0]?.trim() ?? ''
 }
@@ -274,8 +300,23 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // The cards request's own turn began: only its end frees the button.
+  on('turn.start', async ($, e, next) => {
+    if (!e.agentId && e.text.includes(CARDS_REQUEST)) await update($, asked, cur => (cur > 0 ? -cur : cur))
+    return next(e)
+  }).catch(($, e, next) => next(e))
+
+  // Answers picked on the built-in question buttons leave the strip like answers typed in the box.
+  on('tool.call', { tool: 'AskUserQuestion' }, async ($, e, next) => {
+    const r = await next(e)
+    const lines = linesFrom(await read($, list), (r as { result?: { answers?: unknown } }).result?.answers)
+    if (lines) await onReply($, lines)
+    return r
+  }).catch(($, e, next) => next(e))
+
   on('turn.complete', async ($, e, next) => {
     const r = await next(e)
+    if (e.agentId) return r // a subagent's end is not this chat's
     // Free the cards button when its own turn ends, not when a turn that was already running does.
     await update($, asked, afterTurn)
     if (e.reason === 'answer') {
@@ -344,8 +385,8 @@ export const register: Register = on => {
               })
               if (!first) return
               // Resolves only when that turn starts: don't hold the press open.
-              void $.prompt.submit({ text: 'Show my open questions as cards (from the strip).' }).then(
-                () => update($, asked, cur => (cur === t ? -t : cur)),
+              void $.prompt.submit({ text: CARDS_REQUEST }).then(
+                r => (r.drop === undefined ? undefined : update($, asked, () => 0)),
                 () => update($, asked, () => 0),
               )
             }}
@@ -385,7 +426,7 @@ export const register: Register = on => {
                     key={`q${i}a${j}`}
                     label={ans}
                     onPress={async () => {
-                      await $.prompt.fill({ text: answerLine(x.q, ans), mode: 'append' })
+                      await $.prompt.fill(fillFor((await $.prompt.read()).text, x.q, ans))
                       await update($, picks, cur => pick(cur, x.q, ans))
                     }}
                   />
