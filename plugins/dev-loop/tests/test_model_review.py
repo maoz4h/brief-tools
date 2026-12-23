@@ -241,6 +241,13 @@ class ModelReview(unittest.TestCase):
         self.assertEqual(self.health("success", run={"verdict": "pass", "dry": True}), f"NOT_OURS: {REPO}#7")
         self.assertEqual(self.health("success", run={"verdict": "fail"}), f"NOT_OURS: {REPO}#7")
 
+    def test_health_a_repo_name_in_another_case_is_the_same_repo(self):
+        self.assertEqual(self.health("success", run={"verdict": "pass"}, repos=("Dana-Example/Tools",)), "OK")
+
+    def test_health_a_gh_error_is_not_claude_signed_out(self):
+        self.assertEqual(self.health("failure", run={"verdict": "error", "error": "gh pr view failed: authenticate"}),
+                         f"COULD_NOT_RUN: {REPO}#7")
+
     def test_health_leaves_forks_out(self):
         self.gh.prs[0]["isCrossRepository"] = True
         self.assertEqual(self.health(), "OK")
@@ -253,9 +260,13 @@ class ModelReview(unittest.TestCase):
     def test_health_is_off_until_the_config_says_on(self):
         cfg = self.dir / "config" / "dev-loop.md"
         self.gh.prs = []
+        self.assertEqual(self.run_mr("--brief", str(self.dir), "--health"), (0, "OFF\n"))   # never set up
         for line, want in (("", "OFF"), ("- Review check: off\n", "OFF"), ("- Review check: on\n", "OK")):
             cfg.write_text("- Model review: " + REPO + "\n" + line)
             self.assertEqual(self.run_mr("--brief", str(self.dir), "--health"), (0, want + "\n"))
+        cfg.write_text("- Model review: " + REPO + "\n- Review check: yes\n")
+        code, out = self.run_mr("--brief", str(self.dir), "--health")
+        self.assertEqual((code, out), (2, "PROBLEM: Review check must be on or off\n"))
 
     def test_the_heartbeat_explains_every_rule_and_starts_nothing(self):
         text = (ROOT / "heartbeat.md").read_text("utf-8")

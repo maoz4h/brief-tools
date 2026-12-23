@@ -58,6 +58,18 @@ class Rules(unittest.TestCase):
         self.assertEqual(self.check(line(200), NOW - timedelta(hours=2)), ["OK"])
         self.assertEqual(self.check(line(200, private=86.4), None), ["OFF: no night job is installed"])
 
+    def test_an_album_job_with_nothing_to_do_still_ran(self):
+        for said in ("NOTHING: no albums known yet", "SKIPPED: no board group set"):
+            self.assertEqual(self.check(f"2027-03-08T19:00:00 {said}\n"), ["OK"])
+            self.assertEqual(self.check(f"2027-03-06T19:00:00 {said}\n"), ["NO_SIZE: last never"])
+            # a size from before those runs says nothing about today
+            self.assertEqual(self.check(line(200, private=86.4) + f"2027-03-08T19:00:00 {said}\n"), ["OK"])
+
+    def test_the_idle_lines_are_the_ones_the_album_job_really_writes(self):
+        code = (PLUGIN / "skills/group-digest/scripts/auto.py").read_text("utf-8")
+        self.assertEqual(code.count('log("SKIPPED: '), 2)
+        self.assertEqual(code.count('log("NOTHING: '), 1)
+
     def test_a_group_name_or_error_that_mentions_size_is_not_a_size_line(self):
         self.assertEqual(self.check(line(4) + "2027-03-09T07:00:00 ERROR WA: SIZE: private 99.0 MB, wa-profile 1.0 MB, "
                                     "temp 0.0 MB\n2027-99-99T07:00:00 SIZE: private 99.0 MB, wa-profile 1.0 MB, "
@@ -100,6 +112,8 @@ class Reads(unittest.TestCase):
         for code in ("PRIVATE", "PROFILE", "TEMP", "NO_SIZE", "ERROR"):
             self.assertIn(f"`{code}`", text)
         self.assertIn("Never run `housekeeping.py` from here", text)
+        profile = next(l for l in text.splitlines() if l.startswith("  - `PROFILE`"))
+        self.assertIn("Linking again doesn't shrink it", profile)   # wa_run.py link opens the same folder
 
 
 if __name__ == "__main__":

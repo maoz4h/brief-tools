@@ -4,8 +4,8 @@ Run by the hq heartbeat when it is installed. Interface v2, part 5. Read only, a
 
 - **Read:** run `python3 scripts/model_review.py --brief <Brief> --health` (in this plugin's folder). It reads the open pull requests of the repos on `Model review`, their `model-review` status (with `gh`) and this computer's review log.
 - **Healthy:** `OK` or `OFF`. Say nothing.
-- **Broken:** one line per printed line, once a day each (`hq.py seen`, state `dev-loop-review`, id `<the printed line>:<today>`): the pull request's number and the reason, with its fix:
-  - `NOT_REVIEWED`: "PR <repo>#<n> has had no model review for over an hour." `/dev-loop:review`.
+- **Broken:** one line per printed line, once a day each (`hq.py seen`, state `dev-loop-review`, id `<the printed line>:<today>`, or `PROBLEM:<today>` for a `PROBLEM` line: its words come from a file and never go on a command line): the pull request's number and the reason, with its fix:
+  - `NOT_REVIEWED`: "PR <repo>#<n> has no model review." `/dev-loop:review`.
   - `NOT_FINISHED`: "The model review of PR <repo>#<n> started and never finished." `/dev-loop:review`, "review <n>".
   - `COULD_NOT_RUN`: "The model review of PR <repo>#<n> couldn't run." `/dev-loop:review` tries again and says why.
   - `SIGN_IN`: "The model review of PR <repo>#<n> couldn't run: Claude Code is signed out." The person runs `claude auth login` in their own terminal, then `/dev-loop:review`.

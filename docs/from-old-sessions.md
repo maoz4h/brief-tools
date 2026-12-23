@@ -485,9 +485,9 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 ## 2026-12-23 · two missing health checks: group-digest 1.4.1, dev-loop 0.2.0 (branch health-checks)
 - Why: group-digest's cleanup logged a `SIZE:` line nobody read, and nothing noticed a pull request whose model review never finished.
 - Decision: `size_check.py` is a file of its own, not a command of `housekeeping.py`, because that script cleans up when it runs. The rules live in code with tests; `heartbeat.md` only maps each printed word to its fix.
-- Decision: the 36 hours count from the last SIZE line or from the last install of the night jobs, whichever is later, so a new install isn't reported. No night job installed: OFF. A line older than 36 hours is never used for the size rules.
+- Decision: the 36 hours count from the last SIZE line or from the last install of the night jobs, whichever is later, so a new install isn't reported. No night job installed: OFF. The album job ends before the cleanup when it has no album to check, so its NOTHING and SKIPPED lines count as a run too. A line older than 36 hours is never used for the size rules.
 - Known: right after a big album, `private` can pass 50 MB for a day, because the outbox keeps photos for 12 hours. The heartbeat text says so.
 - Decision: dev-loop's heartbeat reports only. hq lets a heartbeat read a tool's own state, and running the review sets a public status and uses the person's Claude plan. So nothing reviews by itself any more once a private hourly backup is replaced by it.
 - Decision: `--health` prints a rule and a PR number, never gh's error, a title or a finding. An hour's grace, from the later of the head commit's date and the PR's opening, or from the pending status.
 - Not covered: a pull request edited after its verdict (the README's known limit), and forks (never reviewed).
-- Seen, not changed: `--check-log` prints ALARM for a fork, because the "failure" set on a fork is not logged. `--health` leaves forks out.
+- Review (2026-12-23): no config file means OFF for `--health`, a value other than on/off is a PROBLEM (never a silent OFF), and repo names compare in lower case. A PROBLEM line can repeat config text, so hq's once-a-day id for it is only the word. Security review: no findings.

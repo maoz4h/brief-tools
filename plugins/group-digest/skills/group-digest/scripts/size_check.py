@@ -6,8 +6,8 @@
     TEMP: 12.0 MB             temporary folders were left behind after two runs in a row
     NO_SIZE: last 2027-03-07T03:10:00     no SIZE line for 36 hours ("last never": none at all)
 
-It only reads the log's SIZE lines (written by housekeeping.py at the end of every night job) and whether a
-night job is installed. A file of its own on purpose: running housekeeping.py cleans up.
+It only reads the log's SIZE lines (written by housekeeping.py at the end of every night job), the album job's
+"nothing to do" lines, and whether a night job is installed. A file of its own on purpose: running housekeeping.py cleans up.
 """
 from __future__ import annotations
 
@@ -24,6 +24,8 @@ PRIVATE_MB, PROFILE_MB = 50, 300
 QUIET = timedelta(hours=36)
 LINE = re.compile(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d) SIZE: private (\d+(?:\.\d+)?) MB, "
                   r"wa-profile (\d+(?:\.\d+)?) MB, temp (\d+(?:\.\d+)?) MB\s*$", re.M)
+# auto.py ends here, before the cleanup, when there is no album to check: it ran, and left nothing to clean
+IDLE = re.compile(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d) (?:NOTHING|SKIPPED): ", re.M)
 
 
 def size_lines(text: str) -> list[tuple[datetime, float, float, float]]:
@@ -34,6 +36,15 @@ def size_lines(text: str) -> list[tuple[datetime, float, float, float]]:
         except ValueError:
             pass  # not a real time
     return out
+
+
+def last_idle(text: str) -> datetime | None:
+    for at in reversed(IDLE.findall(text)):
+        try:
+            return datetime.fromisoformat(at)
+        except ValueError:
+            pass
+    return None
 
 
 def jobs_since() -> datetime | None:
@@ -52,10 +63,10 @@ def check(text: str, installed: datetime | None, now: datetime) -> list[str]:
         return ["OFF: no night job is installed"]
     lines = size_lines(text)
     last = lines[-1][0] if lines else None
-    if now - max(installed, last or installed) > QUIET:
+    if now - max(installed, last or installed, last_idle(text) or installed) > QUIET:
         return [f"NO_SIZE: last {last.isoformat() if last else 'never'}"]   # older sizes say nothing about today
-    if not lines:
-        return ["OK"]   # just installed: the first run is still to come
+    if not last or now - last > QUIET:
+        return ["OK"]   # just installed, or only runs with nothing to do: no size measured lately
     _, private, profile, temp = lines[-1]
     bad = []
     if private > PRIVATE_MB:

@@ -259,7 +259,7 @@ def older(stamp, now):
 
 
 def last_runs():
-    """{(repo, head): the newest real run logged here}."""
+    """{(repo in lower case, head): the newest real run logged here}. GitHub ignores case in names."""
     runs = {}
     if os.path.exists(LOG):
         with open(LOG, encoding="utf-8") as f:
@@ -269,7 +269,7 @@ def last_runs():
                 except ValueError:
                     continue
                 if isinstance(e, dict) and not e.get("dry"):
-                    runs[(e.get("repo"), e.get("sha"))] = e
+                    runs[(str(e.get("repo")).lower(), e.get("sha"))] = e
     return runs
 
 
@@ -286,7 +286,7 @@ def health_of(repo, p, run, now):
     if state != {"pass": "success", "fail": "failure", "error": "failure"}.get(verdict):
         return "NOT_OURS"
     if verdict == "error":
-        return "SIGN_IN" if "authenticate" in str(run.get("error", "")).lower() else "COULD_NOT_RUN"
+        return "SIGN_IN" if re.match(r"claude -p: .*authenticate", str(run.get("error"))) else "COULD_NOT_RUN"
     return "FOUND_SOMETHING" if verdict == "fail" else None
 
 
@@ -299,7 +299,7 @@ def health(repos, now=None):
         try:
             for p in json.loads(gh("pr", "list", "-R", repo, "--state", "open", "--limit", "100", "--json",
                                    "number,headRefOid,isCrossRepository,createdAt")):
-                rule = None if p["isCrossRepository"] else health_of(repo, p, runs.get((repo, p["headRefOid"])), now)
+                rule = None if p["isCrossRepository"] else health_of(repo, p, runs.get((repo.lower(), p["headRefOid"])), now)
                 if rule:
                     bad.append(f"{rule}: {repo}#{p['number']}")
         except (RuntimeError, ValueError, KeyError, TypeError, OSError, subprocess.TimeoutExpired):
@@ -338,9 +338,16 @@ def main(argv=None):
     ap.add_argument("--health", action="store_true")
     a = ap.parse_args(argv)
     try:
-        if a.health and a.brief and config_value(a.brief, "Review check").lower() != "on":
-            print("OFF")
-            return 0
+        if a.health and a.brief:
+            if not os.path.isfile(os.path.join(a.brief, "config", "dev-loop.md")):
+                print("OFF")   # installed, never set up
+                return 0
+            check = config_value(a.brief, "Review check").lower()
+            if check in ("", "off"):
+                print("OFF")
+                return 0
+            if check != "on":
+                raise RuntimeError("Review check must be on or off")
         repos = [a.repo] if a.repo else config_repos(a.brief) if a.brief else []
     except RuntimeError as e:
         print(f"PROBLEM: {e}")
