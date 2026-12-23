@@ -12,6 +12,8 @@ RULES = {
     "read info and transcript": ["info.txt", "transcript.txt"],
     "look at 3-5 frames, never claim to have watched": ["3–5 frames", "Never claim you watched the video"],
     "no video: read the page or ask for a screenshot": ["`NO_VIDEO`", "ask for a screenshot"],
+    "a cut X post is never judged as whole; FxEmbed only without a browser": ["`TEXT_POST`", "complete=no",
+        "`--no-browser` at the end when this session has no browser tools"],
     "follow what the post points to": ["Follow what the post points to", "quoted or reposted post", "author's own replies"],
     "several links in parallel": ["ingest them in parallel"],
     "a link already in the log is not judged again": ["A link already in `log.md` with a verdict", "say so and give the verdict from the log"],
@@ -84,6 +86,7 @@ INGEST_RULES = {
     "pinned whisper version and model checksum": ["--branch v1.9.5", "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"],
     "video and audio deleted": ['rm -f "$VIDEO" audio.wav'],
     "at most 16 frames": ["MAX_FRAMES=16"],
+    "an X text post is read only when there is no video": ['if [ -z "$VIDEO" ]; then\n  # An X post with no video', "x_post.py"],
 }
 
 
