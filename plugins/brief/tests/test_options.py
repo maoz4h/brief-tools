@@ -356,6 +356,13 @@ class ThisRepo(unittest.TestCase):
                        "Never turn on something that can't work"):
             self.assertIn(phrase, text)
 
+    def test_what_can_be_set_up_can_be_removed(self):
+        """A tool that setup schedules needs a way to stop it that a person can find."""
+        for name in self.names:
+            commands = PLUGINS / name / "commands"
+            if (commands / "setup.md").is_file():
+                self.assertTrue((commands / "remove.md").is_file(), f"{name} has a setup command and no remove command")
+
 
 if __name__ == "__main__":
     unittest.main()

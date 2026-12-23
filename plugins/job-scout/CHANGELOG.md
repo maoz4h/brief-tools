@@ -2,6 +2,9 @@
 
 Newest first. The first line under each date is what Morning shows after an update, so keep it to one plain sentence.
 
+## 2026-12-23 (0.7.2)
+New: `/job-scout:remove` turns job-scout off and tells you what stays. It deletes nothing.
+
 ## 2026-12-22 (0.7.1)
 The fetch from your computer no longer commits when your data repo is on another branch, where the morning run would never see it; it skips, says which branch, and the health check tells you after two runs.
 - `scripts/home-gotfriends.sh` compares the data repo's branch with its remote's default branch (asking the remote when it isn't recorded locally, else `main`) and exits 3 without fetching or committing when they differ.

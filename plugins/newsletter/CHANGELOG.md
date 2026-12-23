@@ -2,6 +2,9 @@
 
 Newest first. The first line under each date is what Morning shows after an update, so keep it to one plain sentence.
 
+## 2026-12-23 (0.5.2)
+New: `/newsletter:remove` turns newsletter off and tells you what stays. It deletes nothing.
+
 ## 2026-12-21 (0.5.0)
 Your newsletter can read posts another job of yours collected: name the file in `config.md` under `Extra sources`.
 - Nothing to do. Without that line, nothing changes.
