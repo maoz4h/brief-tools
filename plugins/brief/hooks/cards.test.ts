@@ -69,9 +69,12 @@ test('the strip\'s questions as cards: each once, with where it comes from', () 
 test('answers not sent yet follow their question into a new deck, skips do not', () => {
   const old = deckFrom([{ q: 'A?' }, { q: 'B?' }, { q: 'C?' }])
   const next = deckFrom([{ q: 'C?' }, { q: 'B?' }, { q: 'New?' }])
-  expect(carried(old, { '1': 'Yes', '2': SKIPPED, '3': 'No' }, next)).toEqual({ '1': 'No' })
-  expect(carried(null, { '1': 'Yes' }, next)).toEqual({})
-  expect(carried(deck(), { '1': 'Yes' }, next)).toEqual({})
+  expect(carried({ deck: old, replies: { '1': 'Yes', '2': SKIPPED, '3': 'No' } }, next)).toEqual({ '1': 'No' })
+  expect(carried(null, next)).toEqual({})
+  expect(carried({ deck: deck(), replies: { '1': 'Yes' } }, next)).toEqual({})
+  expect(carried({ deck: deck(), replies: { '1': 'Yes' } }, deck())).toEqual({ '1': 'Yes' })
+  const tomorrow = deckOf(JSON.stringify({ ...CHECKED, date: '2026-12-25' }))!
+  expect(carried({ deck: deck(), replies: { '1': 'Yes' } }, tomorrow)).toEqual({}) // another day's cards
 })
 
 test('the draft in the message box is kept, and an earlier answer in it is replaced', () => {

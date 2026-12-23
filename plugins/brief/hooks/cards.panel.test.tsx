@@ -25,7 +25,7 @@ function world(on: any, files: Record<string, string>, opt: { isPlaced?: boolean
   const path = (e: any) => String(e.path ?? '')
   on('clock.now', () => ({ value: 1_000_000 }))
   on('clock.every', () => ({ value: undefined }))
-  on('env.get', (_: unknown, e: any) => ({ value: JSON.stringify(e).includes('HOME') ? '/home/dana' : undefined }))
+  on('env.get', (_: unknown, e: any) => ({ value: ({ HOME: '/home/dana', CLAUDE_CODE_HOST_SESSION_ID: 'local_1' } as any)[e.name] }))
   on('fs.exists', (_: unknown, e: any) => ({ value: path(e) in files }))
   on('fs.read', (_: unknown, e: any) => {
     if (!(path(e) in files)) throw new Error('no such file')
@@ -34,6 +34,7 @@ function world(on: any, files: Record<string, string>, opt: { isPlaced?: boolean
   on('fs.write', (_: unknown, e: any) => { files[path(e)] = e.text; return { value: undefined } })
   on('fs.rename', (_: unknown, e: any) => { files[e.to] = files[e.from]!; delete files[e.from]; return { value: undefined } })
   on('session.id', () => ({ value: 's1' }))
+  on('turn.complete', (_: unknown, e: any) => ({ text: e.answer }))
   on('fs.remove', (_: unknown, e: any) => { delete files[path(e)]; return { value: undefined } })
   on('store.get', (_: unknown, e: any) => ({ value: store[e.key] }))
   on('store.set', (_: unknown, e: any) => { store[e.key] = e.value; return { value: undefined } })
@@ -183,43 +184,109 @@ test('show_cards says so when the panel cannot be drawn', async ($, on) => {
   expect(JSON.stringify(await $.tool.call({ tool: 'mcp__brief__show_cards' } as never))).toContain('Not shown')
 })
 
-/** Types `text` in a chat, with the strip drawn on `surface` (null: not drawn). What is left on the list, and the marks made. */
-async function typeIn($: any, on: any, list: string, text: string, surface: string | null = 'desktop') {
-  const files = { [LIST]: list }
+/** Types `text` in chat s1, after an answer that ended with `asked`. What is left on the list, and what was sent. */
+async function typeIn($: any, on: any, list: object[], text: string, asked = '', kind = 'composer') {
+  const files = { [LIST]: JSON.stringify(list) }
   const seen = world(on, files)
-  const marks: unknown[] = []
-  on('state.set', (_: unknown, e: any, next: any) => { if (e.key === 'picks' && e.value?.length) marks.push(e.value); return next(e) })
   await start($)
-  const strip = surface ? await $.ui.mount({ ...(STRIP as any), surface }) : null
-  await $.prompt.submit({ text, origin: { kind: 'composer' } })
-  await strip?.unmount()
-  return { left: JSON.parse(files[LIST]!).map((x: any) => x.q), marks, sent: seen.sent }
+  if (asked) await $.turn.complete({ reason: 'answer', answer: asked })
+  await $.prompt.submit({ text, origin: { kind } })
+  return { left: JSON.parse(files[LIST]!).map((x: any) => x.q), sent: seen.sent }
 }
-const ONE = '[{"q":"Merge it?","answers":["Merge","Not now"],"src":"hq:1"}]'
+const HQ = { q: 'Merge it?', answers: ['Merge', 'Not now'], src: 'hq:1' }
 
-test('typing the only question\'s answer counts as pressing it, and the message goes on unchanged', async ($, on) => {
-  const r = await typeIn($, on, ONE, ' Merge\n')
-  expect(r.left).toEqual([])
-  expect(r.marks).toEqual([[{ q: 'Merge it?', answer: 'Merge' }]])
-  expect(r.sent).toEqual([' Merge\n'])
+test('typing an answer to what this chat just asked clears it, capitals aside, and the message goes on unchanged', async ($, on) => {
+  const r = await typeIn($, on, [HQ, { q: 'Go?', src: 'hq:2' }], ' merge\n', 'All checks passed. Merge it?')
+  expect(r).toEqual({ left: ['Go?'], sent: [' merge\n'] })
 })
 
-test('with two questions a typed answer clears neither', async ($, on) => {
-  const r = await typeIn($, on, '[{"q":"Merge it?","src":"hq:1"},{"q":"Go?","src":"hq:2"}]', 'Yes')
-  expect([r.left, r.marks]).toEqual([['Merge it?', 'Go?'], []])
+test('the same from the phone', async ($, on) => {
+  expect((await typeIn($, on, [HQ], 'Merge', 'Merge it?', 'bridge')).left).toEqual([])
+})
+
+for (const [name, x] of Object.entries({
+  "HQ's": HQ, "another chat's": { ...HQ, src: 'chat', session: 's2' }, 'one listed for another chat': { ...HQ, src: 'session:local_2' },
+})) {
+  test(`a question this chat didn't ask (${name}) stays when its answer is typed here, even alone on the strip`, async ($, on) => {
+    expect((await typeIn($, on, [x], 'Merge')).left).toEqual(['Merge it?'])
+  })
+}
+
+test("a question listed for this chat is this chat's", async ($, on) => {
+  expect((await typeIn($, on, [{ q: 'Waiting on the plan', src: 'session:local_1' }], 'yes')).left).toEqual([])
 })
 
 test('longer text that starts with the answer clears nothing', async ($, on) => {
-  const r = await typeIn($, on, ONE, 'Merge the other one first')
-  expect([r.left, r.marks]).toEqual([['Merge it?'], []])
+  expect((await typeIn($, on, [HQ], 'Merge the other one first', 'Merge it?')).left).toEqual(['Merge it?'])
 })
 
-for (const surface of [null, 'mobile']) {
-  test(`where the strip isn't on screen (${surface ?? 'not drawn'}), a typed answer clears nothing`, async ($, on) => {
-    const r = await typeIn($, on, ONE, 'Merge', surface)
-    expect([r.left, r.marks]).toEqual([['Merge it?'], []])
-  })
-}
+test('once the person wrote something else, a later "merge" is no answer to the old question', async ($, on) => {
+  const files = { [LIST]: JSON.stringify([HQ]) }
+  world(on, files)
+  await start($)
+  await $.turn.complete({ reason: 'answer', answer: 'Merge it?' } as never)
+  await $.prompt.submit({ text: 'What changed?', origin: { kind: 'composer' } } as never)
+  await $.prompt.submit({ text: 'Merge', origin: { kind: 'composer' } } as never)
+  expect(JSON.parse(files[LIST]!).length).toBe(1)
+})
+
+test('an unsent panel answer is dropped with its question, so the same words asked again start open', async ($, on) => {
+  const files = { [LIST]: '[{"q":"Push it?","src":"hq:1"},{"q":"Go?","src":"hq:2"}]' }
+  world(on, files)
+  await start($)
+  const strip = await $.ui.mount(STRIP)
+  await strip.press({ key: 'cards' })
+  const ui = await $.ui.mount(panel('desktop'))
+  await ui.press({ key: 'a0' })
+  await $.prompt.submit({ text: 'Push it? — No', origin: { kind: 'composer' } } as never)
+  files[LIST] = '[{"q":"Push it?","src":"hq:3"},{"q":"Go?","src":"hq:2"}]'
+  await start($)
+  await strip.press({ key: 'cards' })
+  expect(await bar(ui)).toBe('0 of 2 answered')
+  await ui.unmount()
+  await strip.unmount()
+})
+
+test("the strip's cards and Morning's keep each other's unsent answers", async ($, on) => {
+  const files: Record<string, string> = { [LIST]: THREE, [CARDS]: CHECKED }
+  world(on, files)
+  await start($)
+  const morning = () => $.tool.call({ tool: 'mcp__brief__show_cards' } as never)
+  await morning()
+  const ui = await $.ui.mount(panel('desktop'))
+  await ui.press({ key: 'a0' })
+  const strip = await $.ui.mount(STRIP)
+  await strip.press({ key: 'cards' })
+  expect(await bar(ui)).toBe('0 of 3 answered')
+  await ui.press({ key: 'a0' })
+  await ui.press({ key: 'a0' })
+  files[CARDS] = CHECKED
+  await morning()
+  expect(await bar(ui)).toBe('1 of 2 answered')
+  await strip.press({ key: 'cards' })
+  expect(await bar(ui)).toBe('2 of 3 answered')
+  await ui.unmount()
+  await strip.unmount()
+})
+
+test("a card skipped in Morning's panel leaves the same question on the strip", async ($, on) => {
+  const files: Record<string, string> = {
+    [LIST]: '[{"q":"Merge it?","src":"hq:1"},{"q":"Go?","src":"hq:2"}]',
+    [CARDS]: JSON.stringify({ date: '2026-12-24', labels: { skipped: 'passed' }, cards: [
+      { n: 1, tag: 'On you', kind: 'ask', title: 'Merge it?', answers: ['Yes', 'No'] },
+      { n: 2, tag: 'On you', kind: 'ask', title: 'Go?', answers: ['Yes', 'No'] }] }),
+  }
+  const seen = world(on, files)
+  await start($)
+  await $.tool.call({ tool: 'mcp__brief__show_cards' } as never)
+  const ui = await $.ui.mount(panel('desktop'))
+  await ui.press({ key: 'skip' })
+  await ui.press({ key: 'a0' })
+  await ui.press({ key: 'send' })
+  await $.prompt.submit({ text: seen.fills[0]!.text, origin: { kind: 'composer' } } as never)
+  expect(JSON.parse(files[LIST]!).map((x: any) => x.q)).toEqual(['Merge it?'])
+  await ui.unmount()
+})
 
 test('with the option off there is no tool, and nothing is stored', async ($, on) => {
   const store = {}

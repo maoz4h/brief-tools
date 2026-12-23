@@ -20,6 +20,9 @@ export type Deck = { from: 'strip' | 'file'; header: string; labels: Record<stri
 /** The panel's answers by card number; a skipped card holds SKIPPED (hooks/cards.ts). */
 export type Replies = Record<string, string>
 
+/** A deck set aside with its answers. */
+export type Parked = { deck: Deck; replies: Replies }
+
 declare module 'claude-code' {
   interface PluginState {
     brief: {
@@ -36,6 +39,8 @@ declare module 'claude-code' {
       at: number
       replies: Replies
       ticks: string[]
+      parked: Parked | null
+      mine: Question | null
     }
   }
 }

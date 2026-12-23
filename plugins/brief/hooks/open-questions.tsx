@@ -1,8 +1,10 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Deck, Pick, Question, Replies } from '../types'
-import { answered, answersIn, carried, deckFrom, deckOf, fileMessage, nextOpen, progress, SKIPPED, typed } from './cards'
+import type { Deck, Parked, Pick, Question, Replies } from '../types'
+import {
+  answered, answersIn, carried, deckFrom, deckOf, fileMessage, live, nextOpen, progress, skippedLines, SKIPPED, typed,
+} from './cards'
 
 // The Brief plugin's "Open questions" option (off by default). A JSON list of { q, since, answers, src } in one
 // file that every tool shares: ~/.local/state/brief/open-questions.json, or the path in $BRIEF_OPEN_QUESTIONS.
@@ -47,6 +49,10 @@ const deck = atom({ plugin: 'brief', key: 'deck' } as const, null as Deck | null
 const place = atom({ plugin: 'brief', key: 'at' } as const, 0)
 const replies = atom({ plugin: 'brief', key: 'replies' } as const, {} as Replies)
 const ticks = atom({ plugin: 'brief', key: 'ticks' } as const, [] as string[])
+// Answers not sent yet of the other kind of cards (the strip's, or Morning's), while this kind is in the panel.
+const parked = atom({ plugin: 'brief', key: 'parked' } as const, null as Parked | null)
+// The question this chat's last answer closed on, until the person writes again: what a typed "yes" answers.
+const mine = atom({ plugin: 'brief', key: 'mine' } as const, null as Question | null)
 
 const CARDS_REQUEST = 'Show my open questions as cards (from the strip).'
 
@@ -227,14 +233,21 @@ export function withQuestion(items: Question[], q: Question, since: string, sess
 }
 
 /**
- * The answer a typed message gives when it is only that answer's words, or null. Only with one question waiting: with
- * two, nothing says which one was meant.
+ * The questions a typed message answers when it is only an answer's words ("yes"), capitals aside. Only questions this
+ * chat asked: its own, one a tool lists for this chat (`ids`: its session ids), or one in the words it just asked in.
+ * Another chat's question is never cleared this way, even when it is the only one on the strip.
  */
-export function typedAnswer(items: Question[], text: string): Pick | null {
-  const [x] = items
-  if (!x || items.length !== 1) return null
-  const answer = (x.answers ?? ['Yes', 'No']).find(a => a === text.trim())
-  return answer === undefined ? null : { q: x.q, answer }
+export function typedAnswers(items: Question[], text: string, asked: Question | null, ids: string[]): Pick[] {
+  const said = text.trim().toLowerCase()
+  const isHere = (x: Question) => {
+    if (x.src === 'chat') return x.session !== undefined && ids.includes(x.session)
+    if (x.src?.startsWith('session:')) return ids.includes(x.src.slice('session:'.length))
+    return x.q === asked?.q
+  }
+  return items.filter(isHere).flatMap(x => {
+    const answer = (x.answers ?? ['Yes', 'No']).find(a => a.toLowerCase() === said)
+    return answer === undefined ? [] : [{ q: x.q, answer }]
+  })
 }
 
 export function isLater(answer: string): boolean {
@@ -311,11 +324,18 @@ async function shareLine($: EngineInterface, l: Line) {
   }
 }
 
-/** After the list changes: drop the marks of questions that left, and choose a line when it empties. */
+/** After the list changes: drop the marks and panel answers of questions that left, and choose a line when it empties. */
 async function settle($: EngineInterface, items: Question[]) {
   await update($, picks, cur => {
-    const live = cur.filter(x => items.some(i => i.q === x.q))
-    return live.length === cur.length ? cur : live
+    const left = cur.filter(x => items.some(i => i.q === x.q))
+    return left.length === cur.length ? cur : left
+  })
+  // An answer must not wait in the panel for a later question in the same words.
+  const d = await read($, deck)
+  if (d) await update($, replies, cur => live(d, cur, items))
+  await update($, parked, cur => {
+    const left = cur && live(cur.deck, cur.replies, items)
+    return cur && left && left !== cur.replies ? { deck: cur.deck, replies: left } : cur
   })
   const kept = await sharedLine($)
   if (items.length > 0) {
@@ -337,7 +357,12 @@ async function settle($: EngineInterface, items: Question[]) {
  * there); then it is closed again, so it doesn't come up later next to the fallback.
  */
 async function show($: EngineInterface, d: Deck): Promise<boolean> {
-  const kept = carried(await read($, deck), await read($, replies), d)
+  const was = await read($, deck)
+  const cur = was ? { deck: was, replies: await read($, replies) } : null
+  const held = await read($, parked)
+  const kept = carried(cur?.deck.from === d.from ? cur : held, d)
+  if (cur && cur.deck.from !== d.from) await update($, parked, () => (answered(cur.replies) > 0 ? cur : null))
+  else if (held?.deck.from === d.from) await update($, parked, () => null)
   await update($, deck, () => d)
   await update($, replies, () => kept)
   await update($, ticks, () => [])
@@ -367,6 +392,9 @@ async function reply($: EngineInterface, d: Deck, i: number, value: string) {
   await go($, d, nextOpen(d, await read($, replies), i))
 }
 
+// The skipped cards' lines of the last Morning message made here: such a line is no answer to a question on the strip.
+let passedOver: string[] = []
+
 /** Every answer into the message box, for the person to send. The panel closes only once the box holds them. */
 async function putAnswers($: EngineInterface, d: Deck) {
   const got = await read($, replies)
@@ -379,6 +407,7 @@ async function putAnswers($: EngineInterface, d: Deck) {
     $.ui.toast("The message box didn't take your answers. They are still in the panel: press again.")
     return
   }
+  if (d.from === 'file') passedOver = skippedLines(d, got)
   if (d.from === 'strip') for (const a of given) await update($, picks, cur => pick(cur, a.q, a.answer))
   await update($, deck, () => null)
   await update($, replies, () => ({}))
@@ -402,7 +431,8 @@ async function dismiss($: EngineInterface, src: string) {
 }
 
 /** A reply: drop what it answers and this session's chat question; a "Not yet" on a listed source hides it a day. */
-async function onReply($: EngineInterface, text: string) {
+async function onReply($: EngineInterface, message: string) {
+  const text = message.split('\n').filter(l => !passedOver.includes(l.trimEnd())).join('\n')
   const items = await current($)
   if (!items) return
   const session = await $.session.id()
@@ -413,15 +443,12 @@ async function onReply($: EngineInterface, text: string) {
   await change($, cur => afterReply(cur, text, session))
 }
 
-// The questions the strip shows in this chat now; none until it is drawn here.
-let drawn: string[] = []
-
-/** A typed message as the reply lines it stands for: a lone answer to the one question on screen is a press of it. */
+/** A typed message as the reply lines it stands for: only an answer's words, to a question this chat asked. */
 async function asReply($: EngineInterface, text: string): Promise<string> {
-  const a = typedAnswer((await current($)) ?? [], text)
-  if (!a || drawn.length !== 1 || drawn[0] !== a.q) return text
-  await update($, picks, cur => pick(cur, a.q, a.answer))
-  return answerLine(a.q, a.answer)
+  // The desktop app's own id for this chat is the one HQ lists a waiting session under.
+  const ids = [await $.session.id(), await $.env.get('CLAUDE_CODE_HOST_SESSION_ID')].filter((x): x is string => !!x)
+  const given = typedAnswers((await current($)) ?? [], text, await read($, mine), ids)
+  return given.length === 0 ? text : given.map(a => answerLine(a.q, a.answer)).join('')
 }
 
 async function refresh($: EngineInterface) {
@@ -584,6 +611,7 @@ export const register: Register = on => {
       const session = await $.session.id()
       const q = closingQuestion(r.text ?? '')
       const at = new Date(await $.clock.now()).toISOString()
+      await update($, mine, () => q)
       await change($, items => (q ? withQuestion(items, q, at, session) : items.filter(x => !(x.src === 'chat' && x.session === session))))
     }
     await refresh($)
@@ -593,7 +621,11 @@ export const register: Register = on => {
   // Clearing an answered question must never hold up the prompt: on any failure, the prompt goes on as typed.
   on('prompt.submit', async ($, e, next) => {
     const kind = e.origin.kind
-    if (kind === 'composer' || kind === 'bridge') await onReply($, await asReply($, e.text))
+    if (kind === 'composer' || kind === 'bridge') {
+      const text = await asReply($, e.text)
+      await update($, mine, () => null)
+      await onReply($, text)
+    }
     return next(e)
   }).catch(($, e, next) => next(e))
 
@@ -614,7 +646,6 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const items = await read($, list)
-    if (e.surface !== 'mobile') drawn = e.props.hasSurvey ? [] : items.map(x => x.q) // a phone doesn't show the strip
     if (e.props.hasSurvey) return next(e)
     if (items.length === 0) {
       const line = IDLE_LINES[await read($, idle)]

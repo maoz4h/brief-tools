@@ -1,4 +1,4 @@
-import type { Card, Deck, Question, Replies } from '../types'
+import type { Card, Deck, Parked, Question, Replies } from '../types'
 
 // The cards panel's data: decks, where to go next, and the message its answers become. No drawing and no files here.
 
@@ -92,16 +92,28 @@ export function deckFrom(items: Question[]): Deck {
   }
 }
 
-/** Answers given earlier in a strip deck and not put in the message yet, for the same questions in a new one. */
-export function carried(old: Deck | null, replies: Replies, next: Deck): Replies {
+/**
+ * Answers given earlier and not put in the message yet, for the same cards in a new deck of the same kind. Morning's
+ * must be the same day's, with the same tag and answers; a card that appears twice is left open, never guessed.
+ */
+export function carried(old: Parked | null, next: Deck): Replies {
   const out: Replies = {}
-  if (old?.from !== 'strip' || next.from !== 'strip') return out
-  for (const c of old.cards) {
-    const v = replies[String(c.n)]
-    const now = next.cards.find(x => x.title === c.title)
-    if (now && v !== undefined && v !== SKIPPED) out[String(now.n)] = v
+  if (!old || old.deck.from !== next.from || old.deck.header !== next.header) return out
+  const key = (c: Card) => (next.from === 'strip' ? c.title : JSON.stringify([c.title, c.tag, c.kind, c.answers]))
+  for (const c of old.deck.cards) {
+    const v = old.replies[String(c.n)]
+    const same = next.cards.filter(x => key(x) === key(c))
+    if (same.length !== 1 || old.deck.cards.filter(x => key(x) === key(c)).length !== 1) continue
+    if (v !== undefined && v !== SKIPPED) out[String(same[0]?.n)] = v
   }
   return out
+}
+
+/** A strip deck's answers without those whose question left the list; the same object when none did. */
+export function live(deck: Deck, replies: Replies, items: Question[]): Replies {
+  if (deck.from !== 'strip') return replies
+  const gone = deck.cards.filter(c => String(c.n) in replies && !items.some(x => x.q === c.title)).map(c => String(c.n))
+  return gone.length === 0 ? replies : Object.fromEntries(Object.entries(replies).filter(([n]) => !gone.includes(n)))
 }
 
 /** Where to go after card `at`: the next one with no reply, then an earlier one passed over, then the summary. */
@@ -134,12 +146,18 @@ export function answersIn(deck: Deck, replies: Replies): { q: string; answer: st
   })
 }
 
+function cardLine(deck: Deck, c: Card, replies: Replies): string {
+  const v = replies[String(c.n)]
+  const title = c.title.length > TITLE_MAX ? `${c.title.slice(0, TITLE_MAX - 1)}…` : c.title
+  return `${c.n}. [${c.tag}] ${title} — ${v === undefined || v === SKIPPED ? deck.labels.skipped : v}`
+}
+
 /** A cards file's answers in the form Morning reads: the header, then one line per card, skipped ones too. */
 export function fileMessage(deck: Deck, replies: Replies): string {
-  const lines = deck.cards.map(c => {
-    const v = replies[String(c.n)]
-    const title = c.title.length > TITLE_MAX ? `${c.title.slice(0, TITLE_MAX - 1)}…` : c.title
-    return `${c.n}. [${c.tag}] ${title} — ${v === undefined || v === SKIPPED ? deck.labels.skipped : v}`
-  })
-  return `${deck.header}:\n${lines.join('\n')}\n`
+  return `${deck.header}:\n${deck.cards.map(c => cardLine(deck, c, replies)).join('\n')}\n`
+}
+
+/** The lines of that message that answer nothing. */
+export function skippedLines(deck: Deck, replies: Replies): string[] {
+  return deck.cards.filter(c => (replies[String(c.n)] ?? SKIPPED) === SKIPPED).map(c => cardLine(deck, c, replies))
 }
