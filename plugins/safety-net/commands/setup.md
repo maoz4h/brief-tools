@@ -12,7 +12,7 @@ Work with me one short question per message, and end each with the choices in wo
 - Read `CONTEXT.md`, `config/brief.md`, `tools.md` and, if it exists, `config/safety-net.md`. If it exists, this is a re-run: show my current settings in a short list, ask which to change, change only those (and offer once, in one message, the options in step 3.9 my config doesn't have yet), then go to step 4 (the nightly script copy is refreshed there, which is how an update reaches the night run).
 
 ## 2. The tools and the remote (one step per message)
-1. `restic` and `rclone`: check with `command -v`. Missing: I run `brew install restic rclone` in my own terminal.
+1. `restic` and `rclone`: check with `command -v`. Missing: I run `brew install restic rclone` in my own terminal. No `brew` either (a new Mac doesn't have it): it is the Mac's standard installer; I install it first by pasting the one command from https://brew.sh into my own terminal.
 2. **Remote:** "Which cloud drive should hold the backup?" Any rclone backend works (Google Drive, Dropbox, OneDrive, S3, a NAS). Then I run `rclone config` in my own terminal to make a remote (for Google Drive, the `drive.file` scope lets it see only files it created). Ask the remote's name; check it with `rclone lsd <remote>:` (no output or a list is fine; an error means the sign-in didn't work).
 3. **Password:** "Pick a backup password and save it in your password manager first. Without it, nobody can open the backup, you included." Then I run, in my own terminal, `security add-generic-password -s safety-net-restic -a restic -w` (it asks for the password twice; nothing shows). Check with `security find-generic-password -s safety-net-restic >/dev/null && echo found` (never with `-w`).
 

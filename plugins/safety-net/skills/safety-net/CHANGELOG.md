@@ -2,6 +2,9 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-23 (1.1.4)
+On a new Mac without Homebrew, setup now says how to get it before asking you to install restic and rclone.
+
 ## 2026-12-21
 The monthly portability drill now also looks for routines, connectors and scheduled tasks with no plan for moving them.
 - safety-net 1.1.3. It also names repos with a `CLAUDE.md` and no `AGENTS.md`.

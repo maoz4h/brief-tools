@@ -2,6 +2,9 @@
 
 Newest first. The first line under each date is what Morning shows after an update, so keep it to one plain sentence.
 
+## 2026-12-23 (0.3.1)
+New: `/inbox-zero:remove` turns inbox-zero off and tells you what stays. It deletes nothing.
+
 ## 2026-12-21 (0.3.0)
 With the hq plugin, you now hear when inbox-zero stops running or its guard check flags a push.
 - Optional: `Gap check: yes` makes Morning look for mail from people that the last run missed. It reads only the sender, subject and date.
