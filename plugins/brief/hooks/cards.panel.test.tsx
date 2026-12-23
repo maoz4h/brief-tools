@@ -19,9 +19,8 @@ const CHECKED = JSON.stringify({ date: '2026-12-24', labels: { header: 'Morning 
 ] })
 
 /** The engine beneath, from memory. `isPlaced`: whether the panel can be drawn. */
-function world(on: any, files: Record<string, string>, opt: { isPlaced?: boolean; draft?: string; isFilled?: boolean; store?: Record<string, unknown> } = {}) {
+function world(on: any, files: Record<string, string>, opt: { isPlaced?: boolean; draft?: string; isFilled?: boolean } = {}) {
   const seen = { fills: [] as { text: string; mode?: string }[], sent: [] as string[], opened: 0, closed: 0, tools: [] as string[], toasts: 0 }
-  const store = opt.store ?? {}
   const path = (e: any) => String(e.path ?? '')
   on('clock.now', () => ({ value: 1_000_000 }))
   on('clock.every', () => ({ value: undefined }))
@@ -36,8 +35,6 @@ function world(on: any, files: Record<string, string>, opt: { isPlaced?: boolean
   on('session.id', () => ({ value: 's1' }))
   on('turn.complete', (_: unknown, e: any) => ({ text: e.answer }))
   on('fs.remove', (_: unknown, e: any) => { delete files[path(e)]; return { value: undefined } })
-  on('store.get', (_: unknown, e: any) => ({ value: store[e.key] }))
-  on('store.set', (_: unknown, e: any) => { store[e.key] = e.value; return { value: undefined } })
   on('tool.register', (_: unknown, e: any) => { seen.tools.push(e.name); return { value: { tool: `mcp__brief__${e.name}` } } })
   on('prompt.read', () => ({ value: { text: opt.draft ?? '', cursor: 0 } }))
   on('prompt.fill', (_: unknown, e: any) => { seen.fills.push({ text: e.text, mode: e.mode }); return { isFilled: opt.isFilled ?? true } })
@@ -288,34 +285,75 @@ test("a card skipped in Morning's panel leaves the same question on the strip", 
   await ui.unmount()
 })
 
-test('with the option off there is no tool, and nothing is stored', async ($, on) => {
-  const store = {}
-  const seen = world(on, {}, { store })
+test('with the option off there is no tool, and nothing is written', async ($, on) => {
+  const files = {}
+  const seen = world(on, files)
   await start($)
   expect(seen.tools).toEqual([])
-  expect(store).toEqual({})
+  expect(files).toEqual({})
 })
 
-test('an emptied list takes a new line, shared by every window until the list fills again', async ($, on) => {
-  const files = { [LIST]: '[]' }
-  const store: Record<string, any> = { 'empty-line': { line: IDLE_LINES[2], on: false } } // the last session's line
-  world(on, files, { store })
+const EMPTY = '/home/dana/.local/state/brief/open-questions-empty.json'
+test('an emptied list takes a new line, kept in a file for every window and reader until the list fills again', async ($, on) => {
+  const files: Record<string, string> = { [LIST]: '[]', [EMPTY]: JSON.stringify({ line: IDLE_LINES[2], on: false }) } // the last session's
+  const kept = () => JSON.parse(files[EMPTY]!)
+  world(on, files)
   await start($)
-  const first = store['empty-line']
+  const first = kept()
   expect(first.on).toBe(true)
   expect(IDLE_LINES.includes(first.line)).toBe(true)
   expect(first.line).not.toBe(IDLE_LINES[2])
   await start($) // another look at the same empty list
-  expect(store['empty-line']).toEqual(first)
+  expect(kept()).toEqual(first)
   const ui = await $.ui.mount(STRIP)
-  expect(await has(ui, /✓/)).toBe(true)
   expect((await ui.find({ type: 'Text', text: /✓/ }))?.text).toContain(first.line)
   files[LIST] = THREE
   await start($)
-  expect(store['empty-line']).toEqual({ line: first.line, on: false })
+  expect(kept()).toEqual({ line: first.line, on: false })
+  expect(await has(ui, /waiting on you/)).toBe(true)
   files[LIST] = '[]'
+  files[EMPTY] = '{"line":"A line the phone picked.","on":true}'
   await start($)
-  expect(store['empty-line'].on).toBe(true)
-  expect(store['empty-line'].line).not.toBe(first.line)
+  expect(kept().line).toBe('A line the phone picked.')
+  expect((await ui.find({ type: 'Text', text: /✓/ }))?.text).toContain('A line the phone picked.')
   await ui.unmount()
+})
+
+test("a chat's closing question is written to the list file, where any reader sees it", async ($, on) => {
+  const files: Record<string, string> = { [LIST]: '[]' }
+  world(on, files)
+  await start($)
+  await $.turn.complete({ reason: 'answer', answer: 'Done. Push the branch now?' } as never)
+  expect(JSON.parse(files[LIST]!)).toMatchObject([{ q: 'Push the branch now?', answers: ['Yes', 'No'], src: 'chat', session: 's1' }])
+  await $.prompt.submit({ text: 'yes', origin: { kind: 'composer' } } as never)
+  expect(files[LIST]).toBe('[]')
+})
+
+test('an unanswered Morning is the first card, and context shows on a card and on an opened question', async ($, on) => {
+  world(on, { [LIST]: JSON.stringify([
+    { q: 'Go?', src: 'hq:1', context: ['Every check passed.', 'It is\n<b>small</b>.', 'c', 'd'] },
+    { q: 'Morning 12-24: 5 cards not answered', src: 'morning:2026-12-24', answers: ['Answer as cards'] }]) })
+  await start($)
+  const strip = await $.ui.mount(STRIP)
+  expect(await has(strip, /Every check passed/)).toBe(false)
+  await strip.press({ key: 't1' })
+  expect(await has(strip, /• It is <b>small<\/b>\./)).toBe(true)
+  await strip.press({ key: 'cards' })
+  const ui = await $.ui.mount(panel('desktop'))
+  expect(await has(ui, /1\. Morning 12-24/)).toBe(true)
+  await ui.press({ key: 'skip' })
+  expect(await has(ui, /• Every check passed\./)).toBe(true)
+  expect(await has(ui, /• d/)).toBe(false) // three lines at most
+  await ui.unmount()
+  await strip.unmount()
+})
+
+test('"Look at it" hides a pull request for a day, so the hourly run does not bring it straight back', async ($, on) => {
+  const src = 'pr:https://example.com/9'
+  const files: Record<string, string> = { [LIST]: JSON.stringify([{ q: 'Look at it all?', src, answers: ['Look at it', 'Not yet'] }]) }
+  world(on, files)
+  await start($)
+  await $.prompt.submit({ text: 'Look at it all? — Look at it', origin: { kind: 'composer' } } as never)
+  expect(files[LIST]).toBe('[]')
+  expect(files['/home/dana/.local/state/brief/open-questions-dismissed.json']).toContain(src)
 })

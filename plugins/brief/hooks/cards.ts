@@ -21,6 +21,12 @@ const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object'
 
 const dirOf = (v: unknown): 'ltr' | 'rtl' | undefined => (v === 'ltr' || v === 'rtl' ? v : undefined)
 
+/** A question's context: up to three short lines, as plain text (no control or direction-changing characters). */
+export function contextOf(v: unknown): string[] | undefined {
+  const out = texts(v).map(t => t.replace(/[\u200b\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, '').slice(0, 200)).filter(t => t !== '').slice(0, 3)
+  return out.length > 0 ? out : undefined
+}
+
 /** A plain web address, or ''. */
 export function webLink(v: unknown): string {
   return typeof v === 'string' && /^https?:\/\/[^\s"'<>`\\]+$/.test(v) && v.length <= 2000 ? v : ''
@@ -84,7 +90,7 @@ export function deckFrom(items: Question[]): Deck {
         tag: x.where ?? SOURCES[x.src?.split(':')[0] ?? ''] ?? 'Question',
         kind: 'ask' as const,
         title: x.q,
-        context: [],
+        context: x.context ?? [],
         links: url ? [{ label: 'Pull request', url }] : [],
         answers: x.answers ?? ['Yes', 'No'],
       }
@@ -99,7 +105,7 @@ export function deckFrom(items: Question[]): Deck {
 export function carried(old: Parked | null, next: Deck): Replies {
   const out: Replies = {}
   if (!old || old.deck.from !== next.from || old.deck.header !== next.header) return out
-  const key = (c: Card) => JSON.stringify(next.from === 'strip' ? [c.title, c.links] : [c.title, c.tag, c.kind, c.answers, c.context, c.links])
+  const key = (c: Card) => JSON.stringify(next.from === 'strip' ? [c.title, c.context, c.links] : [c.title, c.tag, c.kind, c.answers, c.context, c.links])
   for (const c of old.deck.cards) {
     const v = old.replies[String(c.n)]
     const same = next.cards.filter(x => key(x) === key(c))

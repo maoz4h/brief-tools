@@ -62,6 +62,7 @@ class OpenQuestions(unittest.TestCase):
         self.run_oq("remove", "--src", "chat:draft")
         self.assertEqual(self.items(), [])
         for name in ("open-questions-dismissed.json", "open-questions-morning-2026-12-22", "open-questions-cards.json",
+                     "open-questions-empty.json", "open-questions-empty.json.s1.tmp",
                      "open-questions.json.s1.tmp",
                      "other-tool.json"):
             open(os.path.join(self.dir, name), "w").close()
@@ -106,7 +107,10 @@ class OnePath(unittest.TestCase):
         self.assertIn("/.local/state/brief/open-questions.json", module)
         self.assertIn("'BRIEF_OPEN_QUESTIONS'", module)
         self.assertTrue(re.search(r"-dismissed\.json", module))
-        self.assertIn("'-cards.json'", module)  # the name `off` deletes
+        self.assertIn("'-cards.json'", module)  # the names `off` deletes
+        self.assertIn("'-empty.json'", module)
+        self.assertEqual(oq.context_of(["a\nb\u202e", 5, " ", "c" * 300, "d", "e"]), ["a b", "c" * 200, "d"])
+        self.assertEqual(oq.context_of("text"), hq.context_of("text"))
 
 
 if __name__ == "__main__":

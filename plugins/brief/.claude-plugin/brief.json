@@ -36,7 +36,7 @@
   "needs": [],
   "secrets": [],
   "local_data": [
-    "the open-questions list (~/.local/state/brief/open-questions.json, or $BRIEF_OPEN_QUESTIONS) the questions you put off, and Morning's cards on their way to the panel (removed once read), only while Open questions is on"
+    "the open-questions list (~/.local/state/brief/open-questions.json, or $BRIEF_OPEN_QUESTIONS), the questions you put off, the line an empty strip shows, and Morning's cards on their way to the panel (removed once read), only while Open questions is on"
   ],
   "config_format": 2,
   "options": [

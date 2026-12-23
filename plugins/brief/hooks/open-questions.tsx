@@ -3,10 +3,10 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { Deck, Parked, Pick, Question, Replies } from '../types'
 import {
-  answered, answersIn, carried, deckFrom, deckOf, fileMessage, live, nextOpen, progress, skippedLines, SKIPPED, typed,
+  answered, answersIn, carried, contextOf, deckFrom, deckOf, fileMessage, live, nextOpen, progress, skippedLines, SKIPPED, typed,
 } from './cards'
 
-// The Brief plugin's "Open questions" option (off by default). A JSON list of { q, since, answers, src } in one
+// The Brief plugin's "Open questions" option (off by default). A JSON list of { q, since, answers, src, context } in one
 // file that every tool shares: ~/.local/state/brief/open-questions.json, or the path in $BRIEF_OPEN_QUESTIONS.
 // scripts/open_questions.py creates it ("on") and deletes it ("off"); hq's hourly sync adds what it finds. While the
 // file is missing this module shows nothing and writes nothing.
@@ -29,6 +29,11 @@ export function cardsFile(list: string): string {
   return list.replace(/\.json$/, '') + '-cards.json'
 }
 
+/** The line an empty strip shows, as { line, on }, for anything else that shows the list (a phone widget). */
+export function emptyFile(list: string): string {
+  return list.replace(/\.json$/, '') + '-empty.json'
+}
+
 const list = atom({ plugin: 'brief', key: 'list' } as const, [] as Question[])
 const open = atom({ plugin: 'brief', key: 'open' } as const, '')
 const all = atom({ plugin: 'brief', key: 'all' } as const, false)
@@ -38,8 +43,8 @@ const handled = atom({ plugin: 'brief', key: 'handled' } as const, [] as string[
 const isOn = atom({ plugin: 'brief', key: 'on' } as const, false)
 // The answer pressed for each question: only that answer is drawn green.
 const picks = atom({ plugin: 'brief', key: 'picks' } as const, [] as Pick[])
-// Which line an empty strip shows; -1 while there are questions.
-const idle = atom({ plugin: 'brief', key: 'idle' } as const, -1)
+// The line an empty strip shows; '' while there are questions.
+const empty = atom({ plugin: 'brief', key: 'empty' } as const, '')
 // "Answer as cards": 0 when free, the press time while it waits for its turn, minus that time once its own turn started.
 const asked = atom({ plugin: 'brief', key: 'asked' } as const, 0)
 
@@ -105,6 +110,12 @@ export function isAsking(asked: number, at: number): boolean {
   return asked !== 0 && at - Math.abs(asked) < 30 * 60000
 }
 
+/** An unanswered Morning first, the rest in their order. */
+export function morningFirst(items: Question[]): Question[] {
+  const isMorning = (x: Question) => x.src?.startsWith('morning:') === true
+  return [...items.filter(isMorning), ...items.filter(x => !isMorning(x))]
+}
+
 /** The list, or null when the text isn't a JSON list (a file caught half written: never write over it). */
 export function parse(text: string): Question[] | null {
   let data: unknown
@@ -114,7 +125,7 @@ export function parse(text: string): Question[] | null {
     return null
   }
   if (!Array.isArray(data)) return null
-  return data
+  const items = data
     .filter((x): x is Question => typeof x === 'object' && x !== null && typeof (x as Question).q === 'string' && (x as Question).q.trim() !== '')
     .map(x => ({
       q: x.q.trim(),
@@ -123,7 +134,9 @@ export function parse(text: string): Question[] | null {
       answers: answersOf(x.answers),
       src: typeof x.src === 'string' ? x.src : undefined,
       session: typeof x.session === 'string' ? x.session : undefined,
+      context: contextOf(x.context),
     }))
+  return morningFirst(items)
 }
 
 export function answersOf(raw: unknown): string[] {
@@ -250,8 +263,9 @@ export function typedAnswers(items: Question[], text: string, asked: Question | 
   })
 }
 
+/** An answer that leaves the source open, so the hourly sync would list it again: hidden for a day instead. */
 export function isLater(answer: string): boolean {
-  return /^(not yet|later|skip)$/i.test(answer.trim())
+  return /^(not yet|later|skip|look at it)$/i.test(answer.trim())
 }
 
 async function files($: EngineInterface): Promise<{ file: string; dismissed: string } | null> {
@@ -302,14 +316,16 @@ async function change($: EngineInterface, fn: (items: Question[]) => Question[])
 
 type Line = { line: string; on: boolean }
 
-// The empty strip's line, one for all open windows and kept from session to session: `on` while the list is empty,
-// and afterwards the last line shown, so the next one differs. This copy serves when the plugin's store can't be read.
+// The empty strip's line, one for all open windows and kept from session to session, in a file next to the list: `on`
+// while the list is empty, and afterwards the last line shown, so the next one differs. Another reader may pick the
+// line too, so any short text counts. This copy serves when the file can't be read.
 let ownLine: Line = { line: '', on: false }
 
 async function sharedLine($: EngineInterface): Promise<Line> {
+  const f = await files($)
   try {
-    const d = (await $.store.get('empty-line')) as Partial<Line> | null | undefined
-    return { line: typeof d?.line === 'string' ? d.line : '', on: d?.on === true }
+    const d = JSON.parse(await $.fs.read(emptyFile(f?.file ?? ''))) as Partial<Line> | null
+    return { line: contextOf([d?.line])?.[0] ?? '', on: d?.on === true }
   } catch {
     return ownLine
   }
@@ -318,7 +334,8 @@ async function sharedLine($: EngineInterface): Promise<Line> {
 async function shareLine($: EngineInterface, l: Line) {
   ownLine = l
   try {
-    await $.store.set('empty-line', l)
+    const f = await files($)
+    if (f) await put($, f.file, emptyFile(f.file), JSON.stringify(l))
   } catch {
     // only a joke: it never stops the strip
   }
@@ -340,16 +357,16 @@ async function settle($: EngineInterface, items: Question[]) {
   const kept = await sharedLine($)
   if (items.length > 0) {
     if (kept.on) await shareLine($, { ...kept, on: false })
-    await update($, idle, () => -1)
+    await update($, empty, () => '')
     return
   }
-  // The first window that sees the list empty picks the line; the others show the same one.
-  let i = kept.on ? IDLE_LINES.indexOf(kept.line) : -1
-  if (i < 0) {
-    i = nextIdle(IDLE_LINES.indexOf(kept.line), Math.random())
-    await shareLine($, { line: IDLE_LINES[i] ?? '', on: true })
+  // Whoever sees the list empty first picks the line; the others show the same one.
+  let line = kept.on ? kept.line : ''
+  if (line === '') {
+    line = IDLE_LINES[nextIdle(IDLE_LINES.indexOf(kept.line), Math.random())] ?? ''
+    await shareLine($, { line, on: true })
   }
-  await update($, idle, () => i)
+  await update($, empty, () => line)
 }
 
 /**
@@ -648,7 +665,7 @@ export const register: Register = on => {
     const items = await read($, list)
     if (e.props.hasSurvey) return next(e)
     if (items.length === 0) {
-      const line = IDLE_LINES[await read($, idle)]
+      const line = await read($, empty)
       if (!(await read($, isOn)) || !line) return next(e)
       const { Text } = $.ui.resolve(e)
       return <Text dimColor>✓ {line}</Text>
@@ -692,7 +709,8 @@ export const register: Register = on => {
           const a = age(x.since, at)
           const mark = marks.find(m => m.q === x.q)
           return (
-            <Box key={`row${i}`} flexDirection="row" gap="sm">
+            <Box key={`row${i}`} flexDirection="column">
+            <Box flexDirection="row" gap="sm">
               <Box flexGrow={1} flexShrink={1}>
                 <Button
                   key={`t${i}`}
@@ -722,6 +740,8 @@ export const register: Register = on => {
                   />
                 ),
               )}
+            </Box>
+            {opened === x.q ? (x.context ?? []).map(l => <Text dimColor wrap="wrap">   • {l}</Text>) : null}
             </Box>
           )
         })}

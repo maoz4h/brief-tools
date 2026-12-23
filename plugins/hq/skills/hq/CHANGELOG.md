@@ -2,6 +2,10 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-23 (1.5.0)
+The strip of open questions now also lists other people's pull requests in your own repos, and yours that no checks ran on, always as "Look at", never as "Merge".
+- hq 1.5.0. Only for your own GitHub user on the `Open questions:` line; for an organization it still lists only yours. "Look at it" hides the pull request from the strip for a day, like "Not yet". Drafts, bots, conflicts, and failed or running checks stay out. HQ writes up to three short context lines with its questions, shown on the card (Brief plugin 0.15.0). An unanswered Morning goes first on the list. Nothing to do.
+
 ## 2026-12-23
 HQ now notices any session that stopped on a question for you, not only the ones it started itself.
 - hq 1.4.1. Before, only sessions the main chat started that were still running with no activity counted, so a side chat that finished its turn with a question never showed, on the strip or in a message. Now every session from the last 3 days counts; a settled question (its pull request merged or closed) is left out. HQ reads the last few messages of those sessions, on your computer.

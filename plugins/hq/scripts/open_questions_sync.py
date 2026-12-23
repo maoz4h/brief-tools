@@ -7,14 +7,15 @@ $BRIEF_OPEN_QUESTIONS. The Brief plugin owns it: its scripts/open_questions.py c
 
   open_questions_sync.py sync [--owners <a,b>] [--cards <file>] [--sessions <json file>] [--dry-run]
         rebuild the items from live sources and keep the rest (questions from chats, ones added with `add`):
-          pr:<url>        your own open pull requests in the owners' repos, with checks that all passed (at least
-                          one; no drafts, none from anyone else)
+          pr:<url>        open pull requests in the owners' repos (no drafts, no bots, no failed or running checks).
+                          Yours with checks that all passed: "Merge ...?". Yours with no checks, and in your own
+                          account also other people's: "Look at ...?", which says so and offers no merge
           morning:<date>  today's Morning cards (the morning plugin's cards file), until `cards-answered`
-          session:<id>    sessions waiting on the person: a JSON file [{"id": "...", "q": "..."}] (a file, so a
+          session:<id>    sessions waiting on the person: a JSON file [{"id", "q", "context"?}] (a file, so a
                           question's words never pass through a shell); an empty list clears them
         An item whose source closed is removed. One the person answered "Not yet" on stays hidden for 24 hours.
         Prints one line when something changed, nothing otherwise.
-  open_questions_sync.py add --file <json>     add {"q", "answers"?, "src"?} (a file, so no words pass a shell)
+  open_questions_sync.py add --file <json>     add {"q", "answers"?, "src"?, "context"?} (a file, so no words pass a shell)
   open_questions_sync.py remove --src <src>    remove the item with that source
   open_questions_sync.py cards-answered        today's Morning cards were answered
 """
@@ -68,31 +69,53 @@ def gh(args):
     return json.loads(out.stdout or "null")
 
 
-def checks_green(rollup):
+def checks_state(rollup):
+    """"passed" (at least one check, none failed or running), "none" (no check ran) or "open"."""
     if not rollup:
-        return False  # no check ran: nothing says it's ready
+        return "none"
     for c in rollup:
         if (c.get("conclusion") or c.get("state") or "").upper() not in ("SUCCESS", "NEUTRAL", "SKIPPED"):
-            return False
-    return True
+            return "open"
+    return "passed"
+
+
+def words(raw, limit):
+    """Someone else's text as plain words on one line, with nothing that could look like a question's end or answer."""
+    text = "".join(ch if ch.isprintable() else " " for ch in str(raw or ""))
+    text = " ".join(re.sub("[\u2012-\u2015]", "-", text).replace('"', "'").split())
+    return text if len(text) <= limit else text[:limit - 1] + "…"
 
 
 def pr_items(owners):
-    items = []
+    me = str((gh(["api", "user"]) or {}).get("login") or "").lower()
+    if not me:
+        raise RuntimeError("GitHub didn't say who you are")
+    ready, others = [], []
     for owner in owners:
-        prs = gh(["search", "prs", "--owner", owner, "--author", "@me", "--state", "open", "--limit", "50",
+        # Other people's pull requests only in the person's own account: an organization's would be everyone's.
+        whose = [] if owner.lower() == me else ["--author", "@me"]
+        prs = gh(["search", "prs", "--owner", owner, *whose, "--state", "open", "--limit", "50",
                   "--json", "url,number,title,repository,author,isDraft"])
         for p in prs or []:
-            login = ((p.get("author") or {}).get("login") or "").lower()
-            if p.get("isDraft") or any(b in login for b in BOTS):
+            login = (p.get("author") or {}).get("login") or ""
+            if p.get("isDraft") or any(b in login.lower() for b in BOTS):
                 continue
             view = gh(["pr", "view", p["url"], "--json", "statusCheckRollup,mergeable"])
-            if not checks_green(view.get("statusCheckRollup")) or view.get("mergeable") == "CONFLICTING":
+            checks = checks_state(view.get("statusCheckRollup"))
+            if checks == "open" or view.get("mergeable") == "CONFLICTING":
                 continue
-            title = p["title"] if len(p["title"]) <= 50 else p["title"][:49] + "…"
-            items.append({"q": f"Merge {p['repository']['name']}#{p['number']}: {title}?", "src": "pr:" + p["url"],
-                          "answers": ["Merge", "Not yet"]})
-    return items
+            name, title = f"{p['repository']['name']}#{p['number']}", words(p["title"], 50)
+            src = "pr:" + p["url"]
+            if login.lower() == me and checks == "passed":
+                ready.append({"q": f"Merge {name}: {title}?", "src": src, "answers": ["Merge", "Not yet"],
+                              "context": ["Your pull request.", "Every check passed."]})
+                continue
+            who = "yours" if login.lower() == me else f"by {words(login, 39) or 'someone else'}, not yours"
+            ran = "no checks ran" if checks == "none" else "its checks passed"
+            others.append({"q": f'Look at {name} ({who}, {ran}): "{title}"?', "src": src,
+                           "answers": ["Look at it", "Not yet"],
+                           "context": ["Not checked by HQ: read it before you decide to merge it."]})
+    return ready + others
 
 
 def morning_item(cards_file, state, file):
@@ -115,12 +138,16 @@ def session_items(specs):
     for x in specs if isinstance(specs, list) else []:
         sid, q = (x.get("id"), x.get("q")) if isinstance(x, dict) else (None, None)
         if isinstance(sid, str) and isinstance(q, str) and sid.strip() and q.strip():
-            items.append({"q": q.strip()[:300], "src": "session:" + sid.strip(), "answers": ["Yes", "No"]})
+            item = {"q": q.strip()[:300], "src": "session:" + sid.strip(), "answers": ["Yes", "No"]}
+            if context_of(x.get("context")):
+                item["context"] = context_of(x["context"])
+            items.append(item)
     return items
 
 
 def merge(old, fresh, kinds, dismissed, at):
-    """Replace the items of the source kinds rebuilt now; keep everything else, and each item's first time."""
+    """Replace the items of the source kinds rebuilt now; keep everything else, and each item's first time.
+    An unanswered Morning goes first."""
     keep = [x for x in old if (x.get("src") or "").split(":")[0] not in kinds]
     known = {x.get("src"): x for x in old if x.get("src")}
     cutoff = (at - datetime.timedelta(hours=24)).isoformat()
@@ -131,7 +158,14 @@ def merge(old, fresh, kinds, dismissed, at):
         prev = known.get(x["src"])
         x["since"] = prev.get("since") if prev and prev.get("since") else at.isoformat(timespec="seconds")
         out.append(x)
-    return out
+    return sorted(out, key=lambda x: not str(x.get("src") or "").startswith("morning:"))
+
+
+def context_of(raw):
+    """Up to three short lines of plain text, shown on the question's card; [] when there are none."""
+    lines = [" ".join("".join(ch if ch.isprintable() else " " for ch in c).split())[:200]
+             for c in (raw if isinstance(raw, list) else []) if isinstance(c, str)]
+    return [c for c in lines if c][:3]
 
 
 def opt(argv, name):
@@ -176,6 +210,8 @@ def main(argv):
         new["answers"] = answers or ["Yes", "No"]
         if isinstance(item.get("src"), str) and item["src"].strip():
             new["src"] = item["src"].strip()
+        if context_of(item.get("context")):
+            new["context"] = context_of(item["context"])
         same = [x for x in old if (new.get("src") and x.get("src") == new.get("src")) or x.get("q") == new["q"]]
         new["since"] = same[0].get("since") if same and same[0].get("since") else at.isoformat(timespec="seconds")
         save(file, [x for x in old if x not in same] + [new])
@@ -214,8 +250,9 @@ def main(argv):
     if "--dry-run" in argv:
         print(json.dumps(new, ensure_ascii=False, indent=1))
         return 0
-    if added or removed:
+    if new != old:  # also when a question's words changed: checks that ran since, or another order
         save(file, new)
+    if added or removed:
         print(f"open questions: +{added} -{removed}, {len(new)} waiting")
     return 0
 

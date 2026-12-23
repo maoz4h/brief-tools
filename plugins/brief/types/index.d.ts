@@ -1,4 +1,7 @@
-export type Question = { q: string; since?: string; where?: string; answers?: string[]; src?: string; session?: string }
+/** `context`: up to three short lines of plain text, shown on the question's card and when it is opened on the strip. */
+export type Question = {
+  q: string; since?: string; where?: string; answers?: string[]; src?: string; session?: string; context?: string[]
+}
 
 export type Pick = { q: string; answer: string }
 
@@ -33,7 +36,7 @@ declare module 'claude-code' {
       handled: string[]
       on: boolean
       picks: Pick[]
-      idle: number
+      empty: string
       asked: number
       deck: Deck | null
       at: number
