@@ -75,6 +75,10 @@ test('answers not sent yet follow their question into a new deck, skips do not',
   expect(carried({ deck: deck(), replies: { '1': 'Yes' } }, deck())).toEqual({ '1': 'Yes' })
   const tomorrow = deckOf(JSON.stringify({ ...CHECKED, date: '2026-12-25' }))!
   expect(carried({ deck: deck(), replies: { '1': 'Yes' } }, tomorrow)).toEqual({}) // another day's cards
+  const changed = deckOf(JSON.stringify({ ...CHECKED, cards: [{ ...CHECKED.cards[0], context: ['Since Tuesday'] }] }))!
+  expect(carried({ deck: deck(), replies: { '1': 'Yes' } }, changed)).toEqual({}) // the same title, other details
+  const pr = (n: number) => deckFrom([{ q: 'Merge it?', src: `pr:https://example.com/${n}` }])
+  expect(carried({ deck: pr(1), replies: { '1': 'Merge' } }, pr(2))).toEqual({}) // the same words, another pull request
 })
 
 test('the draft in the message box is kept, and an earlier answer in it is replaced', () => {

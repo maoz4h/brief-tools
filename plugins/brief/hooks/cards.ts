@@ -94,12 +94,12 @@ export function deckFrom(items: Question[]): Deck {
 
 /**
  * Answers given earlier and not put in the message yet, for the same cards in a new deck of the same kind. Morning's
- * must be the same day's, with the same tag and answers; a card that appears twice is left open, never guessed.
+ * must be the same day's and say the same in every part, the link included; a card that appears twice is left open, never guessed.
  */
 export function carried(old: Parked | null, next: Deck): Replies {
   const out: Replies = {}
   if (!old || old.deck.from !== next.from || old.deck.header !== next.header) return out
-  const key = (c: Card) => (next.from === 'strip' ? c.title : JSON.stringify([c.title, c.tag, c.kind, c.answers]))
+  const key = (c: Card) => JSON.stringify(next.from === 'strip' ? [c.title, c.links] : [c.title, c.tag, c.kind, c.answers, c.context, c.links])
   for (const c of old.deck.cards) {
     const v = old.replies[String(c.n)]
     const same = next.cards.filter(x => key(x) === key(c))
