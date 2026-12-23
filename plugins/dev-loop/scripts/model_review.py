@@ -11,6 +11,9 @@ repo's branch protection and nothing merges without a review (fail closed: a rev
   model_review.py ... --dry-run                   review and print, set no status
   model_review.py --brief <B> --check-log         every model-review status on an open PR must match a run in this
                                                   computer's log (a session could forge a status with gh api)
+  model_review.py --brief <B> --health            for the heartbeat, when the config says `Review check: on`: which
+                                                  open PRs have no finished review. Reads only: starts no review, sets
+                                                  no status, and prints a rule and a PR number, never a finding
 
 Findings (they may name the personal detail) are printed here and logged only on this computer:
 ~/.local/state/dev-loop/model-review.log. The public status says only how many findings, never what they are.
@@ -248,17 +251,78 @@ def check_log(repos):
     return 1 if bad else 0
 
 
+LATE = datetime.timedelta(minutes=60)      # longer than any review takes, so a running one is never reported
+
+
+def older(stamp, now):
+    return now - datetime.datetime.fromisoformat(stamp.replace("Z", "+00:00")) > LATE
+
+
+def last_runs():
+    """{(repo, head): the newest real run logged here}."""
+    runs = {}
+    if os.path.exists(LOG):
+        with open(LOG, encoding="utf-8") as f:
+            for line in f:
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(e, dict) and not e.get("dry"):
+                    runs[(e.get("repo"), e.get("sha"))] = e
+    return runs
+
+
+def health_of(repo, p, run, now):
+    """The rule one open PR breaks, or None."""
+    mine = [s for s in statuses(repo, p["headRefOid"]) if s["context"] == CONTEXT]   # newest first
+    if not mine:
+        head = json.loads(gh("api", f"repos/{repo}/commits/{p['headRefOid']}"))["commit"]["committer"]["date"]
+        return "NOT_REVIEWED" if older(head, now) and older(p["createdAt"], now) else None
+    state = mine[0]["state"]
+    if state == "pending":
+        return "NOT_FINISHED" if older(mine[0]["created_at"], now) else None
+    verdict = (run or {}).get("verdict")
+    if state != {"pass": "success", "fail": "failure", "error": "failure"}.get(verdict):
+        return "NOT_OURS"
+    if verdict == "error":
+        return "SIGN_IN" if "authenticate" in str(run.get("error", "")).lower() else "COULD_NOT_RUN"
+    return "FOUND_SOMETHING" if verdict == "fail" else None
+
+
+def health(repos, now=None):
+    """One line per problem: the rule and the PR number (or the repo that can't be read), nothing else: a finding, a
+    PR's title or an error's text may hold the private detail itself. Forks are left out: they are never reviewed."""
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    runs, bad = last_runs(), []
+    for repo in repos:
+        try:
+            for p in json.loads(gh("pr", "list", "-R", repo, "--state", "open", "--limit", "100", "--json",
+                                   "number,headRefOid,isCrossRepository,createdAt")):
+                rule = None if p["isCrossRepository"] else health_of(repo, p, runs.get((repo, p["headRefOid"])), now)
+                if rule:
+                    bad.append(f"{rule}: {repo}#{p['number']}")
+        except (RuntimeError, ValueError, KeyError, TypeError, OSError, subprocess.TimeoutExpired):
+            bad.append(f"CANT_READ: {repo}")
+    print("\n".join(bad) or "OK")
+    return 1 if bad else 0
+
+
 REPO_NAME = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 
 
-def config_repos(brief):
+def config_value(brief, key):
     path = os.path.join(brief, "config", "dev-loop.md")
     if not os.path.isfile(path):
         raise RuntimeError("no config/dev-loop.md in the Brief; run /dev-loop:setup")
     with open(path, encoding="utf-8") as f:
         top = re.split(r"^## ", f.read(), maxsplit=1, flags=re.M)[0]
-    m = re.search(r"^- Model review:[ \t]*(.*)$", top, re.M | re.I)
-    value = (m.group(1).strip() if m else "")
+    m = re.search(rf"^- {key}:[ \t]*(.*)$", top, re.M | re.I)
+    return m.group(1).strip() if m else ""
+
+
+def config_repos(brief):
+    value = config_value(brief, "Model review")
     if value.lower() in ("", "off", "none", "-"):
         return []
     return [r.strip() for r in value.split(",") if r.strip()]
@@ -271,8 +335,12 @@ def main(argv=None):
     ap.add_argument("--pr", type=int)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--check-log", action="store_true")
+    ap.add_argument("--health", action="store_true")
     a = ap.parse_args(argv)
     try:
+        if a.health and a.brief and config_value(a.brief, "Review check").lower() != "on":
+            print("OFF")
+            return 0
         repos = [a.repo] if a.repo else config_repos(a.brief) if a.brief else []
     except RuntimeError as e:
         print(f"PROBLEM: {e}")
@@ -287,6 +355,8 @@ def main(argv=None):
     if a.pr and len(repos) != 1:
         print("PROBLEM: --pr needs one repo (--repo owner/name)")
         return 2
+    if a.health:
+        return health(repos)
     if a.check_log:
         return check_log(repos)
     ok = True

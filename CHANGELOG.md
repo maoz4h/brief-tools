@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- dev-loop 0.2.0: optional `Review check: on`. With hq, you hear once a day about an open pull request whose model review never ran, never finished, couldn't run or found something, and about a `model-review` status this computer didn't set. Only the number and the reason, never the finding; it starts no review and changes nothing.
+- group-digest 1.4.1: with hq, you hear when its private files pass 50 MB, its WhatsApp profile passes 300 MB, temporary files stay after two runs in a row, or its nightly cleanup hasn't run for 36 hours. The cleanup already logged these sizes; nothing read them.
 - worth-it 1.2.0: reads X posts that have no video by itself, long posts, articles and quoted posts included, so a phone or cloud session can judge them. X is asked first, with no sign-in; when it cuts the text, a session with a browser opens the page as before, and one without gets the full text from FxEmbed (a public service X doesn't run), which is sent only the post's number. Claude is told the source and whether the text is whole. Links with a video work as before.
 - Brief plugin 0.13.2: dev-loop is in the list of tools Claude offers ("show me the Brief tools").
 - dev-loop 0.1.0, new: for people who publish code. A leak scan before every push to a public repo you choose (your own private words, lines copied from your private files, a file named like one of them, and secrets with gitleaks; every pushed commit, not only the last), a model review of each pull request by your own Claude Code that sets a `model-review` check you can make required, and one page in your Brief with every project's Now, Next and Later. Each part is off until you turn it on; your words and files stay in your Brief.

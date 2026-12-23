@@ -154,6 +154,19 @@ class Scan(Base):
         self.assertIn("f.md:1:", self.scan()[1])
 
 
+class CheckConfig(Base):
+    def check(self, lines):
+        (self.brief / "config" / "dev-loop.md").write_text("- Private data: me.md\n" + lines)
+        return run("check-config", "--brief", str(self.brief))
+
+    def test_review_check_is_on_or_off_and_needs_model_review(self):
+        self.assertEqual(self.check(""), (0, "config: ok\n"))
+        self.assertEqual(self.check("- Review check: off\n")[0], 0)
+        self.assertEqual(self.check("- Model review: dana-example/tools\n- Review check: on\n")[0], 0)
+        self.assertIn("on or off", self.check("- Model review: dana-example/tools\n- Review check: hourly\n")[1])
+        self.assertIn("needs repos", self.check("- Model review: off\n- Review check: on\n")[1])
+
+
 class Hook(Base):
     def git(self, *args, cwd=None):
         return subprocess.run(["git", *args], cwd=cwd or self.repo, capture_output=True, text=True,

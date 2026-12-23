@@ -367,6 +367,11 @@ def cmd_hook_check(a):
 def cmd_check_config(a):
     cfg = read_config(a.brief)
     load_rules(a.brief, cfg)
+    check = cfg.get("review check", "off").lower()
+    if check not in ("on", "off"):
+        raise Problem("Review check must be on or off")
+    if check == "on" and not listed(cfg.get("model review")):
+        raise Problem("Review check needs repos on the Model review line")
     print("config: ok")
     return 0
 

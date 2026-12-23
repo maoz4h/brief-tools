@@ -1,5 +1,6 @@
 """model_review.py with a fake gh and a fake review: what status each case leaves. Made-up persona Dana only."""
 import base64
+import datetime
 import io
 import json
 import os
@@ -26,9 +27,14 @@ class FakeGitHub:
         self.files = {}
         self.base = "b" * 40
         self.diff = "diff --git a/x.md b/x.md\n+generic text\n"
+        self.head_date = ""
+        self.broken = None      # a repo gh can't read
+        self.wrote = False
 
     def __call__(self, *args, input=None):
         if args[:2] == ("pr", "list"):
+            if self.broken in args:
+                raise RuntimeError("gh pr list failed: Dana's words")
             return json.dumps(self.prs)
         if args[:2] == ("pr", "diff"):
             return self.diff
@@ -40,10 +46,13 @@ class FakeGitHub:
         if args[0] == "api" and "/contents/" in args[1]:
             return json.dumps({"content": base64.b64encode(self.files.get(args[1], b"")).decode()})
         if args[0] == "api" and args[1] == "-X":
+            self.wrote = True
             sha = args[3].rsplit("/", 1)[1]
             state = [a.split("=", 1)[1] for a in args if a.startswith("state=")][0]
             self.status.setdefault(sha, []).insert(0, {"context": "model-review", "state": state})
             return "{}"
+        if args[0] == "api" and not args[1].endswith("/statuses"):
+            return json.dumps({"commit": {"committer": {"date": self.head_date}}})
         if args[0] == "api":
             return json.dumps(self.status.get(args[1].split("/")[4], []))
         raise AssertionError(args)
@@ -181,6 +190,82 @@ class ModelReview(unittest.TestCase):
         code, out = self.run_mr("--repo", REPO, "--check-log")
         self.assertEqual(code, 1)
         self.assertIn("forged or foreign", out)
+
+    # ---------- --health, what the heartbeat reads
+
+    NOW = datetime.datetime(2027, 3, 9, 8, 0, tzinfo=datetime.timezone.utc)
+
+    def ago(self, minutes):
+        return (self.NOW - datetime.timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def health(self, status=None, status_age=90, head_age=90, pr_age=90, run=None, repos=(REPO,)):
+        self.gh.prs[0]["createdAt"] = self.ago(pr_age)
+        self.gh.head_date = self.ago(head_age)
+        self.gh.status = {SHA: [{"context": "model-review", "state": status, "created_at": self.ago(status_age)}]
+                          } if status else {}
+        if run:
+            mr.log({"repo": REPO, "pr": 7, "sha": SHA, "dry": False, **run})
+        out = io.StringIO()
+        self.gh.wrote = False
+        mr.review = lambda text: self.fail("the health check started a review")
+        with redirect_stdout(out):
+            mr.health(list(repos), self.NOW)
+        self.assertFalse(self.gh.wrote, "the health check set a status")
+        return out.getvalue().strip()
+
+    def test_health_a_pull_request_nobody_reviewed(self):
+        self.assertEqual(self.health(), f"NOT_REVIEWED: {REPO}#7")
+        self.assertEqual(self.health(head_age=30), "OK")       # just pushed
+        self.assertEqual(self.health(pr_age=30), "OK")         # an old commit, just opened
+
+    def test_health_a_review_that_never_finished(self):
+        self.assertEqual(self.health("pending"), f"NOT_FINISHED: {REPO}#7")
+        self.assertEqual(self.health("pending", status_age=20), "OK")   # still running
+
+    def test_health_a_finished_review(self):
+        self.assertEqual(self.health("success", run={"verdict": "pass"}), "OK")
+
+    def test_health_never_says_what_was_found(self):
+        out = self.health("failure", run={"verdict": "fail", "findings": [
+            {"file": "dana-school.md", "line": 3, "kind": "family", "why": "names Dana's school"}]})
+        self.assertEqual(out, f"FOUND_SOMETHING: {REPO}#7")
+
+    def test_health_a_review_that_could_not_run(self):
+        self.assertEqual(self.health("failure", run={"verdict": "error", "error": "dana-notes.bin is binary"}),
+                         f"COULD_NOT_RUN: {REPO}#7")
+        self.assertEqual(self.health("failure", run={"verdict": "error", "error": "claude -p: Failed to authenticate"}),
+                         f"SIGN_IN: {REPO}#7")
+
+    def test_health_a_status_this_computer_did_not_set(self):
+        self.assertEqual(self.health("success"), f"NOT_OURS: {REPO}#7")
+        self.assertEqual(self.health("success", run={"verdict": "pass", "dry": True}), f"NOT_OURS: {REPO}#7")
+        self.assertEqual(self.health("success", run={"verdict": "fail"}), f"NOT_OURS: {REPO}#7")
+
+    def test_health_leaves_forks_out(self):
+        self.gh.prs[0]["isCrossRepository"] = True
+        self.assertEqual(self.health(), "OK")
+
+    def test_health_one_repo_that_cannot_be_read_does_not_hide_the_next(self):
+        self.gh.broken = "dana-example/other"
+        self.assertEqual(self.health(repos=("dana-example/other", REPO)),
+                         f"CANT_READ: dana-example/other\nNOT_REVIEWED: {REPO}#7")
+
+    def test_health_is_off_until_the_config_says_on(self):
+        cfg = self.dir / "config" / "dev-loop.md"
+        self.gh.prs = []
+        for line, want in (("", "OFF"), ("- Review check: off\n", "OFF"), ("- Review check: on\n", "OK")):
+            cfg.write_text("- Model review: " + REPO + "\n" + line)
+            self.assertEqual(self.run_mr("--brief", str(self.dir), "--health"), (0, want + "\n"))
+
+    def test_the_heartbeat_explains_every_rule_and_starts_nothing(self):
+        text = (ROOT / "heartbeat.md").read_text("utf-8")
+        for rule in ("NOT_REVIEWED", "NOT_FINISHED", "FOUND_SOMETHING", "COULD_NOT_RUN", "SIGN_IN", "NOT_OURS",
+                     "CANT_READ", "PROBLEM"):
+            self.assertIn(f"`{rule}`", text)
+        self.assertIn("--health", text)
+        self.assertIn("Never start a review from here", text)
+        manifest = json.loads((ROOT / ".claude-plugin" / "brief.json").read_text("utf-8"))
+        self.assertEqual(manifest["heartbeat"], "heartbeat.md")
 
     def test_the_reviewer_gets_no_tools_and_an_empty_folder(self):
         calls = []

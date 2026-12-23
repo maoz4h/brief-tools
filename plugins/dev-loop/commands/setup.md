@@ -19,7 +19,8 @@ Work with me one short question per message, and end each with the choices in wo
 ## 3. The options, one at a time (skip any I don't want)
 1. **Leak scan before push:** "Scan every push to your public repos first? A hit stops the push." For each public repo I have checked out on this computer, ask whether to add it. Write `Scan repos: <folder, folder>`, then run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/devloop.py hook-install <folder> --brief <Brief>` for each one and show what it printed. A repo that already has its own pre-push hook, or sets `core.hooksPath`, gets nothing: tell me to add one line to its own hook, `python3 ~/.local/share/dev-loop/devloop.py pre-push "$@" --brief "<Brief>"`.
 2. **Model review:** "Have Claude read each pull request of a public repo for hints about your life, and set a check?" Write `Model review: <owner/repo, owner/repo>`. Tell me: run `/dev-loop:review` right after each push (it uses my own Claude Code, no token on GitHub), and to make it count, add `model-review` as a required check in the repo's branch protection, which I do myself on GitHub.
-3. **One roadmap:** "One page in your Brief with every project's Now, Next and Later?" Find roadmap files in my repos (ROADMAP.md, docs/roadmap.md, a roadmap.json) and ask which to list. Write `Roadmap file: docs/roadmaps.md` (or where I say, inside the Brief) and the list under `## Roadmaps`.
+3. **Review check** (only with Model review on and the hq plugin installed): "Hear from HQ when a pull request's review never ran or never finished? yes or no" Write `Review check: on`. Tell me: it reports the pull request's number and the reason, and never starts a review.
+4. **One roadmap:** "One page in your Brief with every project's Now, Next and Later?" Find roadmap files in my repos (ROADMAP.md, docs/roadmap.md, a roadmap.json) and ask which to list. Write `Roadmap file: docs/roadmaps.md` (or where I say, inside the Brief) and the list under `## Roadmaps`.
 
 ## 4. Write it
 - Write `config/dev-loop.md` in my Brief in this shape (leave out the lines of options I said no to):
@@ -33,6 +34,7 @@ Work with me one short question per message, and end each with the choices in wo
       - Private data: CONTEXT.md, me.md, projects/*.md
       - Scan repos: <~/Dev/repo, ~/Dev/other>
       - Model review: <owner/repo, owner/repo>
+      - Review check: on
       - Roadmap file: docs/roadmaps.md
 
       ## Roadmaps
