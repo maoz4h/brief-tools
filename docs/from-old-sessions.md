@@ -448,7 +448,7 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - A second security read found seven more (all fixed, tests fail on the old code): BOM and UTF-32 hiding words, fake images, case-colliding paths on macOS, nested tags, stale tracking refs (now `git ls-remote`, which needs the network the push uses anyway). Known limit, said in the README: an edited PR keeps its old model-review verdict until the next run.
 - Left out on purpose: repo coverage (quality's Repo check does it since quality 1.2.0) and the hashed word list of brief-tools' own leak gate (that is this repo's CI, not a user tool). The maintainer's Mac keeps its private scripts until a switch to dev-loop passes its checks.md line.
 ## 2026-12-22 · job-scout 0.7.1 (branch gotfriends-main)
-- Closes the gap from the single-source switches list (Switch 4): the maintainer's private GotFriends script skipped when the data repo wasn't on main; the plugin's didn't. The plugin's now skips too, but exits 3 so the fail counter rises and hq's health check speaks after two runs, instead of skipping silently forever.
+- The home fetch now skips when the data repo is on another branch than the one the morning run reads, and exits 3, so the fail counter rises and hq's health check speaks after two runs, instead of skipping silently forever.
 - Review fix (same day): zsh runs TRAPEXIT in `$(...)` subshells too, which reset the fail counter to 0 on every run (on main already, via the commit line's `$(...)`). The trap now returns early when `ZSH_SUBSHELL` isn't 0. A remote whose default branch isn't recorded as origin/HEAD is asked with `git ls-remote --symref`.
 
 ## 2026-12-23 · worth-it 1.2.0: X posts with no video (branch worth-it-x-posts)
