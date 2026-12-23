@@ -4,7 +4,7 @@ Newest first. The first line under each date is what users see after an update, 
 
 ## 2026-12-23 (1.5.0)
 The strip of open questions now also lists other people's pull requests in your own repos, and yours that no checks ran on, always as "Look at", never as "Merge".
-- hq 1.5.0. Only for your own GitHub user on the `Open questions:` line; for an organization it still lists only yours. "Look at it" hides the pull request from the strip for a day, like "Not yet". Drafts, bots, conflicts, and failed or running checks stay out. HQ writes up to three short context lines with its questions, shown on the card (Brief plugin 0.15.0). An unanswered Morning goes first on the list. Nothing to do.
+- hq 1.5.0. Only for your own GitHub user on the `Open questions:` line; for an organization it still lists only yours. "Look at it" hides the pull request from the strip for a day, like "Not yet". Drafts, bots, conflicts, and failed or running checks stay out. HQ writes up to three short context lines with its questions, shown on the card (Brief plugin 0.15.0). An unanswered Morning goes first on the list. A pull request whose checks were all skipped counts as one with no checks. HQ's own "Merge? yes or no" question is now only for your own pull requests; for anyone else's it says whose it is and offers a look. Nothing to do.
 
 ## 2026-12-23
 HQ now notices any session that stopped on a question for you, not only the ones it started itself.

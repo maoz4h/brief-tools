@@ -79,6 +79,8 @@ test('answers not sent yet follow their question into a new deck, skips do not',
   expect(carried({ deck: deck(), replies: { '1': 'Yes' } }, changed)).toEqual({}) // the same title, other details
   const pr = (n: number) => deckFrom([{ q: 'Merge it?', src: `pr:https://example.com/${n}` }])
   expect(carried({ deck: pr(1), replies: { '1': 'Merge' } }, pr(2))).toEqual({}) // the same words, another pull request
+  const said = (context: string[]) => deckFrom([{ q: 'Go on?', src: 'session:s1', context }])
+  expect(carried({ deck: said(['The plan is ready.']), replies: { '1': 'Yes' } }, said(['Plan is ready.']))).toEqual({ '1': 'Yes' })
 })
 
 test('the draft in the message box is kept, and an earlier answer in it is replaced', () => {

@@ -25,8 +25,12 @@ import os
 import re
 import subprocess
 import sys
+import unicodedata
 
-BOTS = ("dependabot", "renovate", "github-actions", "[bot]")
+BOTS = ("dependabot", "renovate", "renovate-bot", "github-actions")
+# Double-quote lookalikes, and letters that draw as nothing.
+QUOTES = "\"\u00ab\u00bb\u201c\u201d\u201e\u201f\u2033\u2036\u02ba\u05f4\u275d\u275e\u301d\u301e\u301f\uff02"
+BLANKS = "\u115f\u1160\u3164\uffa0\u2800"
 OWNER = re.compile(r"^[A-Za-z0-9-]{1,39}$")
 
 
@@ -70,19 +74,23 @@ def gh(args):
 
 
 def checks_state(rollup):
-    """"passed" (at least one check, none failed or running), "none" (no check ran) or "open"."""
-    if not rollup:
-        return "none"
-    for c in rollup:
-        if (c.get("conclusion") or c.get("state") or "").upper() not in ("SUCCESS", "NEUTRAL", "SKIPPED"):
-            return "open"
-    return "passed"
+    """"passed" (at least one succeeded, none failed or running), "none" (no check ran) or "open"."""
+    ends = [(c.get("conclusion") or c.get("state") or "").upper() for c in rollup or []]
+    if any(e not in ("SUCCESS", "NEUTRAL", "SKIPPED") for e in ends):
+        return "open"
+    return "passed" if "SUCCESS" in ends else "none"  # all skipped: nothing was checked
+
+
+def is_bot(author):
+    login = str(author.get("login") or "").lower()
+    return author.get("is_bot") is True or login in BOTS or login.endswith("[bot]") or login.startswith("app/")
 
 
 def words(raw, limit):
     """Someone else's text as plain words on one line, with nothing that could look like a question's end or answer."""
-    text = "".join(ch if ch.isprintable() else " " for ch in str(raw or ""))
-    text = " ".join(re.sub("[\u2012-\u2015]", "-", text).replace('"', "'").split())
+    text = "".join(" " if not ch.isprintable() or ch in BLANKS else "-" if unicodedata.category(ch) == "Pd" or ch == "\u2212"
+                   else "'" if ch in QUOTES else ch for ch in str(raw or ""))
+    text = " ".join(text.split())
     return text if len(text) <= limit else text[:limit - 1] + "…"
 
 
@@ -93,12 +101,15 @@ def pr_items(owners):
     ready, others = [], []
     for owner in owners:
         # Other people's pull requests only in the person's own account: an organization's would be everyone's.
-        whose = [] if owner.lower() == me else ["--author", "@me"]
-        prs = gh(["search", "prs", "--owner", owner, *whose, "--state", "open", "--limit", "50",
-                  "--json", "url,number,title,repository,author,isDraft"])
-        for p in prs or []:
+        # Their own are searched for apart, so many from others can't push them out of the first 50.
+        prs = {}
+        for whose in [["--author", "@me"]] + ([[]] if owner.lower() == me else []):
+            for p in gh(["search", "prs", "--owner", owner, *whose, "--state", "open", "--limit", "50",
+                         "--json", "url,number,title,repository,author,isDraft"]) or []:
+                prs.setdefault(p["url"], p)
+        for p in prs.values():
             login = (p.get("author") or {}).get("login") or ""
-            if p.get("isDraft") or any(b in login.lower() for b in BOTS):
+            if p.get("isDraft") or is_bot(p.get("author") or {}):
                 continue
             view = gh(["pr", "view", p["url"], "--json", "statusCheckRollup,mergeable"])
             checks = checks_state(view.get("statusCheckRollup"))
@@ -112,9 +123,12 @@ def pr_items(owners):
                 continue
             who = "yours" if login.lower() == me else f"by {words(login, 39) or 'someone else'}, not yours"
             ran = "no checks ran" if checks == "none" else "its checks passed"
-            others.append({"q": f'Look at {name} ({who}, {ran}): "{title}"?', "src": src,
+            # Its own source: "Look at it" hides this one for a day, not the "Merge?" that comes once the checks pass.
+            others.append({"q": f'Look at {name} ({who}, {ran}): "{title}"?', "src": src + "#look",
                            "answers": ["Look at it", "Not yet"],
-                           "context": ["Not checked by HQ: read it before you decide to merge it."]})
+                           "context": ["Not checked by HQ: read it before you decide to merge it."] +
+                                      (["Whoever wrote it can also change its checks."]
+                                       if login.lower() != me and checks == "passed" else [])})
     return ready + others
 
 

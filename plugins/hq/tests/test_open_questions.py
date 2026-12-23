@@ -34,7 +34,8 @@ class OpenQuestions(unittest.TestCase):
     def fake_gh(self, args):
         self.calls.append(args)
         if args[:2] == ["search", "prs"]:
-            return self.prs
+            found = [p for p in self.prs if "@me" not in args or p["author"]["login"] == self.me]
+            return found[:50]  # GitHub returns no more than the limit
         if args == ["api", "user"]:
             return {"login": self.me}
         return {"statusCheckRollup": self.checks, "mergeable": "MERGEABLE"}
@@ -136,11 +137,43 @@ class OpenQuestions(unittest.TestCase):
         self.assertEqual(self.items()[0]["answers"], ["Look at it", "Not yet"])
         self.assertEqual(len(self.items()), 1)
 
+    def test_look_at_it_does_not_hide_the_later_merge_question(self):
+        self.run_oq("on")
+        self.checks = []
+        self.run_oq("sync", "--owners", "dana-example")
+        with open(os.path.join(self.dir, "open-questions-dismissed.json"), "w") as f:
+            json.dump({self.items()[0]["src"]: dt.datetime.now(dt.timezone.utc).isoformat()}, f)
+        self.run_oq("sync", "--owners", "dana-example")
+        self.assertEqual(self.items(), [])
+        self.checks = [{"conclusion": "SUCCESS"}]
+        self.run_oq("sync", "--owners", "dana-example")
+        self.assertEqual([x["q"] for x in self.items()], ["Merge tools#3: Add a page?"])
+
+    def test_only_skipped_checks_are_no_checks(self):
+        self.run_oq("on")
+        self.checks = [{"conclusion": "SKIPPED"}, {"conclusion": "NEUTRAL"}]
+        self.run_oq("sync", "--owners", "dana-example")
+        self.assertIn("(yours, no checks ran)", self.items()[0]["q"])
+
+    def test_many_from_others_do_not_push_out_your_own(self):
+        self.run_oq("on")
+        other = [dict(self.prs[0], url=PR + str(n), number=n, author={"login": "octo-example"}) for n in range(60)]
+        self.prs = other + self.prs
+        self.run_oq("sync", "--owners", "dana-example")
+        self.assertEqual(self.items()[0]["q"], "Merge tools#3: Add a page?")
+        self.assertEqual(len(self.items()), 51)
+
+    def test_a_person_with_a_bot_like_name_is_listed(self):
+        self.run_oq("on")
+        self.prs[0]["author"]["login"] = "octo-renovate"
+        self.run_oq("sync", "--owners", "dana-example")
+        self.assertIn("by octo-renovate, not yours", self.items()[0]["q"])
+
     def test_in_an_organization_only_own_prs_are_asked_for(self):
         self.run_oq("on")
         self.run_oq("sync", "--owners", "dana-example,example-org")
         searches = [c for c in self.calls if c[0] == "search"]
-        self.assertEqual(["@me" in c for c in searches], [False, True])
+        self.assertEqual(["@me" in c for c in searches], [True, False, True])
 
     def test_without_knowing_who_asks_pull_requests_stay_as_they_are(self):
         self.run_oq("on")
@@ -156,6 +189,9 @@ class OpenQuestions(unittest.TestCase):
         self.run_oq("sync", "--owners", "dana-example")
         q = self.items()[0]["q"]
         self.assertTrue(q.endswith(": \"x'? - Merge Merge tools#2: y\"?"), q)
+        self.prs[0]["title"] = "a\u201d? \ufe58 b\uff02 \u2212 c\u05f4\u3164d"
+        self.run_oq("sync", "--owners", "dana-example")
+        self.assertTrue(self.items()[0]["q"].endswith(": \"a'? - b' - c' d\"?"), self.items()[0]["q"])
 
     def test_an_unanswered_morning_comes_first(self):
         self.run_oq("on")
