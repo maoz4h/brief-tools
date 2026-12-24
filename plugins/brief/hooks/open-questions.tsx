@@ -196,10 +196,28 @@ export function age(since: string | undefined, at: number): string {
   return `${Math.floor(h / 24)} d`
 }
 
+/** Words that open a question of its own, so "Should I merge or wait?" is never read as two choices. */
+const ASKS = /^(?:should|shall|do|does|did|is|are|was|were|can|could|will|would|have|has|may|want|what|which|who|when|where|why|how|האם|מה|מי|איזה|איזו|מתי|איפה|למה|איך|כמה)(?:\s|$)/i
+
+/** Where the last sentence of a line starts. */
+function lastSentence(line: string): number {
+  let cut = 0
+  for (const b of line.slice(0, -1).matchAll(/[.!?]\s+/g)) cut = (b.index ?? 0) + b[0].length
+  return cut
+}
+
+/** The answers in "A, B or C", or null when the words are not a short list of choices. */
+function choicesIn(words: string): string[] | null {
+  if (words.length > 80 || !/\s(or|או)\s/i.test(` ${words} `)) return null
+  const parts = words.split(/,\s*(?:or\s+)?|\s+or\s+|\s+או\s+/i).map(a => a.trim()).filter(a => a !== '')
+  if (parts.length < 2 || parts.length > 4 || parts.some(a => a.length > 24)) return null
+  return parts.map(a => a.charAt(0).toUpperCase() + a.slice(1))
+}
+
 /**
  * The question an answer closes on, or null. Only a question that ends the answer's last line counts (not one in
  * a code block, a URL's "?", or a question the paragraph then answers itself). Its answers come from an explicit
- * "A or B" after it; otherwise Yes and No.
+ * "A or B" after it, with or without a question mark of its own; otherwise Yes and No.
  */
 export function closingQuestion(text: string): Question | null {
   if ((text.match(/```/g) ?? []).length % 2 === 1) return null
@@ -210,19 +228,23 @@ export function closingQuestion(text: string): Question | null {
   const line = (lines[lines.length - 1] ?? '').replace(/^\s*(?:[-*>]|\d+\.)\s+/, '').replace(/[*_`]/g, '').trim()
   const m = /^(.*\?)(?:\s+(.*))?$/.exec(line)
   if (!m) return null
-  const head = m[1] ?? ''
-  const tail = (m[2] ?? '').replace(/[.!]+$/, '').trim()
-  let cut = 0
-  for (const b of head.slice(0, -1).matchAll(/[.!?]\s+/g)) cut = (b.index ?? 0) + b[0].length
+  let head = m[1] ?? ''
+  let tail = (m[2] ?? '').replace(/[.!]+$/, '').trim()
+  let cut = lastSentence(head)
+  if (tail === '' && head.slice(0, cut).trimEnd().endsWith('?')) {
+    // "Merge it? Yes or not yet?": the last sentence is the choices, and the one before it is the question.
+    const choices = head.slice(cut, -1).trim()
+    if (choicesIn(choices) && !ASKS.test(choices)) {
+      head = head.slice(0, cut).trimEnd()
+      tail = choices
+      cut = lastSentence(head)
+    }
+  }
   const q = head.slice(cut).trim()
   if (q.length < 8) return null
-  let answers = ['Yes', 'No']
-  if (tail !== '') {
-    if (tail.length > 80 || !/\s(or|או)\s/i.test(` ${tail} `)) return null // the paragraph goes on: not a closing question
-    const parts = tail.split(/,\s*(?:or\s+)?|\s+or\s+|\s+או\s+/i).map(a => a.trim()).filter(a => a !== '')
-    if (parts.length < 2 || parts.length > 4 || parts.some(a => a.length > 24)) return null
-    answers = parts.map(a => a.charAt(0).toUpperCase() + a.slice(1))
-  }
+  if (tail === '') return { q, answers: ['Yes', 'No'], src: 'chat' }
+  const answers = choicesIn(tail)
+  if (!answers) return null // the paragraph goes on: not a closing question
   return { q, answers, src: 'chat' }
 }
 
