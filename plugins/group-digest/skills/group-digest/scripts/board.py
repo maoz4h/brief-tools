@@ -1,12 +1,16 @@
-"""The daily check of the kindergarten's board (a web page), run by a Claude session because it needs a
-browser. This helper keeps the bookkeeping: whether a check is due, what it logs, what Morning hears.
+"""The daily check of the kindergarten's board (a web page), run by a Claude session because its notices need
+reading. This helper reads the board and keeps the bookkeeping: whether a check is due, what it logs, what
+Morning hears.
 
   board.py start [--force]        prints CHECK with BOARD=, GROUP= and CHILD=, or OFF / DONE and why
+  board.py read --out DIR         reads the board in a hidden Chrome (board_read.py) and writes albums.json,
+                                  posts.json and words.json into DIR. Prints counts, or NOT_READ=<why>
   board.py photos --file F        F: a JSON list of album links found on the board. Runs auto.py on the
                                   Google Photos ones; its output (counts only) goes to the log. An album that
                                   fails, or albums waiting because Auto upload is no, become one line in Morning
   board.py posts --file F         F: the board's posts as board.js gives them, [[id, last edit]]. Prints which are new or
-                                  edited since the last finished check (NEW: their ids)
+                                  edited since the last finished check (NEW: their ids). With --words W (words.json),
+                                  the words of those posts alone go to new.json beside it
   board.py done --notices N       the check finished
   board.py failed --why WHY       it could not be read: sign-in, captcha, no-browser, no-access, config, error.
                                   Morning gets one line, not one more every day it keeps failing
@@ -29,6 +33,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from digest import CONFIG, STATE, die, load_json, private_dirs, save_json  # noqa: E402
+import board_read  # noqa: E402
 import notices  # noqa: E402
 import settings  # noqa: E402
 
@@ -121,6 +126,22 @@ def start(force: bool) -> None:
     print("CHILD=" + ", ".join(cfg.get("people", {}).get(s, [])))
 
 
+def read(out: Path) -> int:
+    try:
+        if settings.sync_if_changed(CONFIG.parent).startswith("not synced"):   # setup runs this without `start`
+            raise board_read.NotRead("config")
+        n = board_read.read(load_json(CONFIG, {}).get("board") or "", out)
+    except board_read.NotRead as e:
+        print(f"NOT_READ={e}")
+        return 1
+    except Exception as e:   # a page that crashed, a full disk: still an answer, never a run that ends unsaid
+        log(f"ERROR: the reader stopped: {type(e).__name__}")
+        print("NOT_READ=error")
+        return 1
+    print(f"READ: {n['total']} posts, {n['recent']} recent, {n['albums']} albums")
+    return 0
+
+
 def read_list(file: Path) -> list:
     """What was read from the board reaches the scripts from a file, never through a shell line."""
     try:
@@ -183,7 +204,7 @@ def photos(file: Path) -> int:
     return 0   # the board itself was read
 
 
-def posts(file: Path) -> None:
+def posts(file: Path, words: Path | None = None) -> None:
     """Which posts are new, by the board's own id and last edit time, so the same post is never summed up twice in
     other words. A post counts as handled only when `done` runs."""
     raw = read_list(file)
@@ -193,6 +214,14 @@ def posts(file: Path) -> None:
     known = set(load_json(FILE, {}).get("posts", []))
     pending = [f"{i} {edited}" for i, edited in raw if f"{i} {edited}" not in known]
     new = [k.split()[0] for k in pending]
+    if words:
+        try:
+            said = json.loads(words.read_text("utf-8"))
+        except (OSError, ValueError):
+            said = None
+        if not isinstance(said, dict) or not all(i in said for i in new):
+            die("the words of the new posts are missing")
+        (words.parent / "new.json").write_text(json.dumps({i: said[i] for i in new}, ensure_ascii=False), "utf-8")
     _save(pending=pending)
     print(f"POSTS: {len(raw)} recent, {len(new)} new\nNEW: {json.dumps(new)}")
 
@@ -219,10 +248,13 @@ def main() -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("start")
     p.add_argument("--force", action="store_true", help="the person asked for a check now")
+    p = sub.add_parser("read")
+    p.add_argument("--out", required=True, type=Path)
     p = sub.add_parser("photos")
     p.add_argument("--file", required=True, type=Path)
     p = sub.add_parser("posts")
     p.add_argument("--file", required=True, type=Path)
+    p.add_argument("--words", type=Path)
     p = sub.add_parser("done")
     p.add_argument("--notices", type=int, default=0)
     p = sub.add_parser("failed")
@@ -231,10 +263,12 @@ def main() -> int:
     a = ap.parse_args()
     if a.cmd == "start":
         start(a.force)
+    elif a.cmd == "read":
+        return read(a.out)
     elif a.cmd == "photos":
         return photos(a.file)
     elif a.cmd == "posts":
-        posts(a.file)
+        posts(a.file, a.words)
     elif a.cmd == "done":
         done(a.notices)
     elif a.cmd == "failed":
