@@ -364,6 +364,23 @@ class HiddenChrome(unittest.TestCase):
             with mock.patch.object(board_read.read, "__defaults__", (lambda c=chrome: c,)):
                 self.assertEqual(self.cli("read", "--out", str(self.out)), (code, want))
 
+    def test_a_changed_address_is_the_one_that_is_read(self):
+        new = "https://padlet.com/x/new"
+        def sync(_folder):
+            board.save_json(board.CONFIG, {**LOCAL, "board": new})
+            return "synced"
+        with mock.patch.object(settings, "sync_if_changed", side_effect=sync), \
+                mock.patch.object(board_read, "read", return_value={"total": 1, "albums": 0, "recent": 0}) as r:
+            self.cli("read", "--out", str(self.out))
+        self.assertEqual(r.call_args[0][0], new)
+        with mock.patch.object(settings, "sync_if_changed", return_value="not synced: x"):
+            self.assertEqual(self.cli("read", "--out", str(self.out)), (1, "NOT_READ=config\n"))
+
+    def test_a_crash_is_an_answer_too(self):
+        with mock.patch.object(board_read, "read", side_effect=OSError(PADLET)):
+            self.assertEqual(self.cli("read", "--out", str(self.out)), (1, "NOT_READ=error\n"))
+        self.assertNotIn("padlet.com", settings.paths()["log"].read_text())
+
     def test_only_the_new_posts_words_are_handed_on(self):
         board_read.read(PADLET, self.out, lambda: FakeChrome(found=self.FOUND))
         board.save_json(board.FILE, {"posts": ["12 2026-12-17T10:00:00Z"]})

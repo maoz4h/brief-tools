@@ -128,9 +128,15 @@ def start(force: bool) -> None:
 
 def read(out: Path) -> int:
     try:
+        if settings.sync_if_changed(CONFIG.parent).startswith("not synced"):   # setup runs this without `start`
+            raise board_read.NotRead("config")
         n = board_read.read(load_json(CONFIG, {}).get("board") or "", out)
     except board_read.NotRead as e:
         print(f"NOT_READ={e}")
+        return 1
+    except Exception as e:   # a page that crashed, a full disk: still an answer, never a run that ends unsaid
+        log(f"ERROR: the reader stopped: {type(e).__name__}")
+        print("NOT_READ=error")
         return 1
     print(f"READ: {n['total']} posts, {n['recent']} recent, {n['albums']} albums")
     return 0
