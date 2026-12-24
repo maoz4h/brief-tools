@@ -200,6 +200,16 @@ class TestNightly(unittest.TestCase):
         self.assertIn("PDF", status[0])
         self.assertTrue(any("1 PDFs could not be saved" in l for l in self.logged))
 
+    def test_a_long_message_read_in_part_is_reported(self):
+        rows = [dict(ROWS[0], cut=True), dict(ROWS[0], id="A3", cut=False)]
+        for mode in ("notices", "photos"):
+            notices.FILE.unlink(missing_ok=True)
+            wa = FakeWA(groups={"כיתה": rows})
+            self.assertEqual(wa_run.nightly(wa, {"wa_groups": {"כיתה": {"group": "Class " + mode, "mode": mode}}}), 0)
+            status = [it["text"] for it in notices.load() if it["type"] == "status"]
+            self.assertEqual(len(status), 1)
+            self.assertIn("1 long message(s)", status[0])
+
     def test_a_stuck_viewer_stops_the_night(self):
         import wa_browser
         wa = FakeWA(groups={"a": self.DOC_ROWS, "b": ROWS})
@@ -319,6 +329,14 @@ class TestDaySeparators(unittest.TestCase):
 
 
 class TestMerge(unittest.TestCase):
+    def test_an_opened_message_stays_whole_when_drawn_again_closed(self):
+        from wa_browser import _merge
+        order, data = [], {}
+        row = {"id": "a", "rendered": True, "day": "Today"}
+        for text, cut in (("start", True), ("start and end", False), ("start", True)):
+            _merge(order, data, [dict(row, text=text, cut=cut)])
+        self.assertEqual((data["a"]["text"], data["a"]["cut"]), ("start and end", False))
+
     def test_screens_merge_in_order_and_drawn_rows_win(self):
         from wa_browser import _merge
         order, data = [], {}

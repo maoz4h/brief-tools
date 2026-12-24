@@ -208,11 +208,12 @@ def read_group(wa, title: str, since: datetime, media_dir: Path, mode: str = "ph
         pins[title] = ids[-ANCHORS:]
         private_dirs()
         save_json(PINS, pins)
-    out, lost, lost_docs = [], 0, 0
+    out, lost, lost_docs, cut = [], 0, 0, 0
     for r in rows:
         p = wa_export.parse_pre(r.get("pre", ""))
         if not p or p[0] < since - timedelta(minutes=1):
             continue
+        cut += bool(r.get("cut"))
         media = []
         if mode != "photos":  # notices-only groups: nothing but text is saved
             out.append({"pre": r["pre"], "text": r.get("text", ""), "media": []})
@@ -232,6 +233,10 @@ def read_group(wa, title: str, since: datetime, media_dir: Path, mode: str = "ph
         out.append({"pre": r["pre"], "text": r.get("text", ""), "media": media})
     if lost:
         log(f"WA {slug(title)}: {lost} photos could not be read")
+    if cut:  # the end of a long message is missed otherwise without a word (2026-12-24)
+        log(f"WA {slug(title)}: {cut} long messages could not be opened")
+        notices.add_status(f"WhatsApp: {cut} long message(s) in '{title}' were read only in part. "
+                           "Open them in WhatsApp for the end of the text.")
     if lost_docs:  # a weekly plan is missed otherwise without a word (2026-12-19)
         log(f"WA {slug(title)}: {lost_docs} PDFs could not be saved")
         notices.add_status(f"WhatsApp: {lost_docs} PDF file(s) in '{title}' could not be downloaded tonight. "

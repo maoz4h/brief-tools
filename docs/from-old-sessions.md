@@ -513,3 +513,11 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: the last sentence counts as the choices only when the sentence before it is a question too, it reads as 2 to 4 short choices, and it doesn't open with a question word (the `ASKS` list, English and Hebrew). "Ready to go? Should I merge or wait?" stays one question.
 - Known limit: a question that opens with a word missing from that list ("Ready? Prefer tea or coffee?") is read as choices of the question before it.
 - Security review (the diff read by hand): no findings. It only parses the chat's own text; nothing new is run, read or written.
+
+## 2026-12-24 · group-digest 1.5.1: long WhatsApp messages (branch group-digest-long-messages)
+- Cause: WhatsApp Web draws only the start of a long message, with a "Read more" button inside the bubble. `ROWS_JS` read the drawn text and nothing opened the rest, without a word in the log.
+- The button's mark on the live page: `caption-read-more-button` on a message with a photo or file (seen live). `read-more-button` for a plain message is a guess from that name and has not been seen; a "Read more" button with any other mark is never clicked, but the message counts as cut and Morning says so.
+- Decision: only a button with one of these two marks, inside a message row of the open chat, is clicked; at most 10 times per message, and never again when a click changes nothing. If the chat's name changes after a click, the group is not read.
+- Decision: a message drawn again closed keeps the whole text read before. One that stays cut gives a status line for Morning.
+- Not done: messages read before the update are not read again.
+- Security review (the diff read by hand): no findings.

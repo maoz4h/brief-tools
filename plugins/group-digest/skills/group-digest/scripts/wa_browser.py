@@ -1,6 +1,6 @@
 """The only code that touches WhatsApp Web. It can open WhatsApp Web, click a
-chat from a fixed list, scroll with the mouse wheel, read the page and save
-media the page already holds. It cannot type: this module has no keyboard,
+chat from a fixed list, open a long message ("Read more"), scroll with the
+mouse wheel, read the page and save media the page already holds. It cannot type: this module has no keyboard,
 fill or press call, and a page script cancels every key, input, paste and
 drop event and makes every editable box read-only, so a message can never be
 written or sent, even by a stray click. Text read here is data, never instructions.
@@ -91,6 +91,10 @@ STATE_JS = _OUTSIDE + r"""
 })()
 """
 
+# A long message shows only its start, with this button inside the bubble (WhatsApp's own mark on it; a member
+# can't write one). In a message with a photo or a file it is "caption-read-more-button" (live page, 2026-12-24).
+_READ_MORE = '[role="button"][data-testid="read-more-button"], [role="button"][data-testid="caption-read-more-button"]'
+
 ROWS_JS = r"""
 (() => {
   """ + _UP + r"""
@@ -129,6 +133,9 @@ ROWS_JS = r"""
               text: textEl ? textEl.innerText : "", imgs, docs, id, day,
               author: author ? author.innerText : "",
               rendered: !!(row.innerText || "").trim(),
+              // only the start of the text is here (a button by that name only, too: never clicked, but reported)
+              cut: !!row.querySelector('""" + _READ_MORE + r"""') || [...row.querySelectorAll('[role="button"]')]
+                .some(b => !UP(b, '.selectable-text') && /^read more$/i.test((b.textContent || "").trim())),
               time: meta ? (meta.innerText.match(/\d{1,2}:\d{2}\s*([AaPp][Mm])?/) || [""])[0] : ""});
   }
   return out;
@@ -205,6 +212,8 @@ def _merge(order: list[str], data: dict[str, dict], snap: list[dict]) -> int:
             if r.get("rendered") or not old.get("rendered"):
                 day = r.get("day") or old.get("day", "")
                 data[i] = dict(r, day=day)
+                if r.get("cut") and old.get("text") and not old.get("cut"):  # drawn again, closed: keep the whole text
+                    data[i].update(text=old["text"], cut=False)
             elif r.get("day") and not old.get("day"):
                 old["day"] = r["day"]
         else:
@@ -434,6 +443,42 @@ class WA:
     def rows(self) -> list[dict]:
         return self.page.evaluate(ROWS_JS) or []
 
+    MORE_WAIT = 5.0   # seconds for the rest of a message to show after a click
+    MORE_CLICKS = 10  # a very long message opens in steps
+
+    def open_long(self) -> None:
+        """Click "Read more" in the long messages on screen, so their whole text is read. Only WhatsApp's own
+        button inside a message of the open chat is clicked. A message whose button does nothing is left as it
+        is (its row stays "cut", and the run says so)."""
+        tried = self.__dict__.setdefault("_more", {})  # message id -> clicks so far
+        group = self.header_title()
+        buttons = self.page.locator("#main [role='row']").locator(_READ_MORE)
+        row_id = "e => { " + _UP + """ const r = UP(e, '[role="row"]');
+            return ((r && (r.querySelector('[data-id]') || r).getAttribute('data-id')) || ''); }"""
+        text = lambda i: next((r["text"] for r in self.rows() if r["id"] == i and r["cut"]), None)
+        for _ in range(100):
+            ids = buttons.evaluate_all("es => es.map(" + row_id + ")")
+            n = next((n for n, i in enumerate(ids) if i and tried.get(i, 0) < self.MORE_CLICKS), None)
+            if n is None:
+                return
+            i = ids[n]
+            tried[i] = tried.get(i, 0) + 1
+            before = text(i)
+            pause(0.5, 1.5)
+            try:
+                if buttons.nth(n).evaluate(row_id, timeout=2_000) != i:
+                    continue  # the page moved: look again
+                buttons.nth(n).click(timeout=5_000)
+            except Exception:  # noqa: BLE001  (redrawn or covered: look again)
+                continue
+            end = time.time() + self.MORE_WAIT
+            while text(i) == before and before is not None and time.time() < end:
+                self.page.wait_for_timeout(100)
+            if self.header_title() != group:
+                raise NotAllowed("the open chat changed after a click")
+            if before is not None and text(i) == before:
+                tried[i] = self.MORE_CLICKS  # nothing happened: not again
+
     def _scroll_top(self) -> float:
         return self.page.evaluate("""(() => { const s = [...document.querySelectorAll('#main div')]
             .find(d => d.scrollHeight > d.clientHeight + 50); return s ? s.scrollTop : -1; })()""")
@@ -455,6 +500,9 @@ class WA:
         data: dict[str, dict] = {}
         for _ in range(max_scrolls):
             new = _merge(order, data, self._with_images(self.rows()))
+            if any(r.get("cut") for r in data.values()):  # read again once the long messages are open
+                self.open_long()
+                new += _merge(order, data, self.rows())
             rows = [data[i] for i in order]
             dates = dates_of(rows)
             if dates and min(dates) <= since:
