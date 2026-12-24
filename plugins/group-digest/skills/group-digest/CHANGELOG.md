@@ -2,6 +2,11 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-24 (1.5.0)
+The board check now reads the kindergarten's board in its own hidden Chrome, so it no longer fails when the Claude app has too many tabs open.
+- It is signed in to nothing and loads no pictures. Without Chrome it uses the built-in browser, as before.
+- Claude is given the words of the new posts only. Nothing to rerun or change.
+
 ## 2026-12-23 (1.4.2)
 Setup says how to get Homebrew when a new Mac doesn't have it.
 

@@ -11,7 +11,7 @@
     "WhatsApp chat exports the person drops, inside a scratch folder (never into a repo)",
     "WhatsApp Web, only the groups listed in config/group-digest.md, in the Chrome profile in the data folder (night read)",
     "Google Calendar events on the configured calendar, for the evening before and the day of a notice (connector, read before offering)",
-    "the kindergarten board's text, if one is set (built-in browser, text only)",
+    "the kindergarten board's text, if one is set (a hidden Chrome, text only)",
     "the person's data folder (default ~/.local/share/brief-group-digest): reference faces, state, notices"
   ],
   "writes": [

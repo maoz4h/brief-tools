@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
@@ -15,6 +16,7 @@ PLUGIN = Path(__file__).resolve().parents[1]
 SCRIPTS = PLUGIN / "skills" / "group-digest" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 import board  # noqa: E402
+import board_read  # noqa: E402
 import notices  # noqa: E402
 import settings  # noqa: E402
 
@@ -250,6 +252,129 @@ class Runs(unittest.TestCase):
         self.assertIn("has a problem", notices.load()[0]["text"])
 
 
+PADLET = "https://padlet.com/x/y"
+
+
+class FakeChrome:
+    """Stands in for playwright: one page, whose answers the test sets."""
+    def __init__(self, url=PADLET, found=None, ok=True, text="", launch=True, opens=True):
+        self.url, self.found, self.ok, self.text, self.launches, self.opens = url, found, ok, text, launch, opens
+        self.ran, self.closed, self.route_fn, self.chromium = [], False, None, self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def launch(self, channel, headless):
+        assert channel == "chrome" and headless
+        if not self.launches:
+            raise RuntimeError("no Chrome")
+        return self
+
+    def new_page(self, service_workers):
+        assert service_workers == "block"
+        return self
+
+    def close(self):
+        self.closed = True
+
+    def route(self, _pattern, fn):
+        self.route_fn = fn
+
+    def goto(self, _url, **_kw):
+        if not self.opens:
+            raise RuntimeError("timeout")
+        return mock.Mock(ok=self.ok)
+
+    def wait_for_timeout(self, _ms):
+        pass
+
+    def evaluate(self, js):
+        self.ran.append(js)
+        if js == board_read.CHECK:
+            return "captcha" in self.text
+        if self.found is None:
+            raise RuntimeError("no board on this page")
+        return self.found["words"] if js == "window.boardPosts" else {k: v for k, v in self.found.items() if k != "words"}
+
+
+class HiddenChrome(unittest.TestCase):
+    FOUND = {"total": 3, "albums": ["a"], "posts": [["11", "2026-12-17T10:00:00Z"], ["12", "2026-12-17T10:00:00Z"]],
+             "words": {"11": {"text": "bring a hat"}, "12": {"text": "old"}, "9": {"text": "older"}}}
+
+    def setUp(self):
+        board.private_dirs()
+        board.save_json(board.CONFIG, {**LOCAL, "board": PADLET})
+        board.FILE.unlink(missing_ok=True)
+        self.out = Path(tempfile.mkdtemp()) / "d"
+        self.addCleanup(shutil.rmtree, self.out.parent)
+
+    cli = Runs.cli
+
+    def why(self, chrome, address=PADLET):
+        with self.assertRaises(board_read.NotRead) as e:
+            board_read.read(address, self.out, lambda: chrome)
+        self.assertIn(str(e.exception), board.WHY)
+        self.assertFalse(self.out.exists(), "nothing is written from a board that was not read")
+        return str(e.exception)
+
+    def test_writes_what_board_py_needs(self):
+        chrome = FakeChrome(found=self.FOUND)
+        self.assertEqual(board_read.read(PADLET, self.out, lambda: chrome), {"total": 3, "albums": 1, "recent": 2})
+        self.assertTrue(chrome.closed)
+        for name in ("albums", "posts", "words"):
+            self.assertEqual(json.loads((self.out / f"{name}.json").read_text("utf-8")), self.FOUND[name])
+        self.assertTrue(chrome.ran[0].startswith("(async"))
+
+    def test_no_picture_is_loaded(self):
+        chrome = FakeChrome(found=self.FOUND)
+        board_read.read(PADLET, self.out, lambda: chrome)
+        for kind, stopped in (("image", True), ("media", True), ("font", True), ("fetch", False), ("document", False)):
+            r = mock.Mock()
+            r.request.resource_type = kind
+            chrome.route_fn(r)
+            self.assertEqual((r.abort.called, r.continue_.called), (stopped, not stopped), kind)
+
+    def test_every_way_it_can_fail(self):
+        self.assertEqual(self.why(FakeChrome(launch=False)), "no-browser")
+        self.assertEqual(self.why(FakeChrome(opens=False)), "no-access")
+        self.assertEqual(self.why(FakeChrome(ok=False)), "no-access")
+        self.assertEqual(self.why(FakeChrome()), "error")
+        self.assertEqual(self.why(FakeChrome(text="captcha", ok=False)), "captcha")
+        self.assertEqual(self.why(FakeChrome(url="https://padlet.com/auth/login", found=self.FOUND)), "sign-in")
+
+    def test_nothing_runs_on_another_site(self):
+        chrome = FakeChrome(url="https://evil.example/x", found=self.FOUND)
+        self.assertEqual(self.why(chrome), "no-access")
+        self.assertEqual(chrome.ran, [])
+        self.assertTrue(chrome.closed)
+
+    def test_only_a_padlet_address_is_opened(self):
+        for good in (PADLET, "https://school.padlet.org/x/y"):
+            self.assertTrue(board_read.is_board(good), good)
+        for bad in ("", "http://padlet.com/x", "https://padlet.com.evil.example/x", "https://notpadlet.com/x",
+                    "https://padlet.com@evil.example/x", "file:///etc/passwd", "https://padlet.com:8443/x", "https://[x"):
+            self.assertEqual(self.why(FakeChrome(found=self.FOUND), bad), "config", bad)
+
+    def test_the_command_prints_counts_or_the_reason_and_never_the_address(self):
+        for chrome, code, want in ((FakeChrome(found=self.FOUND), 0, "READ: 3 posts, 2 recent, 1 albums\n"),
+                                   (FakeChrome(launch=False), 1, "NOT_READ=no-browser\n")):
+            with mock.patch.object(board_read.read, "__defaults__", (lambda c=chrome: c,)):
+                self.assertEqual(self.cli("read", "--out", str(self.out)), (code, want))
+
+    def test_only_the_new_posts_words_are_handed_on(self):
+        board_read.read(PADLET, self.out, lambda: FakeChrome(found=self.FOUND))
+        board.save_json(board.FILE, {"posts": ["12 2026-12-17T10:00:00Z"]})
+        args = ("posts", "--file", str(self.out / "posts.json"), "--words", str(self.out / "words.json"))
+        self.assertNotIn("hat", self.cli(*args)[1])
+        self.assertEqual(json.loads((self.out / "new.json").read_text("utf-8")), {"11": {"text": "bring a hat"}})
+        (self.out / "words.json").write_text("{}")
+        with self.assertRaises(SystemExit):
+            self.cli(*args)
+
+
 @unittest.skipUnless(shutil.which("node"), "needs node")
 class Reader(unittest.TestCase):
     """board.js on a made-up board: a page, its two answers, and nothing from the network."""
@@ -299,6 +424,8 @@ class Texts(unittest.TestCase):
         text = (PLUGIN / "commands" / "board.md").read_text("utf-8")
         self.assertIn("Never take a screenshot", text)
         self.assertIn("Never open an image from the board", text)
+        self.assertLess(text.index("board.py read"), text.index("## Without Chrome"))
+        self.assertIn("built-in browser", text.split("## Without Chrome")[1])
         js = (SCRIPTS / "board.js").read_text("utf-8")
         self.assertEqual(js.count("fetch("), 1)   # the list of posts, never a picture
         self.assertNotIn("innerHTML =", js)
