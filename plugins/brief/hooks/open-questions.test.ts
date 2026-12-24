@@ -41,6 +41,18 @@ test('the closing question is captured with its answers', () => {
   expect(q?.answers).toEqual(['Yes', 'Not yet'])
   expect(closingQuestion('Text.\n\nShould the strip be public or only yours? Public or only mine.')?.answers).toEqual(['Public', 'Only mine'])
   expect(closingQuestion('All set. Push the branch now?')?.q).toBe('Push the branch now?')
+  // The choices can end with a question mark of their own: they are still the choices, not the question.
+  const twice = closingQuestion('All done.\n\nWant me to merge it? Yes or not yet?')
+  expect(twice?.q).toBe('Want me to merge it?')
+  expect(twice?.answers).toEqual(['Yes', 'Not yet'])
+  const he = closingQuestion('הכול מוכן.\n\nלמזג את זה? כן או עוד לא?')
+  expect(he?.q).toBe('למזג את זה?')
+  expect(he?.answers).toEqual(['כן', 'עוד לא'])
+  expect(closingQuestion('Which way? Public, private or only mine?')?.answers).toEqual(['Public', 'Private', 'Only mine'])
+  // A last question that stands by itself stays the question.
+  expect(closingQuestion('Ready to go? Should I merge or wait?')?.q).toBe('Should I merge or wait?')
+  expect(closingQuestion('Is it live? Do you want tea or coffee?')?.q).toBe('Do you want tea or coffee?')
+  expect(closingQuestion('It is live. Merge now or later?')?.q).toBe('Merge now or later?')
 })
 
 test('no closing question, no item (review 2026-12-22)', () => {

@@ -507,3 +507,9 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: `--health` prints a rule and a PR number, never gh's error, a title or a finding. An hour's grace, from the later of the head commit's date and the PR's opening, or from the pending status.
 - Not covered: a pull request edited after its verdict (the README's known limit), and forks (never reviewed).
 - Review (2026-12-23): no config file means OFF for `--health`, a value other than on/off is a PROBLEM (never a silent OFF), and repo names compare in lower case. A PROBLEM line can repeat config text, so hq's once-a-day id for it is only the word. Security review: no findings.
+
+## 2026-12-24 · strip: choices that end with a question mark (brief 0.15.1, branch brief-strip-choices)
+- Cause: `closingQuestion` took the last sentence that ends with "?" as the question, so "Merge it? Yes or not yet?" gave "Yes or not yet?".
+- Decision: the last sentence counts as the choices only when the sentence before it is a question too, it reads as 2 to 4 short choices, and it doesn't open with a question word (the `ASKS` list, English and Hebrew). "Ready to go? Should I merge or wait?" stays one question.
+- Known limit: a question that opens with a word missing from that list ("Ready? Prefer tea or coffee?") is read as choices of the question before it.
+- Security review (the diff read by hand): no findings. It only parses the chat's own text; nothing new is run, read or written.
