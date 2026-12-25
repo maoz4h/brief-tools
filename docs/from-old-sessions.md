@@ -521,3 +521,8 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: a message drawn again closed keeps the whole text read before. One that stays cut gives a status line for Morning.
 - Not done: messages read before the update are not read again.
 - Security review (the diff read by hand): no findings.
+
+## 2026-12-25: hq 1.6.0, Chat notes
+- The script reads the app's own chat files, whose format isn't documented. It relies on `origin.kind == "human"` to know what the person typed; an entry with no origin is marked `unconfirmed`, never `person`. If the app changes the format, the safe failure is that nothing is printed: check it after big app updates.
+- It keeps a position in each file, not a time, because entries aren't always in time order. A chat started by a schedule is left out whole.
+- It writes into the Brief without a yes, so the step may add facts and `Proposed` items only; it never moves a queue item.

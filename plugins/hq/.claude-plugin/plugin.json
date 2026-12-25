@@ -1,6 +1,6 @@
 {
   "name": "hq",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "The hourly heartbeat of your Brief: checks your Brief tools are healthy, tells you when a session or a scheduled run is waiting on you, moves your work queue forward, picks up notes a cloud chat left while your computer was off, saves your meeting notes into the right project and preps you before meetings. Silent when nothing changed. Nothing merges, sends or gets deleted without your typed yes.",
   "license": "MIT",
   "author": {

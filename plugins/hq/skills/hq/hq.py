@@ -65,8 +65,8 @@ REQUIRED = ["Hours", "Repos", "Meetings", "Coaching", "Meeting prep", "Notify"]
 ON_OFF = ["Meetings", "Coaching", "Meeting prep"]
 # Lines a config may leave out: a missing one means off.
 OPTIONAL = ["Skip heartbeats", "Back online after", "Promised updates", "Meetings today", "Sessions to archive",
-            "Notes inbox", "Changes log", "Open questions"]
-OPTIONAL_ON_OFF = ["Promised updates", "Meetings today", "Sessions to archive"]
+            "Notes inbox", "Changes log", "Open questions", "Chat notes"]
+OPTIONAL_ON_OFF = ["Promised updates", "Meetings today", "Sessions to archive", "Chat notes"]
 DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 QUEUE = ["Proposed", "Approved", "In progress", "Stuck", "Done"]
 ALERT_HOURS = 6

@@ -29,6 +29,7 @@ Work with me one short question per message, and end each with the choices in wo
    - `Sessions to archive` (the morning plugin): once a week, the finished sessions in one yes-or-no question.
    - `Notes inbox` (a Brief inbox, and a bot or form of mine that writes notes into it): which folder. HQ quotes a note that needs a decision and asks me.
    - `Changes log`: one line for everything HQ changed, in a file of my Brief (default `log-pushes.md`).
+   - `Chat notes`: every hour HQ reads what we wrote in the chats of my Brief folder on this computer, and files decisions, lists and drafts my Brief doesn't have yet. Say that it writes into my Brief without asking each time, and that every change is a commit I can undo.
    - `Open questions` (only when the Brief plugin's Open questions strip is on: `python3 <the brief plugin folder>/scripts/open_questions.py status` says `on`; otherwise offer to turn that on first): every hour HQ adds to the strip what it finds waiting on me. Ask whether to also list pull requests, and if so for which GitHub users or organizations: mine that are ready to merge, and in my own account also other people's and mine that no checks ran on, marked so (`Open questions: <owner, owner>`; otherwise `on`).
 8. **Only when I'm moving an older heartbeat of my own onto HQ, or a tool is installed but not switched on yet** (don't ask otherwise): which installed tools' health checks to leave out for now (`Skip heartbeats`), and after how many minutes off HQ should treat the computer as back online (`Back online after`, 60 to 1440, default 120).
 9. **Local steps:** "Anything you want checked every hour, or once a day, that no tool covers yet?" For each one, write a `### <title>` block saying what to read, what counts as wrong, when (hourly, daily, daily after HH:MM, or days of the week, optionally after HH:MM), and what to say when all is fine (usually nothing).
@@ -53,6 +54,7 @@ Work with me one short question per message, and end each with the choices in wo
       - Notes inbox: <folder in my Brief inbox repo> (optional)
       - Changes log: <file.md in my Brief> (optional)
       - Open questions: on, or <GitHub owner, owner> to also list pull requests (optional)
+      - Chat notes: on (optional)
       - Skip heartbeats: <plugin, plugin> (optional; leave the line out when none)
       - Back online after: <minutes> minutes (optional; default 120)
 
