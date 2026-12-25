@@ -2,6 +2,11 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-24 (1.5.1)
+Long WhatsApp messages are now read to the end; until now the reader saw only the part above "Read more".
+- If a long message can't be opened, Morning says so, and you can open it in WhatsApp.
+- Messages read before this update are not read again.
+
 ## 2026-12-24 (1.5.0)
 The board check now reads the kindergarten's board in its own hidden Chrome, so it no longer fails when the Claude app has too many tabs open.
 - It is signed in to nothing and loads no pictures. Without Chrome it uses the built-in browser, as before.

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- group-digest 1.5.1: the WhatsApp read opens long messages ("Read more") and reads them to the end. Until now it kept only the start, so a date or a link at the end of a long message was missed. A message that can't be opened is reported in Morning.
 - group-digest 1.5.0: the daily check of the kindergarten's board reads it in its own hidden Chrome, signed in to nothing and with no pictures loaded. It used the Claude app's browser, which refuses new tabs when many are open, so evening checks failed. Without Chrome it still uses that browser.
 - Brief plugin 0.15.1: a closing question whose choices end with a question mark too ("Merge it? Yes or not yet?", in Hebrew as well) now shows on the strip as the question with those choices as its buttons. It used to show only the choices, with Yes and No.
 - group-digest 1.4.2, dev-loop 0.2.1: setup says how to get Homebrew when a new Mac doesn't have it, as safety-net's already does.

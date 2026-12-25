@@ -363,6 +363,70 @@ class TestInBrowser(unittest.TestCase):
             wa.save_pdf("d1", "Weekly plan.pdf", Path(tempfile.mkdtemp()))
         self.assertEqual(self.page.evaluate("window.clicked"), ["Download"])   # never the chat's or the page's Close
 
+    # How WhatsApp Web draws a long message (checked on the live page 2026-12-24): the start of the text, then
+    # a button inside the bubble. A very long one shows more in steps.
+    def long_page(self, steps=1, testid="caption-read-more-button", works=True, moves=False):
+        self.load('<div id="main"><header><span data-testid="conversation-info-header-chat-title">Pine class</span></header>'
+                  '<div role="row"><div data-id="s1"><span class="selectable-text copyable-text">short</span></div></div>'
+                  '<div role="row"><div data-id="l1"><div class="copyable-text">'
+                  '<span class="selectable-text copyable-text" id="txt">part0</span>'
+                  f'<div role="button" tabindex="0" data-testid="{testid}" id="more">Read more</div></div>'
+                  '<button id="other" onclick="window.hitOther=1">Reply</button></div></div></div>'
+                  '<div role="button" data-testid="read-more-button" onclick="window.hitOutside=1">Read more</div>'
+                  '<script>window.n=0;document.getElementById("more").addEventListener("click",()=>{window.n++;'
+                  + ('document.querySelector("header span").textContent="Other chat";' if moves else '')
+                  + ('document.getElementById("txt").textContent+=" part"+window.n;'
+                     f'if(window.n>={steps})document.getElementById("more").remove();' if works else '') + '})</script>')
+        wa = wa_browser.WA(["Pine class"])
+        wa.page = self.page
+        return wa
+
+    def open_long(self, wa):
+        old = wa_browser.pause
+        wa_browser.pause = lambda *a: None
+        try:
+            wa.open_long()
+        finally:
+            wa_browser.pause = old
+        return self.page.evaluate(wa_browser.ROWS_JS)
+
+    def test_long_message_is_read_to_its_end(self):
+        for testid in ("caption-read-more-button", "read-more-button"):
+            wa = self.long_page(steps=3, testid=testid)
+            self.assertEqual([r["cut"] for r in self.page.evaluate(wa_browser.ROWS_JS)], [False, True])
+            rows = self.open_long(wa)
+            self.assertEqual([(r["text"], r["cut"]) for r in rows],
+                             [("short", False), ("part0 part1 part2 part3", False)])
+            # nothing else in the message, and nothing outside the open chat, was clicked
+            self.assertEqual(self.page.evaluate("[window.hitOther, window.hitOutside]"), [None, None])
+
+    def test_read_more_that_does_nothing_is_left_alone(self):
+        wa = self.long_page(works=False)
+        wa.MORE_WAIT = 0.3
+        self.assertTrue(self.open_long(wa)[1]["cut"])
+        self.assertTrue(self.open_long(wa)[1]["cut"])   # the next screenful does not try it again
+        self.assertEqual(self.page.evaluate("window.n"), 1)
+
+    def test_a_read_more_button_with_another_mark_is_reported_not_clicked(self):
+        rows = self.open_long(self.long_page(testid="renamed"))
+        self.assertEqual([r["cut"] for r in rows], [False, True])
+        self.assertEqual(self.page.evaluate("window.n"), 0)
+
+    def test_read_more_that_opens_another_chat_is_refused(self):
+        with self.assertRaises(wa_browser.NotAllowed):
+            self.open_long(self.long_page(moves=True))
+
+    def test_load_since_returns_the_whole_message(self):
+        from datetime import datetime
+        wa = self.long_page()
+        old = wa_browser.pause
+        wa_browser.pause = lambda *a: None
+        try:
+            rows = wa.load_since(datetime(2026, 12, 18), lambda rows: [])
+        finally:
+            wa_browser.pause = old
+        self.assertEqual([r["text"] for r in rows], ["short", "part0 part1"])
+
     def test_rows(self):
         self.load('<div id="main"><div role="row"><div data-id="a1"><div data-pre-plain-text="[20:15, 13/12/2026] g: ">'
                   '<span class="selectable-text copyable-text">מחר כובע</span></div></div></div></div>')
