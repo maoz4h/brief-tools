@@ -47,6 +47,8 @@ FIELDS = {  # name: (allowed pattern, default)
 OPTIONAL = {
     # Morning shows brief-learn's open proposals pull request, numbered, and merges it on the person's answer.
     "Proposals in Morning": (r"on|off", "off"),
+    # A pull request whose every change Morning checked itself, and scripts/proposals.py passes, merges on its own.
+    "Merge sure proposals": (r"on|off", "off"),
     # Once a week Morning lists the CONTEXT.md lines older than a week: keep or drop.
     "Weekly review": (r"on|off", "off"),
     # The strip of open questions above the message box (scripts/open_questions.py turns it on and off).

@@ -107,6 +107,20 @@
       "since": "0.13.0"
     },
     {
+      "name": "Merge sure proposals",
+      "does": "When every change in brief-learn's pull request is a plain fact Morning checked against its source, it merges on its own and Morning says so in one line. Decisions, money, contact details, guesses and questions always wait for you.",
+      "fits": "they approve the same kind of checked facts in Morning day after day",
+      "needs": [
+        "github",
+        "plugin:morning",
+        "option:Proposals in Morning"
+      ],
+      "setting": "Merge sure proposals",
+      "default": "off",
+      "value": "on",
+      "since": "0.16.0"
+    },
+    {
       "name": "Weekly review",
       "does": "Once a week, the lines of your CONTEXT.md older than a week, to keep or drop.",
       "fits": "an old line in the Brief misled a chat",

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Brief plugin 0.16.0: a new option, off until you turn it on: `Merge sure proposals`. When every change in brief-learn's pull request is a plain fact Morning checked against its source, it merges without asking and Morning says so in one line. A script checks the exact change first: a decision, a priority, money, a contact detail, a guess, a question, or any file outside your Brief's facts makes the whole pull request wait for your answer. Turn it on with `/brief:setup`; needs `Proposals in Morning`.
 - group-digest 1.5.1: the WhatsApp read opens long messages ("Read more") and reads them to the end. Until now it kept only the start, so a date or a link at the end of a long message was missed. A message that can't be opened is reported in Morning.
 - group-digest 1.5.0: the daily check of the kindergarten's board reads it in its own hidden Chrome, signed in to nothing and with no pictures loaded. It used the Claude app's browser, which refuses new tabs when many are open, so evening checks failed. Without Chrome it still uses that browser.
 - Brief plugin 0.15.1: a closing question whose choices end with a question mark too ("Merge it? Yes or not yet?", in Hebrew as well) now shows on the strip as the question with those choices as its buttons. It used to show only the choices, with Yes and No.
