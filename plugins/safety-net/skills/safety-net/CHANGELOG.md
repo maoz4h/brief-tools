@@ -2,6 +2,10 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-25 (1.1.5)
+The copy of your Claude settings now keeps notes it used to leave out because one line looked like a secret.
+- safety-net 1.1.5. In a Markdown file only that line is hidden, with a mark in its place. A memory note named after tokens, cookies or OAuth is kept too, with its lines checked; names with password, secret or credential, and any note with a private key, are still left out whole. The backup log names each file that lost lines, never what was in them. Nothing to do: the next nightly backup has them once the nightly script is refreshed (`/safety-net:setup`).
+
 ## 2026-12-23 (1.1.4)
 On a new Mac without Homebrew, setup now says how to get it before asking you to install restic and rclone.
 
