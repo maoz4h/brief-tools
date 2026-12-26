@@ -816,6 +816,55 @@ def cmd_schedule_check(a):
     print(f"OK: {len(plan)} checked")
 
 
+def _plan_child(group: str, child: str) -> str:
+    """Why this group's plan can't be added unasked, or "". The class has one child, and this child's name has
+    been in a reminder a person approved: a name the config only has as a label is never guessed."""
+    cfg = load_json(CONFIG, {})
+    if cfg.get("weekly_plan") != "add":
+        return "Weekly plan is not `add` in the config"
+    label = (cfg.get("children") or {}).get(slug(group))
+    if not label:
+        return "this group has no single child in the config"
+    if label != child and cfg.get("plan_names", {}).get(slug(group)) != child:
+        return f"\"{child}\" has no approved plan from this group yet: ask this time, then it is known"
+    return ""
+
+
+def cmd_schedule_auto(a):
+    """With `Weekly plan: add`: the events to create with nobody asked, or why a person must be asked. It never
+    touches the calendar. One doubt about any day and nothing is added."""
+    import schedule_auto
+    from zoneinfo import ZoneInfo
+    work, meta, pdf = _work_doc(a)
+    why = _plan_child(a.group, a.child)
+    if why:
+        _stop([f"SETTING: {why}"], "ASK: add nothing; show the week and ask")
+    if _sha(pdf) in load_json(STATE / "schedules.json", {}):
+        print("ALREADY_DONE: this plan was handled before; add nothing")
+        return
+    if _doc_days(a, meta, work) is None:
+        _stop(["NOT_CHECKED: this timetable has no day columns"], "ASK: add nothing; show the week and ask")
+    columns = (work / "docs" / f"{a.doc}-days.txt").read_text("utf-8")
+    try:
+        whole = (work / "docs" / f"{a.doc}.txt").read_text("utf-8")
+    except OSError:
+        _stop(["READING: the plan's full text is missing; run docs again"], "ASK: add nothing; show the week and ask")
+    cfg = load_json(CONFIG, {})
+    zone = settings.time_zone(PRIVATE)
+    r = schedule_auto.plan(
+        text=columns, week_start=a.week, child=a.child,
+        titles=_reminders(a.reminders), events=_events(a.events), zone=zone,
+        reminder_time=cfg.get("reminder_time") or "20:00",
+        now=datetime.fromisoformat(a.now) if a.now else datetime.now(ZoneInfo(zone)).replace(tzinfo=None),
+        note=a.note)
+    r["ask"] = schedule_auto.lost(whole, columns) + r["ask"]
+    if r["ask"]:
+        _stop(r["ask"], "ASK: add nothing; show the week and these reasons, and ask")
+    print(json.dumps({"calendarId": cfg.get("calendar_id", "primary"), "add": r["add"], "check": r["check"], "already_there": r["same"],
+                      "evening_over": r["passed"]}, ensure_ascii=False, indent=1))
+    print(f"ADD: {len(r['add'])}")
+
+
 def cmd_schedule_done(a):
     """Read the reminders back from the calendar, compare each with its own day, and only then mark the
     schedule PDF as handled. The week is kept for schedule-tomorrow."""
@@ -824,6 +873,8 @@ def cmd_schedule_done(a):
     work, meta, pdf = _work_doc(a)
     week = _doc_days(a, meta, work)
     plan, events, kept = _reminders(a.reminders), _events(a.events), {}
+    if week is None and a.exact:
+        _stop(["NOT_CHECKED: this timetable has no day columns"], "BLOCKED: take out what this run added, then ask")
     if week is None:
         print("NOT_CHECKED: this timetable has no day columns")
         days = {(datetime.fromisoformat(a.week) + timedelta(days=k)).date().isoformat() for k in range(7)}
@@ -842,6 +893,9 @@ def cmd_schedule_done(a):
             elif day in plan:
                 problems.append(f"MISSING {day}: {a.child}'s reminder is not in these events")
             kept[day] = {"text": text, "reminder": bool(found), "not_needed": skip.get(day, [])}
+        if a.exact:
+            import schedule_auto
+            problems += schedule_auto.exact(plan, events, a.child, a.reminder_time)
         if notes:
             print("\n".join(notes))
         if problems:
@@ -857,6 +911,10 @@ def cmd_schedule_done(a):
                        "done": datetime.now().isoformat(timespec="seconds")}
     private_dirs()
     save_json(STATE / "schedules.json", seen)
+    if a.group and kept and not a.exact:   # the person approved this name for this class
+        cfg = load_json(CONFIG, {})
+        cfg.setdefault("plan_names", {})[slug(a.group)] = a.child
+        save_json(CONFIG, cfg)
     print(f"SCHEDULE_DONE: document {a.doc}")
 
 
@@ -1138,15 +1196,27 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--child", required=True, help="as the reminder titles start")
     q.add_argument("--events", required=True, help="JSON file: list_events for the whole week, evenings before included")
     q.add_argument("--reminder-time", default="20:00")
+    q.add_argument("--exact", action="store_true",
+                   help="after schedule-auto: one reminder a day, word for word, at its time")
+    q.add_argument("--group", help="the class's group, as in the config: remembers the child's name in its reminders")
     q.set_defaults(fn=cmd_schedule_done)
-    for x in (p, q):
+    r = sub.add_parser("schedule-auto")
+    r.add_argument("--child", required=True, help="as the reminder titles start")
+    r.add_argument("--group", required=True, help="the class's group, as in the config")
+    r.add_argument("--events", required=True, help="JSON file: list_events for the whole week, evenings before included")
+    r.add_argument("--note", default="(from the weekly plan, added by group-digest)",
+                   help="the description's last line, in the person's language")
+    r.add_argument("--now", help=argparse.SUPPRESS)   # tests
+    r.set_defaults(fn=cmd_schedule_auto)
+    for x in (p, q, r):
         x.add_argument("--reminders", required=True,
                        help='JSON file: {"YYYY-MM-DD": "<reminder title>"}, the approved school days')
         x.add_argument("--work", required=True)
         x.add_argument("--doc", type=int, required=True)
         x.add_argument("--week", required=True, help="the first day, e.g. 2026-12-13")
-        x.add_argument("--not-needed", nargs="+", metavar="YYYY-MM-DD|thing",
-                       help="a MISSING line the person said to leave out, word for word")
+        if x is not r:   # leaving something out is the person's call, never a run's
+            x.add_argument("--not-needed", nargs="+", metavar="YYYY-MM-DD|thing",
+                           help="a MISSING line the person said to leave out, word for word")
     p = sub.add_parser("schedule-tomorrow")
     p.add_argument("--events", required=True, help="JSON file: list_events for this evening and tomorrow")
     p.add_argument("--day", help="YYYY-MM-DD (default: tomorrow)")

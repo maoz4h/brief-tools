@@ -29,7 +29,8 @@ In three short lines: the night read uses WhatsApp Web as a linked device, which
 5. **Night jobs:** the album run time (default 19:00, or off), the night read time (default 23:00, or off) and its window (a random start within up to 7 hours, default 7), and the wake time (default two minutes before the night read, or off). Then ask once: "Also a short evening read of one group at a set time, with no window, so a change for tomorrow shows up before the evening? yes or no" (default no). On yes, ask the time and which groups, and write `- Evening read: <HH:MM>` and `| evening: yes` on those groups.
 6. **Board:** does the kindergarten use a Padlet board (other boards can't be read)? If yes, its address, which group it belongs to, and whether I want it checked every day (default 19:30, after the album run; or off).
 7. **Known events:** only with a calendar connector: "Leave out notices about something that's already in one of your calendars? You still see what's new about it. yes or no". Yes is `Known events: hide`; no is no line.
-8. **Photos:** "After your matched photos are found, where should they live? (a) upload to Google Photos, then delete the Mac copy after 12 hours, (b) keep them in a folder on this Mac (default ~/Pictures/group-digest), (c) both." That is `upload-then-delete`, `keep` or `both`. No answer means `keep` (nothing is ever deleted). For (b) or (c), ask whether the default folder is fine; another one goes in a `Photos folder:` line (inside my home folder).
+8. **Weekly plan:** only with a calendar connector and the `morning` plugin, and only if a class sends a weekly plan as a PDF: "Add the weekly plan's reminders to your calendar without asking each week? Every day is checked against the plan, and any doubt is asked. The first plan of each class still asks. yes or no". If that calendar is shared, say that a mistake would show for the others too. Yes is `Weekly plan: add`; no is no line.
+9. **Photos:** "After your matched photos are found, where should they live? (a) upload to Google Photos, then delete the Mac copy after 12 hours, (b) keep them in a folder on this Mac (default ~/Pictures/group-digest), (c) both." That is `upload-then-delete`, `keep` or `both`. No answer means `keep` (nothing is ever deleted). For (b) or (c), ask whether the default folder is fine; another one goes in a `Photos folder:` line (inside my home folder).
 
 ## 5. Write it
 Write `config/group-digest.md` in my Brief in this shape:
@@ -52,6 +53,7 @@ Write `config/group-digest.md` in my Brief in this shape:
     - Photos: <upload-then-delete, keep or both>
     - Photos folder: <a folder, only if I named one>
     - Known events: hide
+    - Weekly plan: add
     - Board: <address>
     - Board group: <group name>
     - Board check: <HH:MM or off>
@@ -60,7 +62,7 @@ Write `config/group-digest.md` in my Brief in this shape:
     - <name> | child: <label> | whatsapp: <exact title> | mode: photos and notices | album: <album title>
     - <name> | whatsapp: <exact title> | mode: notices
 
-Leave out the three `Board` lines without a board (step 4.6), and `Photos folder`, `Known events` and `Evening read` unless I chose them. The data folder is not written here: it lives on the Mac (step 3).
+Leave out the three `Board` lines without a board (step 4.6), and `Photos folder`, `Known events`, `Weekly plan` and `Evening read` unless I chose them. The data folder is not written here: it lives on the Mac (step 3).
 
 Run `python3 $S/settings.py check-config <file>` and fix it until it prints OK. Show it to me and fix it until I say it's right. Then `python3 $S/settings.py sync --config <file>` (it copies the settings into the data folder; the night jobs re-read the file when it changes). Commit and push my Brief ("group-digest: setup").
 
