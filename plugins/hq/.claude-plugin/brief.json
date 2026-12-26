@@ -19,7 +19,8 @@
     "meeting notes and transcripts (optional, through a connector such as Granola)",
     "calendar events in the next 2 hours (optional)",
     "sent mail (optional, only with Promised updates)",
-    "the Notes inbox folder in the Brief inbox repo (optional)"
+    "the Notes inbox folder in the Brief inbox repo (optional)",
+    "this computer's own Claude chat files for chats in the Brief folder (only with Chat notes; what was written, never tool output)"
   ],
   "writes": [
     "queue.md (items move only on the person's typed yes, or when a session reports done or stuck)",
@@ -31,7 +32,8 @@
     "local: ~/.local/state/brief-hq/ (last run, steps run today, ids already seen, alert times)",
     "promises.md (only with Promised updates: who was promised what, and whether it was sent)",
     "email drafts (only with Promised updates: one draft in the promised thread; never sent)",
-    "the Changes log file, when one is named"
+    "the Changes log file, when one is named",
+    "projects/*.md and queue.md (only with Chat notes: decisions, lists and drafts from the person's own chats that the Brief didn't have)"
   ],
   "morning": "sections/morning.md",
   "heartbeat": "none",
@@ -169,6 +171,16 @@
       "off": "off",
       "how": "say \"/hq:setup\" and turn on Open questions; name your GitHub user to also list pull requests.",
       "since": "1.4.0"
+    },
+    {
+      "name": "Chat notes",
+      "does": "Every hour, what you decided or agreed in your Brief chats and your Brief doesn't say yet goes into it: decisions, lists, drafts, open questions. Clearing a chat loses nothing.",
+      "fits": "they cleared a chat and lost a decision or a list, or keep asking Claude to write things down",
+      "needs": [],
+      "setting": "Chat notes",
+      "default": "off",
+      "value": "on",
+      "since": "1.6.0"
     }
   ],
   "settings": [

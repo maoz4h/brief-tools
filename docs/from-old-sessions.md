@@ -527,3 +527,14 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: hide the line, keep the note, for every `.md` file. Other text files (scripts, .txt) are still left out whole: a script with a hidden line would be broken.
 - Decision: the name rule is looser only for `.md` files directly in a project's memory folder, and only for token, cookie and oauth. A plain-words password in such a note, with no "password:" before it, is not recognized. It was not recognized before either in a note with another name.
 - The nightly job runs its own copy of the script, so an update reaches it only after setup refreshes it.
+
+## 2026-12-25: hq 1.6.0, Chat notes
+- The script reads the app's own chat files, whose format isn't documented. It relies on `origin.kind == "human"` to know what the person typed; an entry with no origin is marked `unconfirmed`, never `person`. If the app changes the format, the safe failure is that nothing is printed: check it after big app updates.
+- It keeps a position in each file, not a time, because entries aren't always in time order. A chat started by a schedule is left out whole.
+- It writes into the Brief without a yes, so the step may add facts and `Proposed` items only; it never moves a queue item.
+
+## 2026-12-25: brief 0.16.0, Merge sure proposals
+- The owner's private Morning had this rule in words only. As a public option it also needs a check that doesn't depend on a model reading outside text: `scripts/proposals.py gate` reads the exact commit that will be merged. It is a floor and errs toward asking; the source check stays Morning's job.
+- The settings are read from the main branch's commit, so a pull request can't turn the option on for itself. Only edits to CONTEXT.md, tools.md and existing project files can pass; actions.md and me.md always ask (new actions are priorities, and me.md is about the person).
+- Merged facts are logged as ordinary `auto` lines, so quality's `Auto facts` samples them with no change there.
+- The word lists are English and Hebrew. In another language the gate catches less (files, sections, symbols, numbers and the guard still count), so Morning's own sorting carries more.
