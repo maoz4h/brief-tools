@@ -1,6 +1,6 @@
 {
   "name": "safety-net",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "description": "If your laptop is lost, you lose a day, not your work: a nightly encrypted backup of the folders you choose to your own cloud drive, a daily check that it worked, a copy of your Claude settings in that backup, a lost-laptop page you fill in your own Brief, and a monthly drill of your portability page. Mac only.",
   "license": "MIT",
   "author": { "name": "brief-tools" },

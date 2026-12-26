@@ -30,6 +30,7 @@ No secret ever passes through this file: restic reads its password from the keyc
         prints the options every restic command needs for this config (the rclone limits), one per line,
         and the RESTIC_PACK_SIZE to set, so a drill or a restore runs restic the way the backup does
 """
+import bisect
 import datetime as dt
 import fnmatch
 import hashlib
@@ -75,6 +76,9 @@ URL_USERINFO = re.compile(r"[a-z][a-z0-9+.-]*://[^/\s@]+@", re.I)
 URL_QUERY_KEY = re.compile(r"[?&#](key|api[_-]?key|apikey|token|access[_-]?token|auth|sig|signature|secret|"
                            r"password|pass|pwd|code|client[_-]?secret)=", re.I)
 REMOVED = "<removed by safety-net>"
+HIDDEN_LINE = "<line removed by safety-net: it looked like a secret>"
+# A memory note may be about these ("token rotation"); any other file with such a name is left out.
+NOTE_SUBJECTS = ["*token*", "*cookie*", "*oauth*"]
 MARKER = ".safety-net-settings-copy"
 
 
@@ -251,23 +255,40 @@ def _brief_rel(raw):
     return raw if re.fullmatch(r"[A-Za-z0-9._/-]+", raw) else None
 
 
+# Built from parts so this file itself holds no key-shaped string.
+_KEY_PREFIXES = "|".join(["gh[pousr]_", "github_pat_", "sk-", "sk_live_", "rk_live_", "xox[abposr]-", "AKIA",
+                          "AIza", "npm_", "glpat-"])
+KEY_BLOCK = re.compile("-----BEGIN " + "[A-Z ]*" + "PRIVATE " + "KEY-----")
+SECRET_TEXT = [re.compile(r"(api[_-]?key|token|password|secret)\s*[:=]\s*\S{6,}", re.I),
+               re.compile(r"\b(%s)[A-Za-z0-9_-]{16,}" % _KEY_PREFIXES)]
+SECRET_LINE = re.compile(r"\b[A-Za-z0-9_-]*(key|pat|auth|token|secret|passw|dsn|webhook)[A-Za-z0-9_-]*"
+                         r"\s*[:=]\s*['\"]?[A-Za-z0-9_./+=-]{12,}", re.I)
+
+
 def _looks_secret(text):
-    # Built from parts so this file itself holds no key-shaped string.
-    prefixes = "|".join(["gh[pousr]_", "github_pat_", "sk-", "sk_live_", "rk_live_", "xox[abposr]-", "AKIA",
-                         "AIza", "npm_", "glpat-"])
-    block = "-----BEGIN " + "[A-Z ]*" + "PRIVATE " + "KEY-----"
-    return bool(re.search(r"(api[_-]?key|token|password|secret)\s*[:=]\s*\S{6,}", text or "", re.I)
-                or re.search(r"\b(%s)[A-Za-z0-9_-]{16,}" % prefixes, text or "")
-                or re.search(block, text or ""))
+    return any(p.search(text or "") for p in SECRET_TEXT + [KEY_BLOCK])
 
 
 def text_has_secret(text):
     """A copied text file is left out when this is true: key-shaped values, NAME_KEY=value lines, private key
     blocks, or a URL that carries a password or a key."""
-    return bool(_looks_secret(text)
-                or re.search(r"\b[A-Za-z0-9_-]*(key|pat|auth|token|secret|passw|dsn|webhook)[A-Za-z0-9_-]*"
-                             r"\s*[:=]\s*['\"]?[A-Za-z0-9_./+=-]{12,}", text or "", re.I)
-                or URL_USERINFO.search(text or "") or URL_QUERY_KEY.search(text or ""))
+    return _looks_secret(text) or any(p.search(text or "") for p in (SECRET_LINE, URL_USERINFO, URL_QUERY_KEY))
+
+
+def hide_secret_lines(text):
+    """(text, lines hidden): every line that touches something text_has_secret finds is replaced whole. None when the
+    note can't be made safe that way (a private key block): it is then left out."""
+    if KEY_BLOCK.search(text):
+        return None, 0
+    lines, hide = text.splitlines(True), set()
+    starts = [0]
+    for line in lines:
+        starts.append(starts[-1] + len(line))
+    for p in SECRET_TEXT + [SECRET_LINE, URL_USERINFO, URL_QUERY_KEY]:
+        for m in p.finditer(text):  # a match can run over a line end: "token:" with its value on the next line
+            hide.update(range(bisect.bisect_right(starts, m.start()) - 1, bisect.bisect_right(starts, m.end() - 1)))
+    out = "".join(HIDDEN_LINE + "\n" if n in hide else line for n, line in enumerate(lines))
+    return (None, 0) if text_has_secret(out) else (out, len(hide))
 
 
 def check(text):
@@ -553,29 +574,47 @@ def _write_private(dst, data):
 
 def _copy_one(src, dst, top):
     """Copies one regular file (never a symlink) into a 0700 folder as 0600. JSON files lose their secrets;
-    other files are left out whole when their text holds one. Returns True when copied."""
+    a Markdown note loses only the lines that look like one; other files are left out whole when their text holds
+    one. Returns the number of lines hidden (0: copied as it is), or None when left out."""
     if os.path.islink(src) or not os.path.isfile(src) or os.path.getsize(src) > MAX_COPY_BYTES:
-        return False
+        return None
     try:
         with open(src, "rb") as f:
             raw = f.read()
     except OSError:
-        return False
+        return None
+    hidden = 0
     if src.endswith(".json"):
         try:
             data = json.loads(raw.decode("utf-8"))
         except ValueError:
-            return False
+            return None
         out = (json.dumps(strip_secrets(data), indent=1, sort_keys=True) + "\n").encode("utf-8")
         if text_has_secret(out.decode("utf-8")):
-            return False
+            return None
+    elif src.lower().endswith(".md"):
+        text, hidden = hide_secret_lines(raw.decode("utf-8", "replace"))
+        if text is None:
+            return None
+        out = text.encode("utf-8") if hidden else raw
     else:
         if text_has_secret(raw.decode("utf-8", "replace")):
-            return False
+            return None
         out = raw
     _private_dirs(os.path.dirname(dst), top)
     _write_private(dst, out)
-    return True
+    return hidden
+
+
+def _left_out_by_name(rel):
+    """True when a part of the path is named like a secret. A Markdown note right in a project's memory folder may be
+    named after a subject like tokens or cookies: its lines are still checked."""
+    parts = rel.split(os.sep)
+    if len(parts) == 4 and parts[0] == "projects" and parts[2] == "memory" and parts[3].lower().endswith(".md"):
+        name = parts.pop().lower()
+        if any(fnmatch.fnmatch(name, p) for p in SECRET_NAMES if p not in NOTE_SUBJECTS):
+            return True
+    return any(secret_name(p) for p in parts)
 
 
 def _walk(root):
@@ -587,8 +626,9 @@ def _walk(root):
 
 
 def settings_copy(claude, dest):
-    """Rebuilds dest (0700, files 0600) from ~/.claude. Returns (copied, left out, names left out, relative to
-    ~/.claude: names only, never contents). Refuses to clear a dest folder it didn't make."""
+    """Rebuilds dest (0700, files 0600) from ~/.claude. Returns (copied, left out, what was left out: names
+    relative to ~/.claude, and "<n> lines of <name>" for a note that lost lines; never contents). Refuses to clear
+    a dest folder it didn't make."""
     if os.path.lexists(dest):
         if os.path.islink(dest) or not os.path.isfile(os.path.join(dest, MARKER)):
             raise ValueError("the settings copy folder exists and wasn't made by safety-net; not touching it")
@@ -616,15 +656,18 @@ def settings_copy(claude, dest):
         if not os.path.lexists(src):
             continue
         rel = os.path.relpath(src, claude)
-        if any(secret_name(part) for part in rel.split(os.sep)) or not _inside(src, claude_real):
+        if _left_out_by_name(rel) or not _inside(src, claude_real):
             skipped += 1
             left_out.append(rel)
             continue
-        if _copy_one(src, os.path.join(dest, rel), dest):
-            copied += 1
-        else:
+        hidden = _copy_one(src, os.path.join(dest, rel), dest)
+        if hidden is None:
             skipped += 1
             left_out.append(rel)
+        else:
+            copied += 1
+            if hidden:
+                left_out.append("%d line%s of %s" % (hidden, "" if hidden == 1 else "s", rel))
     return copied, skipped, left_out
 
 

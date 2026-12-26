@@ -251,6 +251,58 @@ class SettingsCopy(Home):
         self.assertNotIn("env", settings)
         self.assertEqual(settings["permissions"], {"allow": ["Bash(ls)"]})
 
+    def note(self, name, text, project="-dana-Brief"):
+        write(os.path.join(self.dirs["claude"], "projects", project, "memory", name), text)
+
+    def copied_note(self, name):
+        path = os.path.join(self.dest, "projects", "-dana-Brief", "memory", name)
+        if not os.path.exists(path):
+            return None
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+
+    def test_a_note_with_a_secret_looking_line_loses_only_that_line(self):
+        """Bug found 2026-12-25: such a note was left out of the backup whole."""
+        self.note("api.md", "# The board\nMove cards first.\nBOARD_KEY=%s\nThen read the comments.\n" % self.secret)
+        _, _, left = s.settings_copy(self.dirs["claude"], self.dest)
+        self.assertEqual(self.copied_note("api.md"),
+                         "# The board\nMove cards first.\n%s\nThen read the comments.\n" % s.HIDDEN_LINE)
+        self.assertIn("1 line of projects/-dana-Brief/memory/api.md", left)
+
+    def test_a_note_about_tokens_or_cookies_is_kept(self):
+        self.note("token_rotation.md", "Rotating breaks old links.\ntoken: %s\n" % self.secret)
+        self.note("stuck-cookie.md", "Admins only.\n")
+        s.settings_copy(self.dirs["claude"], self.dest)
+        self.assertIn("Rotating breaks old links.", self.copied_note("token_rotation.md"))
+        self.assertNotIn(self.secret, self.copied_note("token_rotation.md"))
+        self.assertEqual(self.copied_note("stuck-cookie.md"), "Admins only.\n")
+
+    def test_names_that_stay_left_out(self):
+        for name in ("passwords.md", "client-secret.md", "credentials.md", "token.txt", "github-token.json"):
+            self.note(name, "plain words\n")
+        self.note("a.md", "plain words\n", project="-dana-token-vault")
+        write(os.path.join(self.dirs["claude"], "skills", "x", "tokens.md"), "plain words\n")
+        s.settings_copy(self.dirs["claude"], self.dest)
+        for f in self.files():
+            self.assertFalse(any(w in f for w in ("password", "secret", "credential", "token")), f)
+
+    def test_secrets_never_survive_in_a_note(self):
+        v = self.secret
+        block = "-----BEGIN " + "PRIVATE " + "KEY-----"
+        cases = ["token:\n  %s\n" % v, "password = %s" % v, "x\r\napi_key: %s\r\ny\r\n" % v,
+                 "see https://dana:%s@example.com/x\n" % v, "https://example.com/?key=%s\n" % v,
+                 "KESTREL_AUTH=%s KESTREL_KEY=%s\n" % (v, v), "%s\n%s\n" % (block, v)]
+        for n, text in enumerate(cases):
+            self.note("n%d.md" % n, "before\n" + text)
+        s.settings_copy(self.dirs["claude"], self.dest)
+        for n in range(len(cases)):
+            got = self.copied_note("n%d.md" % n)
+            if n == len(cases) - 1:
+                self.assertIsNone(got)
+            else:
+                self.assertIn("before\n", got)
+                self.assertNotIn(v, got, cases[n].replace(v, "<v>"))
+
     def test_names_that_look_secret(self):
         for name in (".credentials.json", "github-token.txt", "Client_Secret.json", ".env", ".env.local", "x.pem",
                      "id_ed25519", "auth.json", "oauth-client.json"):
@@ -301,13 +353,14 @@ class SettingsCopy(Home):
 
     def test_a_text_file_holding_a_secret_is_skipped_by_name(self):
         v = fake_secret()
-        write(os.path.join(self.dirs["claude"], "skills", "notes", "setup.md"), "use " + v + " to sign in\n")
+        write(os.path.join(self.dirs["claude"], "skills", "notes", "setup.txt"), "use " + v + " to sign in\n")
         write(os.path.join(self.dirs["claude"], "projects", "-dana-Brief", "memory", "db.md"),
               "db at postgres://" + "app:" + v + "@db.example.com/x\n")
         copied, skipped, names = s.settings_copy(self.dirs["claude"], self.dest)
-        self.assertIn(os.path.join("skills", "notes", "setup.md"), names)
-        self.assertIn(os.path.join("projects", "-dana-Brief", "memory", "db.md"), names)
-        self.assertNotIn("skills/notes/setup.md", self.files())
+        self.assertIn(os.path.join("skills", "notes", "setup.txt"), names)
+        self.assertIn("1 line of " + os.path.join("projects", "-dana-Brief", "memory", "db.md"), names)
+        self.assertNotIn("skills/notes/setup.txt", self.files())
+        self.assertNotIn(v, self.copied_note("db.md"))
         self.assertIn("skills/notes/SKILL.md", self.files())
         for n in names:
             self.assertNotIn(v, n)

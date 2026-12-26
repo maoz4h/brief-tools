@@ -522,6 +522,12 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Not done: messages read before the update are not read again.
 - Security review (the diff read by hand): no findings.
 
+## 2026-12-25 · safety-net 1.1.5: notes left out of the settings copy (branch safety-net-keep-notes)
+- Found by comparing the settings copy with a private copy of the same files that is checked by gitleaks: 10 memory notes were missing. Eight had a line shaped like `NAME_KEY=value`, two were named after a cookie or a token.
+- Decision: hide the line, keep the note, for every `.md` file. Other text files (scripts, .txt) are still left out whole: a script with a hidden line would be broken.
+- Decision: the name rule is looser only for `.md` files directly in a project's memory folder, and only for token, cookie and oauth. A plain-words password in such a note, with no "password:" before it, is not recognized. It was not recognized before either in a note with another name.
+- The nightly job runs its own copy of the script, so an update reaches it only after setup refreshes it.
+
 ## 2026-12-25: hq 1.6.0, Chat notes
 - The script reads the app's own chat files, whose format isn't documented. It relies on `origin.kind == "human"` to know what the person typed; an entry with no origin is marked `unconfirmed`, never `person`. If the app changes the format, the safe failure is that nothing is printed: check it after big app updates.
 - It keeps a position in each file, not a time, because entries aren't always in time order. A chat started by a schedule is left out whole.
