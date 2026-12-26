@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- hq 1.7.0: a new option, off until you turn it on: `Phone widget`. Your open questions on an Android phone's Home screen, the same list as the Brief strip, updated every hour while your computer is awake. Read only: you answer in the chat. The widget is made in your own Claude account, private to you, and HQ stops updating it if it's ever shared.
 - safety-net 1.1.5: the copy of your Claude settings in the backup no longer leaves out a whole note because one line looks like a secret. Only that line is hidden. Memory notes about tokens or cookies are kept too, with the same check.
 - hq 1.6.0: a new option, off until you turn it on: `Chat notes`. Every hour, decisions, lists, drafts and open questions from the chats in your Brief folder that your Brief doesn't have yet are written into it, so clearing a chat loses nothing. Only what you typed counts as your decision; keys and passwords are hidden first.
 - Brief plugin 0.16.0: a new option, off until you turn it on: `Merge sure proposals`. When every change in brief-learn's pull request is a plain fact Morning checked against its source, it merges without asking and Morning says so in one line. A script checks the exact change first: a decision, a priority, money, a contact detail, a guess, a question, or any file outside your Brief's facts makes the whole pull request wait for your answer. Turn it on with `/brief:setup`; needs `Proposals in Morning`.

@@ -11,3 +11,4 @@ description: Turn HQ off - stops its hourly run and removes it from your Brief's
    - `~/.local/state/brief-hq/`
    - the Telegram items in my keychain, if I made them: `security delete-generic-password -s brief-hq-telegram-token` and the same with `brief-hq-telegram-chat`
 4. The Brief plugin's open-questions strip stays as it is, without HQ's hourly items; it has its own off. Other tools keep their heartbeat files. If I install HQ again, they are checked again with no edit.
+5. If `config/hq.md` has a `Phone widget:` id: nothing updates the widget any more, and after 12 hours it says how old its list is. Tell me I can take it off my Home screen, and offer to delete its page in my Claude account; delete it only on my own yes.

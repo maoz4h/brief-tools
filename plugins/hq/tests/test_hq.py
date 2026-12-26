@@ -832,3 +832,10 @@ class OpenQuestionsLine(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_phone_widget_is_off_or_an_id(self):
+        base = read("format-1.md").replace("## Local steps", "%s\n\n## Local steps", 1)
+        for good in ("off", "0a1b2c3d-1111-2222-3333-0123456789ab"):
+            self.assertEqual([p for p in hq.check(base % ("- Phone widget: " + good)) if "Phone" in p], [], good)
+        for bad in ("on", "0a1b2c3d", "https://claude.ai/x", "0a1b2c3d-1111-2222-3333-0123456789ab; rm"):
+            self.assertTrue(any("Phone widget" in p for p in hq.check(base % ("- Phone widget: " + bad))), bad)

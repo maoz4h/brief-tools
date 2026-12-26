@@ -13,6 +13,7 @@ The hourly heartbeat of your Brief. It keeps your work moving and says nothing w
 - **Notes and changes** (optional): a note you sent your bot that needs a decision is quoted back to you, and everything HQ changed gets a line in a file of your Brief.
 - **Nothing left only in a chat** (optional): every hour, decisions, lists and drafts from the chats in your Brief folder that your Brief doesn't have yet are written into it. Read on your computer; keys and passwords are hidden first.
 - **Your merges and waiting sessions in the Brief strip** (optional, with the Brief plugin's Open questions strip on): every hour HQ adds what's waiting on you there: your own pull requests ready to merge, sessions waiting on you, Morning's unanswered cards and its own questions. For your own GitHub user it also lists other people's pull requests in your repos, and yours that no checks ran on: the question says so and offers "Look at it", never a merge.
+- **The strip on your phone** (optional, Android, with the Brief plugin's Open questions strip on): a Home screen widget with the same questions in the same words, updated every hour while your computer is awake. You read it there and answer in the chat. It lives in your own Claude account, private to you, and HQ stops updating it if it's ever shared.
 - **Your own steps,** hourly, daily or on given days, in `config/hq.md`.
 - **Your phone rings only for gates** (optional): a Telegram bot you make yourself, its token kept in your own keychain.
 

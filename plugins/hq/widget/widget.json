@@ -1,0 +1,33 @@
+{
+ "harness": "2.0",
+ "platform": "android",
+ "name": "Open Questions",
+ "prompt": "A widget that shows my open questions, the same list as the strip above the message box on my computer. A tap on a question shows all of it.",
+ "look": {
+  "level": 2,
+  "style": "Desktop strip",
+  "idea": "What waits for my answer, oldest first",
+  "hero": "The count of open questions",
+  "archetype": "color-coded list",
+  "palette": "black and yellow",
+  "type": "Bold count, SemiBold questions, soft answers",
+  "manner": true
+ },
+ "hosts": [
+  "github.com"
+ ],
+ "connector": null,
+ "feed": true,
+ "updates": [
+  {
+   "kind": "chat",
+   "origin": "asked",
+   "words": "the same list as the strip"
+  },
+  {
+   "kind": "clock",
+   "origin": "inferred",
+   "every": 60
+  }
+ ]
+}

@@ -538,3 +538,12 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - The settings are read from the main branch's commit, so a pull request can't turn the option on for itself. Only edits to CONTEXT.md, tools.md and existing project files can pass; actions.md and me.md always ask (new actions are priorities, and me.md is about the person).
 - Merged facts are logged as ordinary `auto` lines, so quality's `Auto facts` samples them with no change there.
 - The word lists are English and Hebrew. In another language the gate catches less (files, sections, symbols, numbers and the guard still count), so Morning's own sorting carries more.
+
+## 2026-12-26: hq 1.7.0, Phone widget
+- The widget started as the owner's private one and was fixed there from photos of a real phone: rows in Hebrew or Arabic read from the right, answers go under a question that doesn't share a line with them, and a short list gets larger type.
+- Decision: read only. A widget can't open a chat on claude.ai, copy to the clipboard or send an answer to a chat.
+- Decision: the first version is published with an empty list (`phone_widget.py start`), so no real question goes through the widget checker or its preview pictures. The list follows as `data.json` alone.
+- Decision: HQ checks before each upload that the page is still private, and stops when it isn't. Context lines are never sent.
+- Known limit: a question near 140 characters is cut in the smallest size (130x160 dp). Checked with lists of 0, 2, 5, 12 and 30 questions with `check.mjs` of the android-widget-builder skill; it isn't part of this repo, so CI doesn't run it. Run it after any change in `widget/widget.js`.
+- Not tried yet: the setup steps on another person's account.
+- Security review (the diff read by hand): no findings. The widget's id must be an id, links are only GitHub pull requests, the script never uses the network, and the only file sent is its own.

@@ -2,6 +2,10 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-26 (1.7.0)
+A new option, off until you turn it on: your open questions on your Android phone's Home screen.
+- hq 1.7.0. `Phone widget` (`/hq:setup`). The same questions as the Brief strip, in the same words, with how long each has waited. A tap shows the whole question or opens its pull request; you answer in the chat. HQ's hourly run updates it while your computer is awake, and the widget says so when its list is over 12 hours old. Setup makes the widget in your own Claude account, private to you. Only the questions, their short answers and pull request links are sent, never their context lines, and keys and passwords it recognizes are hidden. Questions in Hebrew or Arabic read from the right.
+
 ## 2026-12-25 (1.6.0)
 A new option, off until you turn it on: HQ can file what you decided in a chat and never wrote down.
 - hq 1.6.0. `Chat notes: on` (`/hq:setup`). Every hour HQ reads what was written in the chats of your Brief folder since the last check and writes the decisions, lists, drafts and open questions your Brief is missing. Only what you typed counts as your decision. Scheduled runs, tool output and terminal commands are left out, and keys and passwords are hidden before anything is read. Each change is a commit in your Brief.

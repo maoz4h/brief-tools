@@ -33,7 +33,8 @@
     "promises.md (only with Promised updates: who was promised what, and whether it was sent)",
     "email drafts (only with Promised updates: one draft in the promised thread; never sent)",
     "the Changes log file, when one is named",
-    "projects/*.md and queue.md (only with Chat notes: decisions, lists and drafts from the person's own chats that the Brief didn't have)"
+    "projects/*.md and queue.md (only with Chat notes: decisions, lists and drafts from the person's own chats that the Brief didn't have)",
+    "the person's own private widget on claude.ai (only with Phone widget: the open questions, their short answers and pull request links, never their context lines)"
   ],
   "morning": "sections/morning.md",
   "heartbeat": "none",
@@ -181,6 +182,20 @@
       "default": "off",
       "value": "on",
       "since": "1.6.0"
+    },
+    {
+      "name": "Phone widget",
+      "does": "The open-questions strip on an Android phone's Home screen: the same questions, in the same words, updated by HQ's hourly run. Read only: a tap shows the whole question or opens its pull request; you answer in the chat. Setup makes the widget in your own Claude account, private to you.",
+      "fits": "they use the Brief strip, have an Android phone, and miss questions while away from the computer",
+      "needs": [
+        "desktop",
+        "plugin:brief"
+      ],
+      "setting": "Phone widget",
+      "default": "off",
+      "off": "off",
+      "how": "say \"/hq:setup\" and turn on Phone widget; it makes the widget and shows you how to put it on your Home screen.",
+      "since": "1.7.0"
     }
   ],
   "settings": [
