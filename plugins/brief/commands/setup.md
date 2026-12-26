@@ -32,7 +32,7 @@ Show each in one line with its current value. Ask only about a value that is `as
    - `Learn signals only` and `Learn skip` (repo names, comma separated, or `none`): if a repo it would read holds private data (a viewing list, your children's groups, family details), ask: "Should brief-learn skip <repo>, or read it only for run facts (a run happened, a pull request merged), never its content? skip, signals or read".
    - `Push log` (a file in your Brief, or `none`): if your Brief has a file where your main chat logs what it built (Morning's `Push log` setting names one), confirm it: "brief-learn checks your Brief says each line in <file>." Otherwise `none`, not asked.
 
-8. **In Morning**, only with the morning plugin, one question: "Should Morning also show brief-learn's proposals so you answer them there, and once a week the Brief lines that got old? both, proposals, review, or none". Write `Proposals in Morning: on` and `Weekly review: on` for what I pick, and no line for the rest.
+8. **In Morning**, only with the morning plugin, one question: "Should Morning also show brief-learn's proposals so you answer them there, and once a week the Brief lines that got old? both, proposals, review, or none". Write `Proposals in Morning: on` and `Weekly review: on` for what I pick, and no line for the rest. When I pick proposals, ask one more: "When every change in it is a plain fact Morning checked itself, should it merge without asking? Decisions, money, people's details and anything unsure still wait for you. yes or no". Yes: `Merge sure proposals: on`; no: no line.
 
 ## 4. Write it
 

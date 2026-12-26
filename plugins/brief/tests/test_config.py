@@ -90,6 +90,10 @@ class SavedFormats(unittest.TestCase):
         self.assertNotIn("Proposals in Morning", out)
         self.assertEqual(config.check(out), [])
         self.assertEqual(len(config.check(out.replace("review: on", "review: monthly"))), 1)
+        sure = out.replace("- Weekly review: on\n", "- Weekly review: on\n- Merge sure proposals: on\n")
+        self.assertEqual(config.check(sure), [])
+        self.assertIn("- Merge sure proposals: on\n", config.upgrade(sure, TODAY))
+        self.assertEqual(len(config.check(sure.replace("proposals: on", "proposals: always"))), 1)
 
     def test_missing_file_gets_defaults(self):
         out = config.upgrade("", TODAY)
