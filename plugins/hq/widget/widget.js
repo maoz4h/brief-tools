@@ -13,6 +13,9 @@ const LINK = "https://github.com/";
 const isRtl = t => (t.match(/[\u0590-\u06FF]/g) ?? []).length > (t.match(/[A-Za-z]/g) ?? []).length;
 const turn = (t, node) => (isRtl(t) ? CompositionLocalProvider(LocalLayoutDirection.provides(LayoutDirection.Rtl), node) : node);
 
+// How many lines a text takes when its words wrap at so many letters.
+const wraps = (t, most) => { let n = 1, at = 0; for (const w of t.split(" ")) { if (at && at + 1 + w.length > most) { n++; at = 0; } at += (at ? 1 : 0) + w.length; while (at > most) { n++; at -= most; } } return n; };
+
 widget = {
   initialState: { at: 0, items: [], open: "", line: "" }, refreshMinutes: 60,
   // HQ publishes data.json when the list of open questions changes. Each level is tested and cut.
@@ -38,28 +41,28 @@ widget = {
         say(title, hz, FontWeight.Bold, K.ink, M.weight(1)), inTop ? say(old, 13, FontWeight.SemiBold, K.accent) : null), old && !inTop ? say(old, 13, FontWeight.SemiBold, K.accent) : null);
     // The two marks keep "8 h" in this order inside a Hebrew line.
     const age = x => { const t = Date.parse(x.since); if (isNaN(t)) return ""; const h = Math.max(0, Math.floor(ctx.now / HOUR) - Math.floor(t / HOUR)); return "\u00A0·\u00A0\u2066" + (h < 1 ? "new" : h < 24 ? h + "\u00A0h" : Math.floor(h / 24) + "\u00A0d") + "\u2069"; };
-    const isOpen = x => !x.url && s.open === x.q, line = (i, x) => (i + 1) + ". " + x.q + age(x), HINT = "Answer in the Brief chat";
+    const isOpen = x => !x.url && s.open === x.q, line = (i, x) => (isRtl(x.q) ? "\u200F" : "\u200E") + (i + 1) + ". " + x.q + age(x), HINT = "Answer in the Brief chat";
     const HEAD = (flat ? 12 : E) + (low ? 4 : 8) + 24 * fs + (old && !inTop ? 18 * fs : 0) + 8, listH = H - HEAD, sum = a => a.reduce((x, y) => x + y, 0);
     // Answers stand beside a question only when both fit on one line. Else they go on their own line under it, and the question gets the whole width.
     const measure = z => {
       const lh = z * 1.35 * fs, noteW = x => Math.round(x.note.length * 0.56 * z * fs) + 4, beside = x => side && x.note !== "" && noteW(x) <= room * 0.42 && !isOpen(x) && line(s.items.indexOf(x), x).length * 0.57 * z * fs + noteW(x) + 12 <= room;
       const ansW = Math.max(0, ...s.items.filter(beside).map(noteW)), noteLines = x => Math.min(3, Math.ceil(noteW(x) / (room * 0.92))), tw = x => room - (beside(x) ? ansW + 12 : 0);
-      const need = x => Math.ceil(line(s.items.indexOf(x), x).length * 0.57 * z * fs / tw(x)) + (tw(x) < 230 ? 1 : 0);
+      const need = x => wraps(line(s.items.indexOf(x), x), Math.max(4, Math.floor(tw(x) / (0.57 * z * fs))));
       // The question comes first: its answers show under it only where all of it fits as well.
       const under = x => { const h = lh * noteLines(x) + 4; return x.note && !beside(x) && (side || !low) && 20 + lh * need(x) + h <= listH ? h : 0; };
       const hint = x => { const h = 4 + lh * Math.ceil(HINT.length * 0.57 * z * fs / tw(x)); return isOpen(x) && !low && 20 + lh * need(x) + h <= listH ? h : 0; }, extra = x => hint(x) || under(x);
       const lines = x => Math.min(12, Math.max(1, Math.floor((listH - 20 - extra(x)) / lh)), need(x));
       const ph = s.items.map(x => Math.max(34, 12 + extra(x) + lh * lines(x))); // no row lower than a finger needs
-      return { z, beside, ansW, under, hint, ph, all: sum(ph) };
+      let k = 0, used = 0; while (k < n && used + ph[k] <= listH) used += ph[k++];
+      return { z, beside, ansW, under, hint, ph, k, all: sum(ph) };
     };
-    const sizes = side && H >= 280 ? [17, 15, ...(W < 330 ? [13] : [])] : low ? [13, 11, 10] : [13], m = sizes.map(measure).find(x => x.all <= listH) ?? measure(sizes[sizes.length - 1]), { z, beside, ansW, under, hint } = m;
-    // A short list keeps its rows together at the top, with a little more air. Only a list that scrolls is stretched, to end on a whole row.
-    const air = n && m.all < listH ? Math.min(12, (listH - m.all) / n) : 0, ph = m.ph.map(h => h + air);
-    let k = 1; while (k < n && sum(ph.slice(0, k + 1)) <= listH) k++;
+    const sizes = side && H >= 280 ? [17, 15, 13] : low ? [13, 11, 10] : [13, 12], all = sizes.map(measure), m = all.find(x => x.k >= n) ?? all.reduce((a, b) => (b.k > a.k ? b : a)), { z, beside, ansW, under, hint } = m;
+    // The rows stand together at the top, with a little air. The room that is left goes under the last row in view, so a list that scrolls ends on a whole row.
+    const k = Math.max(1, m.k), left = Math.max(0, listH - 8 - sum(m.ph.slice(0, k))), air = n ? Math.min(12, left / k) : 0, ph = m.ph.map((h, i) => h + air + (i === k - 1 && k < n ? left - air * k : 0));
     const share = k >= n ? Math.max(1, listH - 8, sum(ph)) : Math.max(1, sum(ph.slice(0, k)));
-    const row = (i, x) => turn(x.q, Row(M.fillMaxWidth().fillParentMaxHeight(Math.min(1, ph[i] / share)).clickable(x.url ? openUrl(x.url) : action("show", { q: x.q })), { verticalAlignment: Alignment.CenterVertically, horizontalArrangement: Arrangement.spacedBy(12) },
-      Column(M.weight(1), { verticalArrangement: Arrangement.spacedBy(4) }, say(line(i, x), z, FontWeight.Medium, K.ink, M, { maxLines: 12 }), hint(x) ? say(HINT, z, FontWeight.Normal, K.accent, M, { maxLines: 3 }) : under(x) ? say(x.note, z, FontWeight.Normal, K.soft, M, { maxLines: 3 }) : null),
-      beside(x) ? say(x.note, z, FontWeight.Normal, K.soft, M.width(ansW), { textAlign: TextAlign.End }) : null));
+    const row = (i, x) => turn(x.q, Row(M.fillMaxWidth().fillParentMaxHeight(Math.min(1, ph[i] / share)).clickable(x.url ? openUrl(x.url) : action("show", { q: x.q })), { verticalAlignment: Alignment.Top, horizontalArrangement: Arrangement.spacedBy(12) },
+      Column(M.weight(1).padding({ top: 6 }), { verticalArrangement: Arrangement.spacedBy(4) }, say(line(i, x), z, FontWeight.Medium, K.ink, M, { maxLines: 12 }), hint(x) ? say(HINT, z, FontWeight.Normal, K.accent, M, { maxLines: 3 }) : under(x) ? say(x.note, z, FontWeight.Normal, K.soft, M, { maxLines: 3 }) : null),
+      beside(x) ? say(x.note, z, FontWeight.Normal, K.soft, M.padding({ top: 6 }).width(ansW), { textAlign: TextAlign.End }) : null));
     // The funny line shows whole or not at all: first the icon gives way, then a short line stands in.
     const need = Math.ceil(s.line.length * 0.6 * 15 * fs / (room - 24)) + 1, low2 = flat ? 12 : E, pad = flat ? 2 : 8, free = H - HEAD - low2 - 2 * pad, lineH = 15 * 1.35 * fs, joke = s.at && s.line && need * lineH <= free ? s.line : "", icon = (joke ? need * lineH : 18 * fs) + (flat ? 28 : 44) <= free;
     const list = n ? LazyColumn(M.weight(1).fillMaxWidth().padding({ horizontal: E }).padding({ bottom: 8 }), itemsIndexed(s.items, { key: (i, x) => x.id }, row))

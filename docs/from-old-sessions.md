@@ -547,3 +547,5 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Known limit: a question near 140 characters is cut in the smallest size (130x160 dp). Checked with lists of 0, 2, 5, 12 and 30 questions with `check.mjs` of the android-widget-builder skill; it isn't part of this repo, so CI doesn't run it. Run it after any change in `widget/widget.js`.
 - Not tried yet: the setup steps on another person's account.
 - Security review (the diff read by hand): no findings. The widget's id must be an id, links are only GitHub pull requests, the script never uses the network, and the only file sent is its own.
+- Decision: rows stay together at the top and spare room goes under the last row in view. Stretching every row to end on a whole one left big gaps and showed one question of three in the small size (seen only when mixed Hebrew and English lists were drawn in every size: the checker passed it). Look at the pictures, not only at the checker's result.
+- The type size is the largest one that shows the most questions.
