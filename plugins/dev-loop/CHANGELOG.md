@@ -2,6 +2,10 @@
 
 Newest first. The first line under each date is what Morning shows after an update, so keep it to one plain sentence.
 
+## 2026-12-26 (0.2.2)
+With hq, you now hear when your pushes are still scanned by an older version of dev-loop after an update.
+- The hooks run a copy of the scan script. If the copy is gone, every push stops, and you hear that too. Say "refresh the leak scan" in `/dev-loop:setup`.
+
 ## 2026-12-23 (0.2.1)
 Setup says how to get Homebrew when a new Mac doesn't have it.
 

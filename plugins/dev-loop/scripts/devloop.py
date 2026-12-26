@@ -9,6 +9,9 @@ their Brief; this script carries none.
   devloop.py hook-install <checkout> --brief <B>    install that hook in a checkout (keeps a copy of this script in
                                                     ~/.local/share/dev-loop, so plugin updates don't break the hook)
   devloop.py hook-check <checkout>                  is the hook there?
+  devloop.py copy-check --brief <B>                 is that copy the installed plugin's script? OK, OLD, MISSING, or
+                                                    OFF when `Scan repos` is empty. Changes nothing
+  devloop.py copy-refresh                           put this script in place of that copy; touches no hook and no repo
   devloop.py check-config --brief <B>               is config/dev-loop.md readable?
 
 What counts as a hit:
@@ -336,6 +339,14 @@ def hook_path(checkout):
     return p if os.path.isabs(p) else os.path.join(checkout, p)
 
 
+def put_copy():
+    """The hooks run this copy. Written beside it first, so a push in the same moment never reads half a file."""
+    copy = os.path.expanduser(HOME_COPY)
+    os.makedirs(os.path.dirname(copy), exist_ok=True)
+    shutil.copyfile(os.path.abspath(__file__), copy + ".new")
+    os.replace(copy + ".new", copy)
+
+
 def cmd_hook_install(a):
     brief = os.path.abspath(a.brief)
     if any(ch in brief for ch in '"$`\\\n'):
@@ -345,9 +356,7 @@ def cmd_hook_install(a):
     hook = hook_path(a.checkout)
     if os.path.exists(hook) and HOOK_MARK not in read(hook):
         raise Problem(f"{hook} is someone else's pre-push hook; nothing changed. Add the dev-loop line to it by hand")
-    copy = os.path.expanduser(HOME_COPY)
-    os.makedirs(os.path.dirname(copy), exist_ok=True)
-    shutil.copyfile(os.path.abspath(__file__), copy)
+    put_copy()
     os.makedirs(os.path.dirname(hook), exist_ok=True)
     with open(hook, "w", encoding="utf-8") as f:
         f.write(f'#!/bin/sh\n{HOOK_MARK} (installed by /dev-loop:setup; remove this file to turn it off)\n'
@@ -362,6 +371,26 @@ def cmd_hook_check(a):
     ok = os.path.exists(hook) and HOOK_MARK in read(hook)
     print("hook: on" if ok else "hook: missing")
     return 0 if ok else 1
+
+
+def cmd_copy_check(a):
+    """An update of the plugin doesn't reach the copy the hooks run, and a missing copy stops every push."""
+    if not listed(read_config(a.brief).get("scan repos")):
+        print("OFF")
+        return 0
+    copy = os.path.expanduser(HOME_COPY)
+    try:
+        with open(copy, "rb") as f, open(os.path.abspath(__file__), "rb") as own:
+            print("OK" if f.read() == own.read() else "OLD")
+    except FileNotFoundError:
+        print("MISSING")
+    return 0
+
+
+def cmd_copy_refresh(a):
+    put_copy()
+    print("copy refreshed")
+    return 0
 
 
 def cmd_check_config(a):
@@ -384,11 +413,14 @@ def main(argv=None):
     s.add_argument("--brief", required=True)
     s = sub.add_parser("hook-install"); s.add_argument("checkout"); s.add_argument("--brief", required=True)
     s = sub.add_parser("hook-check"); s.add_argument("checkout")
+    s = sub.add_parser("copy-check"); s.add_argument("--brief", required=True)
+    sub.add_parser("copy-refresh")
     s = sub.add_parser("check-config"); s.add_argument("--brief", required=True)
     a = ap.parse_args(argv)
     try:
         return {"scan": cmd_scan, "pre-push": cmd_pre_push, "hook-install": cmd_hook_install,
-                "hook-check": cmd_hook_check, "check-config": cmd_check_config}[a.cmd](a)
+                "hook-check": cmd_hook_check, "copy-check": cmd_copy_check, "copy-refresh": cmd_copy_refresh,
+                "check-config": cmd_check_config}[a.cmd](a)
     except Problem as e:
         print(f"PROBLEM: {e}")
         return 2

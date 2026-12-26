@@ -11,6 +11,9 @@
         without --yes, lists what it would remove. Keeps the data folder, the log and the faces.
         Both install and uninstall replace or remove <data>/app only when it holds the .group-digest-app
         marker that install writes, so a folder of the person's own named app/ is never deleted.
+  schedule.py copy-check
+        do the night jobs run the scripts of the installed plugin? An update doesn't reach <data>/app by itself.
+        OK, OLD (install again), or OFF (no copy: no night job was installed). Changes nothing.
 
 Jobs (each "off" in the config skips it):
   Album run (HH:MM)     com.brief-tools.group-digest.albums     scripts/auto.py
@@ -143,6 +146,20 @@ def copy_app(data: Path) -> None:
     tmp.rename(app)
 
 
+def _code(folder: Path) -> dict[str, bytes]:
+    """Every file of the copied folders, by its path. What Python or Finder leave there doesn't count."""
+    return {str(p.relative_to(folder)): p.read_bytes() for part in ("scripts", "launchd")
+            for p in sorted((folder / part).rglob("*"))
+            if p.is_file() and "__pycache__" not in p.parts and p.name != ".DS_Store"}
+
+
+def copy_check(data: Path) -> str:
+    app = data / "app"
+    if not ours(app):
+        return "OFF"
+    return "OK" if _code(app) == _code(SOURCE) else "OLD"
+
+
 def load_cfg(path: str) -> dict:
     cfg = settings.parse_config(Path(path).expanduser().read_text("utf-8"))
     bad = settings.problems(cfg)
@@ -162,9 +179,13 @@ def main(argv=None) -> int:
     p = sub.add_parser("uninstall")
     p.add_argument("--yes", action="store_true")
     p.add_argument("--unload", action="store_true")
+    sub.add_parser("copy-check")
     a = ap.parse_args(argv)
     try:
         data = settings.data_folder()
+        if a.cmd == "copy-check":
+            print(copy_check(data))
+            return 0
         if a.cmd == "uninstall":
             if (data / "app").exists() and not ours(data / "app"):
                 raise settings.SettingsError(f"{data / 'app'} is not group-digest's copy of the scripts; "

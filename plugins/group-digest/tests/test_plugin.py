@@ -212,6 +212,36 @@ class Schedule(unittest.TestCase):
         cli("schedule.py", "uninstall", "--yes")
         self.assertFalse((settings.data_folder() / "app").exists())
 
+    def test_copy_check_sees_an_old_copy(self):
+        """An update of the plugin leaves the night jobs on the scripts copied at install."""
+        app = settings.data_folder() / "app"
+        app.parent.mkdir(parents=True, exist_ok=True)   # setup.sh makes it; no other test has to run first
+        self.assertEqual(cli("schedule.py", "copy-check"), (0, "OFF\n"))
+        cli("schedule.py", "install", "--config", self.cfgfile(), "--yes")
+        try:
+            self.assertEqual(cli("schedule.py", "copy-check"), (0, "OK\n"))
+            (app / "scripts" / "__pycache__").mkdir()
+            (app / "scripts" / "__pycache__" / "x.pyc").write_bytes(b"x")
+            self.assertEqual(cli("schedule.py", "copy-check"), (0, "OK\n"))   # what running it leaves behind
+            script = app / "launchd" / "run-whatsapp.sh"
+            before = script.read_text("utf-8")
+            script.write_text(before + "# old\n", "utf-8")
+            self.assertEqual(cli("schedule.py", "copy-check"), (0, "OLD\n"))
+            self.assertIn("# old", script.read_text("utf-8"))   # it only looks
+            script.write_text(before, "utf-8")
+            (app / "scripts" / "notices.py").unlink()
+            self.assertEqual(cli("schedule.py", "copy-check"), (0, "OLD\n"))
+            cli("schedule.py", "install", "--config", self.cfgfile(), "--yes")
+            self.assertEqual(cli("schedule.py", "copy-check"), (0, "OK\n"))
+        finally:
+            cli("schedule.py", "uninstall", "--yes")
+
+    def test_the_heartbeat_names_the_old_copy_and_installs_nothing(self):
+        text = (PLUGIN / "heartbeat.md").read_text("utf-8")
+        self.assertIn("schedule.py copy-check", text)
+        self.assertIn("Never install from here", text)
+        self.assertIn("refresh the night jobs", (PLUGIN / "commands/setup.md").read_text("utf-8"))
+
     def test_install_yes_copies_code_and_points_launchd_at_the_copy(self):
         code, out = cli("schedule.py", "install", "--config", self.cfgfile(), "--yes")
         self.assertEqual(code, 0, out)
