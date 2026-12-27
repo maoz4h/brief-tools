@@ -19,6 +19,13 @@
   hq.py last-run --state <file> [--config <config/hq.md>] [--now YYYY-MM-DDTHH:MM]
         prints "first" or "hours <n>" since the last run, plus " away" when that is more than the config's
         optional "Back online after" (default 120 minutes): the computer was off or asleep
+  hq.py gap-check due --config <config/hq.md> --state <file> [--anyway] [--now YYYY-MM-DDTHH:MM]
+        prints "since <time> now <time>" when the evening gap check is due: once a day, in the first run at or
+        after its time (the "Evening gap check" line; default 21:00), or in the last run of the day's Hours when
+        that comes first. "since" is the last check, at most 7 days back; no check yet: the start of today.
+        Not due, or off: prints nothing. --anyway: the person asked for it now
+  hq.py gap-check done --state <file> --now <the "now" that due printed>
+        records the check, so the next one starts from there
   hq.py done --state <file> [--now YYYY-MM-DDTHH:MM]
         records this run's time
   hq.py queue <queue.md>
@@ -65,12 +72,14 @@ REQUIRED = ["Hours", "Repos", "Meetings", "Coaching", "Meeting prep", "Notify"]
 ON_OFF = ["Meetings", "Coaching", "Meeting prep"]
 # Lines a config may leave out: a missing one means off.
 OPTIONAL = ["Skip heartbeats", "Back online after", "Promised updates", "Meetings today", "Sessions to archive",
-            "Notes inbox", "Changes log", "Open questions", "Chat notes"]
+            "Notes inbox", "Changes log", "Open questions", "Chat notes", "Evening gap check"]
 OPTIONAL_ON_OFF = ["Promised updates", "Meetings today", "Sessions to archive", "Chat notes"]
 DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 QUEUE = ["Proposed", "Approved", "In progress", "Stuck", "Done"]
 ALERT_HOURS = 6
 AWAY_MINUTES = 120
+GAP_CHECK_AFTER = 21 * 60
+GAP_CHECK_DAYS = 7
 PLUGIN_NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
 CHECK_DATE = re.compile(r"\bcheck\s+(?:on\s+)?(\d{4}-\d{2}-\d{2})\b", re.I)
 SELF = "hq"
@@ -201,6 +210,8 @@ def check(text):
         for name in [p.strip() for p in oq.split(",") if p.strip()]:
             if not re.fullmatch(r"[A-Za-z0-9-]{1,39}", name):
                 problems.append("Open questions must be on, off, or GitHub owners: '%s' is not one" % name)
+    if gap_check_after(text) == "bad":
+        problems.append("Evening gap check must be off, on, or on HH:MM")
     if field(text, "Back online after") is not None and away_minutes(text) is None:
         problems.append("Back online after must be <minutes> minutes, from 60 to 1440")
     if not re.search(r"^## Local steps\s*$", text or "", re.M):
@@ -340,6 +351,40 @@ def away_minutes(text):
     if not m or not 60 <= int(m.group(1)) <= 1440:
         return None
     return int(m.group(1))
+
+
+def gap_check_after(text):
+    """Minutes after midnight from '- Evening gap check: on 20:30' ('on' alone: 21:00); None when off or missing,
+    "bad" when unreadable."""
+    raw = (field(text, "Evening gap check") or "off").lower()
+    if raw in ("off", "on"):
+        return GAP_CHECK_AFTER if raw == "on" else None
+    m = re.fullmatch(r"on\s+(?:after\s+)?(\d{1,2}:\d{2})", raw)
+    after = _hhmm(m.group(1)) if m else None
+    return "bad" if after is None else after
+
+
+def gap_check_due(text, state_text, now, anyway=False):
+    """The moment to check from, or None when the evening gap check isn't due in this run. A check the person asked
+    for earlier in the day doesn't replace the evening's."""
+    try:
+        last = dt.datetime.fromisoformat((state_text or "").strip()).replace(tzinfo=None)
+    except ValueError:
+        last = None
+    if last and last > now:
+        last = None  # a wrong clock must not silence it for good
+    if not anyway:
+        after, h = gap_check_after(text), hours(text)
+        if after in (None, "bad"):
+            return None
+        if h:
+            after = min(after, h[1] // 60 * 60)  # the last run may start any minute of that hour
+        at = now.replace(hour=after // 60, minute=after % 60, second=0, microsecond=0)
+        if now < at or (last and last >= at):
+            return None
+    if last is None:
+        return now.replace(hour=0, minute=0, second=0, microsecond=0)
+    return max(last, now - dt.timedelta(days=GAP_CHECK_DAYS))
 
 
 def stuck_due(text, today):
@@ -836,6 +881,14 @@ def main(argv):
             print("first")
         else:
             print("hours %.1f%s" % (h, " away" if h * 60 > (limit or AWAY_MINUTES) else ""))
+        return 0
+    if cmd == "gap-check" and argv[2:3] == ["due"] and state and _opt(argv, "--config"):
+        since = gap_check_due(_read(_opt(argv, "--config")), _read(state), now, "--anyway" in argv)
+        if since:
+            print("since %s now %s" % (since.isoformat(timespec="minutes"), now.isoformat(timespec="minutes")))
+        return 0
+    if cmd == "gap-check" and argv[2:3] == ["done"] and state and _opt(argv, "--now"):
+        _write(state, now.isoformat(timespec="minutes") + "\n")
         return 0
     if cmd == "done" and state:
         _write(state, now.isoformat(timespec="minutes") + "\n")

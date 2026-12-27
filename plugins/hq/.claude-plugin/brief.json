@@ -20,7 +20,9 @@
     "calendar events in the next 2 hours (optional)",
     "sent mail (optional, only with Promised updates)",
     "the Notes inbox folder in the Brief inbox repo (optional)",
-    "this computer's own Claude chat files for chats in the Brief folder (only with Chat notes; what was written, never tool output)"
+    "this computer's own Claude chat files for chats in the Brief folder (only with Chat notes; what was written, never tool output)",
+    "sent mail, answers from people your Brief names, and today's meetings (optional, only with Evening gap check)",
+    "the Brief's own git history and log files (only with Evening gap check)"
   ],
   "writes": [
     "queue.md (items move only on the person's typed yes, or when a session reports done or stuck)",
@@ -33,7 +35,8 @@
     "promises.md (only with Promised updates: who was promised what, and whether it was sent)",
     "email drafts (only with Promised updates: one draft in the promised thread; never sent)",
     "the Changes log file, when one is named",
-    "projects/*.md and queue.md (only with Chat notes: decisions, lists and drafts from the person's own chats that the Brief didn't have)"
+    "projects/*.md and queue.md (only with Chat notes: decisions, lists and drafts from the person's own chats that the Brief didn't have)",
+    "CONTEXT.md, me.md, projects/*.md, queue.md (questions only) and a project's material folder (only with Evening gap check: what the day's sources say and the Brief didn't have)"
   ],
   "morning": "sections/morning.md",
   "heartbeat": "none",
@@ -181,6 +184,16 @@
       "default": "off",
       "value": "on",
       "since": "1.6.0"
+    },
+    {
+      "name": "Evening gap check",
+      "does": "Once each evening, compares your day (queue, logs, and sent mail and meetings when connected) with your Brief and fills what is missing. It never guesses, and asks when sources disagree.",
+      "fits": "a fact they mentioned today is in one Brief file and missing or old in another",
+      "needs": [],
+      "setting": "Evening gap check",
+      "default": "off",
+      "value": "on",
+      "since": "1.7.0"
     }
   ],
   "settings": [
