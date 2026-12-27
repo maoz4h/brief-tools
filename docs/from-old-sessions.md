@@ -538,3 +538,12 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - The settings are read from the main branch's commit, so a pull request can't turn the option on for itself. Only edits to CONTEXT.md, tools.md and existing project files can pass; actions.md and me.md always ask (new actions are priorities, and me.md is about the person).
 - Merged facts are logged as ordinary `auto` lines, so quality's `Auto facts` samples them with no change there.
 - The word lists are English and Hebrew. In another language the gate catches less (files, sections, symbols, numbers and the guard still count), so Morning's own sorting carries more.
+
+## 2026-12-27 · job-scout 0.7.3: the Steps check (branch claude/job-scout-steps-gate-af51e7)
+- Cause, from two cloud run logs: the run never tried the missing searches. It sent one batch of web searches after collect.py, then wrote the Steps line and committed in the same command. No error, limit or hidden condition stopped it, and nothing read the line back. Why the model picks that batch is a guess (RUN.md is long, and quiet days look finished).
+- The broken-source count was made by eye from the last 40 lines of seen.md; quick checks fill those lines, so fewer days fit and the number fell.
+- Decision: the check lives in `collect.py`, not in its own script. Daily routines download only RUN.md and collect.py by name, so a new file would never reach the routines people already have.
+- Decision: `not run (<reason>)` doesn't pass, because the reasons seen ("no new signals", "no budget") were not real ones. Only a count, or `failed: <what stopped it>`. After three checks the run commits anyway, so leads are never lost.
+- Limits: the check reads what the run wrote. It can't tell a real 0 from an invented one, and it can't see the commit message.
+- Open: a routine whose prompt says it writes only seen.md and leads.md contradicts posts and the recruiter radar. Each user fixes that in their own routine.
+- Open: a `Remote` line that says neither yes nor no counts as unclear, and `off` is accepted for it.
