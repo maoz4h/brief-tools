@@ -537,10 +537,14 @@ class WA:
 
     def _viewer_button(self, label: str):
         """The one visible button with exactly this label outside the chat list and the open chat
-        (WhatsApp's document viewer), else None."""
-        hits = [b for b in self.page.locator(f'[aria-label="{label}"]').all()
-                if b.is_visible() and not b.evaluate("e => { " + _UP + " return !!UP(e, '#main, #pane-side'); }")]
-        return hits[0] if len(hits) == 1 else None
+        (WhatsApp's document viewer), else None. One look, inside the page: the viewer can close
+        by itself, and a second question about a button that is gone waits 30 seconds and fails."""
+        return self.page.evaluate_handle("label => { " + _UP + """
+            const hits = [...document.querySelectorAll('[aria-label]')].filter(b => {
+              const r = b.getBoundingClientRect();
+              return b.getAttribute('aria-label') === label && r.width > 0 && r.height > 0
+                && getComputedStyle(b).visibility === 'visible' && !UP(b, '#main, #pane-side'); });
+            return hits.length === 1 ? hits[0] : null; }""", label).as_element()
 
     def save_pdf(self, row_id: str, title: str, dest_dir: Path, wait: float = 30) -> Path | None:
         """Download a PDF in one message of this chat. The message id and file name come from
@@ -621,9 +625,14 @@ class WA:
               if (c) return c; }
             return null; }""").as_element()
         if close is None:
+            if self._viewer_button("Download") is None:
+                return  # it closed by itself meanwhile
             raise ViewerStuck("the document viewer has no Close button")
         pause(0.5, 1)
-        close.click(timeout=10_000)
+        try:
+            close.click(timeout=10_000)
+        except Exception:  # noqa: BLE001  (it closed by itself, or can't be clicked: the check below tells)
+            pass
         for _ in range(20):
             if self._viewer_button("Download") is None:
                 return

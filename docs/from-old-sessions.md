@@ -570,3 +570,9 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Review (2026-12-27): one unresolved disagreement was asked every evening (now `seen`, state `gap-asked`), someone else's mail could replace a value everywhere (now only the person's own words can), and the log line was written after the push. Security review: no findings.
 - Limits: what is "missing" and "no longer true" is the model's judgment; only the timing and the lag list are code. A Brief on a host `gh` can't read counts as not private, so nothing is written there.
 - An unmerged local branch (`hq-phone-widget`) also calls itself 1.7.0; it needs the next number when it is rebased.
+
+## 2026-12-27: group-digest 1.6.2, the viewer that closes by itself (branch group-digest-viewer-closes)
+- One evening read failed with "Locator.evaluate: Timeout 30000ms", waiting for the Download button. `_viewer_button` asked twice about the same button (is it visible, where is it); when WhatsApp's PDF viewer closed between the two, the second question waited 30 seconds. It ran in save_pdf's `finally`, so the group's whole read was dropped. The test gives the same error on the old code.
+- Decision: one look inside the page instead of a shorter wait, so there is no gap to fall into. A click on Close that fails is judged by whether the viewer is gone: gone is fine, still open is `ViewerStuck`, which stops the night as before.
+- Why WhatsApp closed it isn't known.
+- Four tests in test_wa_run.py failed on main too: their messages had a fixed date that fell out of the reading window. They now use yesterday.
