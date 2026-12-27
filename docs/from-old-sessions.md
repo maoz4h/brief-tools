@@ -580,3 +580,9 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Open, not changed: in the Brief chat a press on another chat's question fills `<question> — <answer>` in the message box. Once sent, the question leaves the list although the chat that asked never hears the answer; only the house rule ("say which chat to answer it in") covers it.
 - `test_hook_news.sh` failed since 0.16.0 because it kept its own list of features; it now reads features.md.
 - Testing: `claude plugin test` has no disk, so real folders and worktrees were checked with a small probe plugin in `claude -p` with the API pointed at a dead address (no model call). Made-up homes under `/home` fail on a Mac: the engine takes them for network folders.
+
+## 2026-12-27: group-digest 1.6.2, the viewer that closes by itself (branch group-digest-viewer-closes)
+- One evening read failed with "Locator.evaluate: Timeout 30000ms", waiting for the Download button. `_viewer_button` asked twice about the same button (is it visible, where is it); when WhatsApp's PDF viewer closed between the two, the second question waited 30 seconds. It ran in save_pdf's `finally`, so the group's whole read was dropped. The test gives the same error on the old code.
+- Decision: one look inside the page instead of a shorter wait, so there is no gap to fall into. A click on Close that fails is judged by whether the viewer is gone: gone is fine, still open is `ViewerStuck`, which stops the night as before.
+- Why WhatsApp closed it isn't known.
+- Four tests in test_wa_run.py failed on main too: their messages had a fixed date that fell out of the reading window. They now use yesterday.

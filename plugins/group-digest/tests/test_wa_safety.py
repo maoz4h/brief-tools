@@ -363,6 +363,40 @@ class TestInBrowser(unittest.TestCase):
             wa.save_pdf("d1", "Weekly plan.pdf", Path(tempfile.mkdtemp()))
         self.assertEqual(self.page.evaluate("window.clicked"), ["Download"])   # never the chat's or the page's Close
 
+    GONE = "() => { const v = document.getElementById('viewer'); if (v) v.remove(); }"
+
+    def test_viewer_that_closes_while_it_is_looked_at_keeps_the_pdf(self):
+        """Seen 2026-12-27: the viewer closed by itself after the download, between two looks at its Download
+        button. The second look waited 30 seconds and the whole group's read was dropped."""
+        from unittest import mock
+        from playwright.sync_api import Locator
+        real = Locator.is_visible
+
+        def looked(loc, *a, **k):
+            seen = real(loc, *a, **k)
+            if self.page.evaluate("window.clicked.includes('Download')"):
+                self.page.evaluate(self.GONE)
+            return seen
+        wa = self.doc_page()
+        with mock.patch.object(Locator, "is_visible", looked):
+            f = wa.save_pdf("d1", "Weekly plan.pdf", Path(tempfile.mkdtemp()))
+        self.assertEqual(f.read_bytes(), b"%PDF-1.4 test")
+
+    def test_viewer_that_closes_before_the_click_on_close_keeps_the_pdf(self):
+        from unittest import mock
+        wa = self.doc_page()
+        with mock.patch.object(wa_browser, "pause", lambda lo=0, hi=0: self.page.evaluate(self.GONE) if hi == 1 else None):
+            f = wa.save_pdf("d1", "Weekly plan.pdf", Path(tempfile.mkdtemp()))
+        self.assertEqual(f.read_bytes(), b"%PDF-1.4 test")
+        self.assertEqual(self.page.evaluate("window.clicked"), ["Download"])   # no other Close was tried
+
+    def test_viewer_whose_close_does_nothing_is_stuck(self):
+        wa = self.doc_page()
+        self.page.evaluate("""() => document.getElementById('thumb').addEventListener('click', () => {
+            document.getElementById('viewer').remove = () => {}; })""")
+        with self.assertRaises(wa_browser.ViewerStuck):
+            wa.save_pdf("d1", "Weekly plan.pdf", Path(tempfile.mkdtemp()))
+
     # How WhatsApp Web draws a long message (checked on the live page 2026-12-24): the start of the text, then
     # a button inside the bubble. A very long one shows more in steps.
     def long_page(self, steps=1, testid="caption-read-more-button", works=True, moves=False):
