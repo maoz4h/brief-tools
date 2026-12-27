@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- group-digest 1.6.0: a new option, off until you turn it on: `Weekly plan: add`. The things to bring from a class's weekly plan go into your calendar without asking each week, for the evening before. It adds only when every day passes every check (dates, things from another day, things left out, a booklet's number, a reminder already there); one doubt and it adds nothing and asks. It reads the calendar back afterwards. Every other notice still asks.
 - safety-net 1.1.5: the copy of your Claude settings in the backup no longer leaves out a whole note because one line looks like a secret. Only that line is hidden. Memory notes about tokens or cookies are kept too, with the same check.
 - hq 1.6.0: a new option, off until you turn it on: `Chat notes`. Every hour, decisions, lists, drafts and open questions from the chats in your Brief folder that your Brief doesn't have yet are written into it, so clearing a chat loses nothing. Only what you typed counts as your decision; keys and passwords are hidden first.
 - Brief plugin 0.16.0: a new option, off until you turn it on: `Merge sure proposals`. When every change in brief-learn's pull request is a plain fact Morning checked against its source, it merges without asking and Morning says so in one line. A script checks the exact change first: a decision, a priority, money, a contact detail, a guess, a question, or any file outside your Brief's facts makes the whole pull request wait for your answer. Turn it on with `/brief:setup`; needs `Proposals in Morning`.
