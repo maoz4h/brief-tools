@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- hq 1.7.0: a new option, off until you turn it on: `Evening gap check`. Once each evening HQ compares your day with your Brief and fills what is missing: a fact that sits only in your queue, a project mail you sent, a line in CONTEXT.md older than its project's file. Works without any connector, never guesses, and asks when two sources disagree. Your Brief's repo must be private.
 - group-digest 1.6.1, dev-loop 0.2.2, inbox-zero 0.3.2: some parts run from a copy of their script, so an update can't break them: group-digest's night jobs, dev-loop's scan before a push, and inbox-zero's Brief copy. An update didn't reach that copy, and nothing said so. With hq, you now hear it once a day, with the words to say to refresh it. Nothing is refreshed by itself.
 - group-digest 1.6.0: a new option, off until you turn it on: `Weekly plan: add`. The things to bring from a class's weekly plan go into your calendar without asking each week, for the evening before. It adds only when every day passes every check (dates, things from another day, things left out, a booklet's number, a reminder already there); one doubt and it adds nothing and asks. It reads the calendar back afterwards. Every other notice still asks.
 - safety-net 1.1.5: the copy of your Claude settings in the backup no longer leaves out a whole note because one line looks like a secret. Only that line is hidden. Memory notes about tokens or cookies are kept too, with the same check.
