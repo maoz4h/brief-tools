@@ -546,3 +546,12 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: the child's name in the titles must match the config, or a name the person approved once for that class (`plan_names` in the Mac's config.json, written by `schedule-done --group`). So the first plan of a class asks.
 - Decision: the event's description is the plan's own text, escaped, written by the script and not by the model.
 - Known limits: the checks know Hebrew and English words for things to bring. A thing named with no "bring" word and that isn't a notebook, booklet or folder can be left out unnoticed. A plan that is itself wrong, or changed later in a message, isn't known here; a message's change is offered as an update, as before.
+
+## 2026-12-27 · job-scout 0.7.3: the Steps check (branch claude/job-scout-steps-gate-af51e7)
+- Cause, from two cloud run logs: the run never tried the missing searches. It sent one batch of web searches after collect.py, then wrote the Steps line and committed in the same command. No error, limit or hidden condition stopped it, and nothing read the line back. Why the model picks that batch is a guess (RUN.md is long, and quiet days look finished).
+- The broken-source count was made by eye from the last 40 lines of seen.md; quick checks fill those lines, so fewer days fit and the number fell.
+- Decision: the check lives in `collect.py`, not in its own script. Daily routines download only RUN.md and collect.py by name, so a new file would never reach the routines people already have.
+- Decision: `not run (<reason>)` doesn't pass, because the reasons seen ("no new signals", "no budget") were not real ones. Only a count, or `failed: <what stopped it>`. After three checks the run commits anyway, so leads are never lost.
+- Limits: the check reads what the run wrote. It can't tell a real 0 from an invented one, and it can't see the commit message.
+- Open: a routine whose prompt says it writes only seen.md and leads.md contradicts posts and the recruiter radar. Each user fixes that in their own routine.
+- Open: a `Remote` line that says neither yes nor no counts as unclear, and `off` is accepted for it.

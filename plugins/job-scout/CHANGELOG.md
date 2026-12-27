@@ -2,6 +2,13 @@
 
 Newest first. The first line under each date is what Morning shows after an update, so keep it to one plain sentence.
 
+## 2026-12-27 (0.7.3)
+The daily run can no longer skip a search you turned on without saying why: a check before it saves names what's missing, and the run goes back and does it.
+- `collect.py --check-steps <date>` reads `config.md` and the day's `Steps` line in `seen.md`. A step that is on needs a count or what stopped it; "not run", "no budget" and "no new signals" don't pass.
+- The same check counts how many daily runs in a row a source has failed, so "broken: <source> <n> days" goes up each day. Before, the run counted by eye and the number could go down.
+- Application confirmations and posts worth a comment are now in the `Steps` line too, so a day without them shows.
+- If your daily routine's prompt lists the files it may write, check that it names `posts.md` and `ideas.md` (posts on) and `headhunters.md` (recruiter radar on). Without them the run can't save those.
+
 ## 2026-12-23 (0.7.2)
 New: `/job-scout:remove` turns job-scout off and tells you what stays. It deletes nothing.
 

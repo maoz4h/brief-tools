@@ -13,6 +13,9 @@ Usage: python3 collect.py [--data <your data folder>] [out.json]
                                                                         results that seen.md doesn't have)
        python3 collect.py --data <your data folder> --quick quick.json   (quick check: only roles from the last 72 hours
                                                                         that seen.md doesn't have, by id or company + title)
+       python3 collect.py --data <your data folder> --check-steps 2026-01-31   (before the daily commit: exits 1 and names each
+                                                                        step config.md turns on that the day's Steps line
+                                                                        doesn't show as done; counts broken sources)
 Your data folder (default: the current folder, or $JOB_SCOUT_DATA) holds targets.md, local/gotfriends.json
 and, optionally, collect.json to change the title filters: {"senior": "<regex>", "not_tech": "<regex>", "country": "<country name on Getro boards>"}.
 Prints one line per source: how many senior listings it found, or why it failed.
@@ -793,6 +796,112 @@ def hiring_main(in_path, out_path, seen_path, topics=None):
           f"{HIRING_POST_DAYS} days, {dropped['not hiring']} not a hiring post) -> {out_path}")
 
 
+WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+# What a run writes when it chose not to search. Nothing stopped it, so it isn't a reason.
+EXCUSE = re.compile(r"(not run|skipped|not needed)\b|.*\b(no (budget|time|new signals?)|(out of|short on) (budget|time))\b", re.I)
+# How each source of collect_all is named in seen.md.
+SOURCES = {"Target list": "Target list", "GotFriends": "GotFriends", "Getro": "Getro(?: VC boards)?", "Team8": "Team8", "Drushim": "Drushim",
+           "startupjobs": "startupjobs", "Secret Tel Aviv": "Secret Tel Aviv", "AllJobs": "AllJobs",
+           "HN": "(?:HN|Hacker News)(?: Who is hiring)?", "Goozali": "Goozali"}
+BROKEN_RUNS = 3  # this many daily runs in a row is broken, fewer is a blip
+
+
+def setting(config, name):
+    """The text after "<name>:" in config.md, up to the end of the sentence, or None when it isn't there."""
+    m = re.search(rf"(?:^|[-*.,;])[ \t*]*{re.escape(name)}\b[ \t*]*:?([^.\n]*)", config, re.I | re.M)
+    return m.group(1).strip(" \t*") if m else None
+
+
+def is_on(value, default=False):
+    """True or False, or None when the words don't plainly say on or off."""
+    if value is None:
+        return default
+    if re.match(r"(off|no|none|not (attached|acceptable))\b", value, re.I):
+        return False
+    return True if re.match(r"(on|yes|attached|acceptable)\b", value, re.I) else None
+
+
+def steps_on(config, day, headhunters):
+    """{step: True, False or None (unclear)} for the daily run of <day> (YYYY-MM-DD)."""
+    from datetime import date
+    founders = is_on(setting(config, "Founding roles"))
+    if founders:
+        when = (setting(config, "Founder posts") or "").split("(")[0].lower()
+        named = [d for d in WEEKDAYS if d in when]
+        founders = True if "daily" in when else WEEKDAYS[date.fromisoformat(day).weekday()] in named if named else is_on(when)
+    gmail = is_on(setting(config, "Gmail"))
+    return {"collect": True, "boards": True, "LinkedIn search": True, "alerts": gmail, "applications": gmail, "founder posts": founders,
+            "hiring posts": is_on(setting(config, "Hiring posts"), default=True), "funding": is_on(setting(config, "Funding radar")),
+            "acquisitions": is_on(setting(config, "Acquisitions radar")),
+            "recruiters": is_on(setting(config, "Recruiter radar")) if headhunters else False,
+            "remote": is_on(setting(config, "Remote")), "posts": is_on(setting(config, "Posts"))}
+
+
+def failed_sources(text):
+    """The sources a day's Steps and Collect lines say failed ("failed: Goozali (why)", "Goozali failed (why)")."""
+    while re.search(r"\([^()]*\)", text):  # a reason can name another source
+        text = re.sub(r"\([^()]*\)", "", text)
+    listed = " ".join(re.findall(r"(?:^| · )failed:([^·\n]*)", text, re.M))
+    return {name for name, rx in SOURCES.items()
+            if re.search(rf"\b{rx}\b", listed, re.I) or re.search(rf"\b{rx}:? failed\b", text, re.I)}
+
+
+def check_steps(config, seen, day, headhunters):
+    """(what is wrong with the day's Steps line, {broken source: daily runs in a row it failed}).
+
+    A step that is on needs a count, or "failed: <what stopped it>". Quick checks write no Steps or Collect lines
+    dated this way, so they don't count as runs."""
+    runs, today = {}, None
+    for d, kind, rest in re.findall(r"^- (\d{4}-\d\d-\d\d) · (Steps|Collect) · (.*)$", seen, re.M):
+        if d <= day:
+            runs[d] = runs.get(d, "") + rest + "\n"
+        if d == day and kind == "Steps":
+            today = [p.strip() for p in rest.split(" · ")]
+    if today is None:
+        return [f"no Steps line for {day} in seen.md"], {}
+    problems = []
+    for step, on in steps_on(config, day, headhunters).items():
+        if on is False:
+            continue
+        said = next((p[len(step):].strip() for p in today if re.match(re.escape(step) + r"(?!\w)", p, re.I)), None)
+        why = re.match(r"failed:\s*(\S.*)", said or "", re.I)
+        if said is None:
+            problems.append(f"{step}: missing from the line")
+        elif said.lower().startswith("off") and on:
+            problems.append(f"{step}: the line says off, config.md says on")
+        elif not (re.match(r"\d", said) or said.lower().startswith("off") or (why and not EXCUSE.match(why.group(1)))):
+            problems.append(f"{step}: \"{said}\" is not a count or what stopped it")
+    if not any(re.match(r"failed:\s*\S", p, re.I) for p in today):
+        problems.append("sources: no \"failed:\" part (the collect.py sources that printed FAILED, or none)")
+    broken, failed = {}, [failed_sources(runs[d]) for d in sorted(runs, reverse=True)]
+    for name in SOURCES:
+        n = next((i for i, names in enumerate(failed) if name not in names), len(failed))
+        if n >= BROKEN_RUNS:
+            broken[name] = n
+    return problems, broken
+
+
+def check_steps_main(data, day):
+    """--check-steps: prints what to fix and the commit message's broken part. 0 is ready to commit, 1 is not, 2 is can't check."""
+    from datetime import date
+    try:
+        date.fromisoformat(day)
+        config, seen = (open(os.path.join(data, f), encoding="utf-8").read() for f in ("config.md", "seen.md"))
+    except (ValueError, OSError) as e:
+        print(f"steps: can't check ({e})")
+        return 2
+    problems, broken = check_steps(config, seen, day, os.path.exists(os.path.join(data, "headhunters.md")))
+    for p in problems:
+        print(f"NOT DONE · {p}")
+    if problems:
+        print("Do not commit yet: run each of these steps now, correct today's Steps line, then check again.")
+    else:
+        print(f"steps: every step config.md turns on is accounted for on {day}")
+    if broken:
+        print("Add to the commit message: " + "".join(f", broken: {name} {n} days" for name, n in broken.items()))
+    return 1 if problems else 0
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--targets-only":
         found = target_list()
@@ -809,6 +918,8 @@ if __name__ == "__main__":
         if "--topics" in sys.argv:
             _t = sys.argv.index("--topics"); topics = sys.argv[_t + 1]; del sys.argv[_t:_t + 2]
         hiring_main(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "hiring-posts.json", os.path.join(DATA, "seen.md"), topics)
+    elif len(sys.argv) > 1 and sys.argv[1] == "--check-steps":
+        sys.exit(check_steps_main(DATA, sys.argv[2] if len(sys.argv) > 2 else ""))
     elif len(sys.argv) > 1 and sys.argv[1] == "--quick":
         main(sys.argv[2] if len(sys.argv) > 2 else "quick.json", quick_seen=os.path.join(DATA, "seen.md"))
     else:
