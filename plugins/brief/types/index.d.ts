@@ -44,6 +44,8 @@ declare module 'claude-code' {
       parked: Parked | null
       mine: Question | null
       shown: boolean
+      saidAt: StateFamily<number>
+      timesOn: boolean
     }
   }
 }

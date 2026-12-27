@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Deck, Parked, Pick, Question, Replies } from '../types'
+import { moreTimes, startTimes, times } from './message-times'
 import {
   answered, answersIn, carried, contextOf, deckFrom, deckOf, fileMessage, live, nextOpen, progress, skippedLines, SKIPPED, typed,
 } from './cards'
@@ -584,11 +585,15 @@ async function refresh($: EngineInterface) {
   } else if (!f) await update($, list, () => []) // off: nothing shown; a half-written file keeps what was shown
   await update($, isOn, () => items !== null || f !== null)
   await update($, now, () => at)
+  await moreTimes($)
 }
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
+  times(on, options) // the other option of this module: a time under each message
+
   on('session.start', async ($, e, next) => {
     found = null
+    await startTimes($)
     await refresh($)
     $.clock.every(20000, () => tick($))
     try {
