@@ -2,6 +2,10 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-26 (1.6.1)
+With hq, you now hear when your night jobs still run an older version of group-digest after an update.
+- The night jobs run a copy of the scripts, so an update can't break a night. Until now nothing said when that copy was old. Say "refresh the night jobs" in `/group-digest:setup`.
+
 ## 2026-12-26 (1.6.0)
 The weekly plan's reminders can now go into your calendar without asking you each week.
 - Off by default. Turn it on with `- Weekly plan: add` in `config/group-digest.md`. Only a class's weekly plan PDF; every other notice still asks.

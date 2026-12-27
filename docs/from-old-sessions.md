@@ -555,3 +555,8 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Limits: the check reads what the run wrote. It can't tell a real 0 from an invented one, and it can't see the commit message.
 - Open: a routine whose prompt says it writes only seen.md and leads.md contradicts posts and the recruiter radar. Each user fixes that in their own routine.
 - Open: a `Remote` line that says neither yes nor no counts as unclear, and `off` is accepted for it.
+
+## 2026-12-26 · old copies after an update: group-digest 1.6.1, dev-loop 0.2.2, inbox-zero 0.3.2 (branch old-copies, on top of group-digest-auto-plan)
+- Why: the owner asked whether every tool updates by itself. With auto-update on the plugin does, but these three run a copy made at setup. safety-net already warned about its own.
+- Decision: say it, don't fix it. A health check that replaces a running script would be an unasked change to what runs at night or before a push. The compare is by content, not by version, so an update that didn't touch the scripts stays quiet.
+- Without hq nobody hears it. Running the tool's setup again is the way to refresh then.

@@ -8,7 +8,7 @@ Work with me one short question per message, and end each with the choices in wo
 
 ## 1. Read what you already know
 - Find my Brief the way the brief skill says. No Brief: dev-loop needs one; offer `/brief:onboard` and stop.
-- Read `CONTEXT.md`, `tools.md` and, if it exists, `config/dev-loop.md`. If it exists, this is a re-run: show my settings in a short list, ask which to change, and change only those.
+- Read `CONTEXT.md`, `tools.md` and, if it exists, `config/dev-loop.md`. If it exists, this is a re-run: show my settings in a short list, ask which to change, and change only those. If I say "refresh the leak scan", or `devloop.py copy-check --brief <Brief>` prints `OLD` or `MISSING`: run `devloop.py copy-refresh` (it replaces only the copy in `~/.local/share/dev-loop`, no hook and no repo), then `copy-check` again: it should say `OK`. That one needs no other question.
 - List my GitHub repos and which are public (`gh repo list <me> --json nameWithOwner,visibility`), if `gh` is signed in. If not, say how (`gh auth login`, in my own terminal) and go on without it.
 
 ## 2. What to look for (needed by the leak scan)

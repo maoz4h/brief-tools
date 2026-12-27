@@ -1,6 +1,15 @@
 # dev-loop health check
 
-Run by the hq heartbeat when it is installed. Interface v2, part 5. Read only, and off until the person's `config/dev-loop.md` says `Review check: on`.
+Run by the hq heartbeat when it is installed. Interface v2, part 5. Read only.
+
+## The leak scan's copy (once a day)
+The pre-push hooks run a copy of the scan script, which a plugin update doesn't change. Run `python3 scripts/devloop.py copy-check --brief <Brief>` (in this plugin's folder). `OK` or `OFF`: say nothing. Otherwise one line, once a day:
+- `OLD`: "Your pushes are still scanned by an older version of dev-loop." The fix: `/dev-loop:setup`, "refresh the leak scan".
+- `MISSING`: "The leak scan's script is gone, so pushes to your public repos stop." The same fix.
+- `PROBLEM`: the settings need a fix: `/dev-loop:setup`.
+
+## Pull request reviews
+Off until the person's `config/dev-loop.md` says `Review check: on`.
 
 - **Read:** run `python3 scripts/model_review.py --brief <Brief> --health` (in this plugin's folder). It reads the open pull requests of the repos on `Model review`, their `model-review` status (with `gh`) and this computer's review log.
 - **Healthy:** `OK` or `OFF`. Say nothing.

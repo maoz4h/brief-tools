@@ -11,7 +11,7 @@ Work with me one short question per message, and end each with the choices in wo
 ## 1. Read what you already know
 - Find my Brief the way the brief skill says. No Brief: group-digest needs one; offer `/brief:onboard` and stop.
 - Not on a Mac: say group-digest runs on a Mac (the faces and the WhatsApp link stay on it) and stop.
-- Read `CONTEXT.md`, `config/brief.md` (time zone, language), `tools.md` and, if it exists, `config/group-digest.md`. If it exists, this is a re-run: show my settings in a short list, ask which to change, change only those, then go to step 6.
+- Read `CONTEXT.md`, `config/brief.md` (time zone, language), `tools.md` and, if it exists, `config/group-digest.md`. If it exists, this is a re-run: show my settings in a short list, ask which to change, change only those, then go to step 6. If I say "refresh the night jobs", or `$PY $S/schedule.py copy-check` prints `OLD`: show me `schedule.py install --config <file>` (it writes nothing without `--yes`), and on my yes run it with `--yes --load`, then `copy-check` again until it says `OK`. That one needs no other question.
 
 ## 2. Say the risks plainly, once
 In three short lines: the night read uses WhatsApp Web as a linked device, which WhatsApp may treat as automation (it stops and pauses at the first warning, and never sends anything); it handles photos of my children, which are matched only on this Mac and never sent to any model; chats never leave the Mac. Ask "Go on? yes or no". On no, stop.
