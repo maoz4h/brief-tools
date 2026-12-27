@@ -4,7 +4,7 @@ Newest first. The first line under each date is what users see after an update, 
 
 ## 2026-12-27 (1.7.0)
 A new option, off until you turn it on: once each evening HQ compares your day with your Brief and fills what is missing.
-- hq 1.7.0. `Evening gap check: on`, or `on 20:30` for another time (default 21:00; `/hq:setup`). When your Hours end earlier, it runs in the last run of the day. It reads your queue, your logs and your Brief's own history, and your sent mail and meetings when those connectors are there. A fact that sits only in the queue also goes into its project's file, a mail you sent about a project that has its own folder is saved there, and lines of CONTEXT.md older than their project's file are checked. Nothing is guessed: when two sources disagree it asks you one question. It writes only when your Brief's repo is private. Each change is a commit in your Brief.
+- hq 1.7.0. `Evening gap check: on`, or `on 20:30` for another time (default 21:00; `/hq:setup`). When your Hours end earlier, it runs in the last run of the day, and an evening your computer was off is checked in the next run. It reads your queue, your logs and your Brief's own history, and your sent mail and meetings when those connectors are there. A fact that sits only in the queue also goes into its project's file, a mail you sent about a project that has its own folder is saved there, and lines of CONTEXT.md older than their project's file are checked. Nothing is guessed: when two sources disagree it asks you one question. It writes only when your Brief's repo is private. Each change is a commit in your Brief.
 
 ## 2026-12-25 (1.6.0)
 A new option, off until you turn it on: HQ can file what you decided in a chat and never wrote down.

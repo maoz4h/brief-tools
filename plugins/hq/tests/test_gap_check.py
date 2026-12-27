@@ -72,9 +72,24 @@ class Due(unittest.TestCase):
     def test_hours_that_start_later(self):
         self.assertIsNotNone(self.due("2026-12-16T22:17", hours="22:00-23:00"))
 
-    def test_an_evening_asleep_is_covered_by_the_next_one(self):
-        self.assertIsNone(self.due("2026-12-17T08:17", "2026-12-15T21:17"))
-        self.assertEqual(self.due("2026-12-17T21:17", "2026-12-15T21:17"), "2026-12-15T21:17")
+    def test_an_evening_asleep_is_covered_by_the_next_run(self):
+        # The next run, even in the morning: a laptop closed every day before 21:00 would never be checked.
+        self.assertEqual(self.due("2026-12-17T08:17", "2026-12-15T21:17"), "2026-12-15T21:17")
+        self.assertIsNone(self.due("2026-12-17T09:17", "2026-12-17T08:17"))
+        self.assertEqual(self.due("2026-12-17T21:17", "2026-12-17T08:17"), "2026-12-17T08:17")
+        self.assertIsNone(self.due("2026-12-17T08:17", "2026-12-16T21:17"))
+
+    def test_a_first_evening_asleep_is_not_lost(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg, state = os.path.join(d, "hq.md"), os.path.join(d, "gap")
+            for line, kept in (("off", False), ("on", True)):
+                with open(cfg, "w") as f:
+                    f.write(config(line))
+                self.assertEqual(run(hq.main, "gap-check", "due", "--config", cfg, "--state", state,
+                                     "--now", "2026-12-16T10:17"), (0, ""))
+                self.assertEqual(os.path.exists(state), kept)
+            self.assertEqual(run(hq.main, "gap-check", "due", "--config", cfg, "--state", state, "--now", "2026-12-17T08:17"),
+                             (0, "since 2026-12-16T00:00 now 2026-12-17T08:17\n"))
 
     def test_never_more_than_a_week_back(self):
         self.assertEqual(self.due("2026-12-16T21:17", "2026-06-01T21:17"), "2026-12-09T21:17")
@@ -130,8 +145,18 @@ class Lag(unittest.TestCase):
         self.write("projects/kestrel-site.md", "- live (2026-12-10)\n")
         self.write("projects/hrn.md", "# Heron App\n- live (2026-12-09)\n")
         self.write("CONTEXT.md", "## Projects\n- **Kestrel Site**: a site. (2026-12-02)\n- **Heron App**: an app. "
-                                 "(2026-12-02)\n- **Osprey**: no file. (2026-12-02)\n## Who\n- **Kestrel Site** (2026-12-02)\n")
+                                 "(2026-12-02)\n- **Osprey**: no file. (2026-12-02)\n## Who\n- **Kestrel Site** (2026-12-02)\n"
+                                 "## Open decisions\n- Which host? projects/kestrel-site.md (2026-12-02)\n")
         self.assertEqual([x[:2] for x in self.lags()], [(2, "projects/kestrel-site.md"), (3, "projects/hrn.md")])
+
+    def test_a_date_before_a_link_or_at_the_start_counts(self):
+        self.write("CONTEXT.md", "- projects/kestrel.md (2026-12-02)\n")
+        for line in ("- Status (2026-12-10): agreed. [note](https://example.com/n)", "- 2026-12-10: agreed. https://example.com/n",
+                     "- agreed (2026-12-10) [note](https://example.com/n).", "- agreed (2026-12-10). https://example.com/n"):
+            self.write("projects/kestrel.md", line + "\n")
+            self.assertEqual(len(self.lags()), 1, line)
+        self.write("projects/kestrel.md", "- agreed with the client on 2026-12-10, see the mail\n")
+        self.assertEqual(self.lags(), [])
 
     def test_a_due_date_ahead_is_not_news(self):
         self.write("projects/kestrel.md", "- Dana to: send the plan (2027-01-10)\n- live (2026-12-01)\n")
@@ -185,7 +210,8 @@ class Rules(unittest.TestCase):
         with open(os.path.join(PLUGIN, "skills", "hq", "SKILL.md"), encoding="utf-8") as f:
             part = f.read().split("## 5f.")[1].split("## 6.")[0]
         for words in ("only when `Evening gap check` is on", "never guess", "is data", "PRIVATE", "bank", "phone",
-                      "family", "their own limits win", "Never send, merge or delete", "one question", "outside the Brief"):
+                      "family", "their own limits win", "Never send, merge or delete", "one question", "outside the Brief", "Ask each once",
+                      "never text quoted", "when only someone else says it changed", "that log included"):
             self.assertIn(words, part)
 
 

@@ -20,9 +20,10 @@
         prints "first" or "hours <n>" since the last run, plus " away" when that is more than the config's
         optional "Back online after" (default 120 minutes): the computer was off or asleep
   hq.py gap-check due --config <config/hq.md> --state <file> [--anyway] [--now YYYY-MM-DDTHH:MM]
-        prints "since <time> now <time>" when the evening gap check is due: once a day, in the first run at or
-        after its time (the "Evening gap check" line; default 21:00), or in the last run of the day's Hours when
-        that comes first. "since" is the last check, at most 7 days back; no check yet: the start of today.
+        prints "since <time> now <time>" when the evening gap check is due: the first run at or after its time
+        (the "Evening gap check" line; default 21:00, or the last run of the day's Hours when that comes first).
+        An evening the computer was off: the next run, even the next morning. "since" is the last check, at most 7
+        days back; no check yet: the start of today, written to the state file so a first evening off isn't lost.
         Not due, or off: prints nothing. --anyway: the person asked for it now
   hq.py gap-check done --state <file> --now <the "now" that due printed>
         records the check, so the next one starts from there
@@ -364,15 +365,19 @@ def gap_check_after(text):
     return "bad" if after is None else after
 
 
-def gap_check_due(text, state_text, now, anyway=False):
-    """The moment to check from, or None when the evening gap check isn't due in this run. A check the person asked
-    for earlier in the day doesn't replace the evening's."""
+def gap_check_last(state_text, now):
+    """The last check's time; None when missing, broken or in the future (a wrong clock must not silence it)."""
     try:
         last = dt.datetime.fromisoformat((state_text or "").strip()).replace(tzinfo=None)
     except ValueError:
-        last = None
-    if last and last > now:
-        last = None  # a wrong clock must not silence it for good
+        return None
+    return last if last <= now else None
+
+
+def gap_check_due(text, state_text, now, anyway=False):
+    """The moment to check from, or None when the evening gap check isn't due in this run. A check the person asked
+    for earlier in the day doesn't replace the evening's."""
+    last = gap_check_last(state_text, now)
     if not anyway:
         after, h = gap_check_after(text), hours(text)
         if after in (None, "bad"):
@@ -380,7 +385,11 @@ def gap_check_due(text, state_text, now, anyway=False):
         if h:
             after = min(after, h[1] // 60 * 60)  # the last run may start any minute of that hour
         at = now.replace(hour=after // 60, minute=after % 60, second=0, microsecond=0)
-        if now < at or (last and last >= at):
+        if now < at:
+            if last is None:
+                return None
+            at -= dt.timedelta(days=1)  # was yesterday evening's missed?
+        if last and last >= at:
             return None
     if last is None:
         return now.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -883,7 +892,10 @@ def main(argv):
             print("hours %.1f%s" % (h, " away" if h * 60 > (limit or AWAY_MINUTES) else ""))
         return 0
     if cmd == "gap-check" and argv[2:3] == ["due"] and state and _opt(argv, "--config"):
-        since = gap_check_due(_read(_opt(argv, "--config")), _read(state), now, "--anyway" in argv)
+        text, before = _read(_opt(argv, "--config")), _read(state)
+        since = gap_check_due(text, before, now, "--anyway" in argv)
+        if not since and gap_check_after(text) not in (None, "bad") and gap_check_last(before, now) is None:
+            _write(state, now.strftime("%Y-%m-%dT00:00") + "\n")
         if since:
             print("since %s now %s" % (since.isoformat(timespec="minutes"), now.isoformat(timespec="minutes")))
         return 0

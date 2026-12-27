@@ -563,9 +563,10 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 
 ## 2026-12-27: hq 1.7.0, Evening gap check (branch claude/hq-evening-gap-check-6efabd)
 - Why: the owner had it as a private local step after a busy day left facts only in the queue. He asked that anything useful to everyone go up as an option. After the merge his private step and script are removed.
-- Decision: the state is a time, not a day. The check covers everything since the last one (7 days at most), so an evening asleep is covered by the next. `done` gets the time `due` printed, so what arrives during the check isn't lost.
+- Decision: the state is a time, not a day. The check covers everything since the last one (7 days at most), so an evening asleep is covered by the next run, even in the morning. The first `due` writes a starting time, or a laptop closed every day before 21:00 would never be checked. `done` gets the time `due` printed, so what arrives during the check isn't lost.
 - Decision: with Hours that end before its time, it runs in the last hour's run. Without this it would never run, with no sign of it.
 - Decision: the private-repo check comes before writing, not before the push: a local commit would be pushed by any later step.
-- Decision: `context_lag.py` also matches a CONTEXT.md line to its file by its bold name, because the Brief template's lines have no link. Dates after today are ignored, or a task's due date would make a line lag for good.
+- Decision: `context_lag.py` also matches a CONTEXT.md line to its file by its bold name, because the Brief template's lines have no link. Only lines under `## Projects` count, because the check re-dates a line and a decision's date must stay. Dates after today are ignored, or a task's due date would make a line lag for good.
+- Review (2026-12-27): one unresolved disagreement was asked every evening (now `seen`, state `gap-asked`), someone else's mail could replace a value everywhere (now only the person's own words can), and the log line was written after the push. Security review: no findings.
 - Limits: what is "missing" and "no longer true" is the model's judgment; only the timing and the lag list are code. A Brief on a host `gh` can't read counts as not private, so nothing is written there.
 - An unmerged local branch (`hq-phone-widget`) also calls itself 1.7.0; it needs the next number when it is rebased.
