@@ -179,6 +179,7 @@ KEYS = {
     "night window": "night_window", "wake time": "wake_time", "auto upload": "auto_upload",
     "learn deletions": "learn_deletions", "board": "board", "board group": "board_group",
     "board check": "board_check", "known events": "known_events",
+    "weekly plan": "weekly_plan",
     "photos": "photos", "photos folder": "photos_folder",
 }
 # Where matched photos live (asked at setup). keep: moved to the photos folder, never deleted, not uploaded.
@@ -248,6 +249,8 @@ def problems(cfg: dict) -> list[str]:
         bad.append("board check needs Board and Board group")
     if cfg.get("known_events") and cfg["known_events"] not in ("hide", "show"):
         bad.append("known events must be hide or show")
+    if cfg.get("weekly_plan") and cfg["weekly_plan"] not in ("add", "ask"):
+        bad.append("weekly plan must be add or ask")
     w = cfg.get("night_window")
     if w and not re.fullmatch(r"[0-7]", w):
         bad.append("night window must be 0 to 7 hours")
@@ -326,6 +329,7 @@ def to_local(cfg: dict, local: dict) -> dict:
             out[k] = cfg[k]
     out["board_check"] = cfg.get("board_check") or "off"  # no line means off, also after it was on
     out["evening_read"] = cfg.get("evening_read") or "off"  # the same: off unless the Brief turns it on
+    out["weekly_plan"] = cfg.get("weekly_plan") or "ask"  # the same: no line means every reminder is asked
     return out
 
 

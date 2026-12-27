@@ -539,7 +539,38 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Merged facts are logged as ordinary `auto` lines, so quality's `Auto facts` samples them with no change there.
 - The word lists are English and Hebrew. In another language the gate catches less (files, sections, symbols, numbers and the guard still count), so Morning's own sorting carries more.
 
-## 2026-12-26: hq 1.7.0, Phone widget
+## 2026-12-26 · group-digest 1.6.0: the weekly plan without asking (branch group-digest-auto-plan)
+- Why: the owner asked why the weekly reminders wait for a yes every week, and approved an option on one condition: always make sure there are no mistakes. So the rule is all or nothing: one doubt about any day adds nothing and asks.
+- `schedule_auto.py` is stricter than `schedule_check.py` on purpose. The old check lets through what a person would notice; trying every single mistake on a real plan (one thing taken out, or one from another day put in) showed 26 of 168 passing it. Now only repeats of something the day already needs pass. The kinds are in `test_every_single_mistake_in_a_series`, with a made-up plan.
+- Decision: no `--not-needed` for `schedule-auto`. Leaving a thing out is the person's call.
+- Decision: the child's name in the titles must match the config, or a name the person approved once for that class (`plan_names` in the Mac's config.json, written by `schedule-done --group`). So the first plan of a class asks.
+- Decision: the event's description is the plan's own text, escaped, written by the script and not by the model.
+- Known limits: the checks know Hebrew and English words for things to bring. A thing named with no "bring" word and that isn't a notebook, booklet or folder can be left out unnoticed. A plan that is itself wrong, or changed later in a message, isn't known here; a message's change is offered as an update, as before.
+
+## 2026-12-27 · job-scout 0.7.3: the Steps check (branch claude/job-scout-steps-gate-af51e7)
+- Cause, from two cloud run logs: the run never tried the missing searches. It sent one batch of web searches after collect.py, then wrote the Steps line and committed in the same command. No error, limit or hidden condition stopped it, and nothing read the line back. Why the model picks that batch is a guess (RUN.md is long, and quiet days look finished).
+- The broken-source count was made by eye from the last 40 lines of seen.md; quick checks fill those lines, so fewer days fit and the number fell.
+- Decision: the check lives in `collect.py`, not in its own script. Daily routines download only RUN.md and collect.py by name, so a new file would never reach the routines people already have.
+- Decision: `not run (<reason>)` doesn't pass, because the reasons seen ("no new signals", "no budget") were not real ones. Only a count, or `failed: <what stopped it>`. After three checks the run commits anyway, so leads are never lost.
+- Limits: the check reads what the run wrote. It can't tell a real 0 from an invented one, and it can't see the commit message.
+- Open: a routine whose prompt says it writes only seen.md and leads.md contradicts posts and the recruiter radar. Each user fixes that in their own routine.
+- Open: a `Remote` line that says neither yes nor no counts as unclear, and `off` is accepted for it.
+
+## 2026-12-26 · old copies after an update: group-digest 1.6.1, dev-loop 0.2.2, inbox-zero 0.3.2 (branch old-copies, on top of group-digest-auto-plan)
+- Why: the owner asked whether every tool updates by itself. With auto-update on the plugin does, but these three run a copy made at setup. safety-net already warned about its own.
+- Decision: say it, don't fix it. A health check that replaces a running script would be an unasked change to what runs at night or before a push. The compare is by content, not by version, so an update that didn't touch the scripts stays quiet.
+- Without hq nobody hears it. Running the tool's setup again is the way to refresh then.
+
+## 2026-12-27: hq 1.7.0, Evening gap check (branch claude/hq-evening-gap-check-6efabd)
+- Why: the owner had it as a private local step after a busy day left facts only in the queue. He asked that anything useful to everyone go up as an option. After the merge his private step and script are removed.
+- Decision: the state is a time, not a day. The check covers everything since the last one (7 days at most), so an evening asleep is covered by the next run, even in the morning. The first `due` writes a starting time, or a laptop closed every day before 21:00 would never be checked. `done` gets the time `due` printed, so what arrives during the check isn't lost.
+- Decision: with Hours that end before its time, it runs in the last hour's run. Without this it would never run, with no sign of it.
+- Decision: the private-repo check comes before writing, not before the push: a local commit would be pushed by any later step.
+- Decision: `context_lag.py` also matches a CONTEXT.md line to its file by its bold name, because the Brief template's lines have no link. Only lines under `## Projects` count, because the check re-dates a line and a decision's date must stay. Dates after today are ignored, or a task's due date would make a line lag for good.
+- Review (2026-12-27): one unresolved disagreement was asked every evening (now `seen`, state `gap-asked`), someone else's mail could replace a value everywhere (now only the person's own words can), and the log line was written after the push. Security review: no findings.
+- Limits: what is "missing" and "no longer true" is the model's judgment; only the timing and the lag list are code. A Brief on a host `gh` can't read counts as not private, so nothing is written there.
+
+## 2026-12-27: hq 1.8.0, Phone widget
 - The widget started as the owner's private one and was fixed there from photos of a real phone: rows in Hebrew or Arabic read from the right, answers go under a question that doesn't share a line with them, and a short list gets larger type.
 - Decision: read only. A widget can't open a chat on claude.ai, copy to the clipboard or send an answer to a chat.
 - Decision: the first version is published with an empty list (`phone_widget.py start`), so no real question goes through the widget checker or its preview pictures. The list follows as `data.json` alone.
@@ -549,3 +580,4 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Security review (the diff read by hand): no findings. The widget's id must be an id, links are only GitHub pull requests, the script never uses the network, and the only file sent is its own.
 - Decision: rows stay together at the top and spare room goes under the last row in view. Stretching every row to end on a whole one left big gaps and showed one question of three in the small size (seen only when mixed Hebrew and English lists were drawn in every size: the checker passed it). Look at the pictures, not only at the checker's result.
 - The type size is the largest one that shows the most questions.
+- Merged with main after 1.7.0 (Evening gap check). The widget step moved to 5g, after the gap check, because that step can add a question too.

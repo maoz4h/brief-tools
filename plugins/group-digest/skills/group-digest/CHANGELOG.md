@@ -2,6 +2,16 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-26 (1.6.1)
+With hq, you now hear when your night jobs still run an older version of group-digest after an update.
+- The night jobs run a copy of the scripts, so an update can't break a night. Until now nothing said when that copy was old. Say "refresh the night jobs" in `/group-digest:setup`.
+
+## 2026-12-26 (1.6.0)
+The weekly plan's reminders can now go into your calendar without asking you each week.
+- Off by default. Turn it on with `- Weekly plan: add` in `config/group-digest.md`. Only a class's weekly plan PDF; every other notice still asks.
+- It adds only when every day passes: the right date and weekday, nothing from another day, nothing left out (a booklet's number too), no other reminder already there. One doubt about one day and it adds nothing, shows you why and asks.
+- It reads the calendar back afterwards, and Morning checks tomorrow's reminder every day. The first plan of a class still asks, and a scanned plan always does.
+
 ## 2026-12-24 (1.5.1)
 Long WhatsApp messages are now read to the end; until now the reader saw only the part above "Read more".
 - If a long message can't be opened, Morning says so, and you can open it in WhatsApp.

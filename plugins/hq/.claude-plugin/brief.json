@@ -20,7 +20,9 @@
     "calendar events in the next 2 hours (optional)",
     "sent mail (optional, only with Promised updates)",
     "the Notes inbox folder in the Brief inbox repo (optional)",
-    "this computer's own Claude chat files for chats in the Brief folder (only with Chat notes; what was written, never tool output)"
+    "this computer's own Claude chat files for chats in the Brief folder (only with Chat notes; what was written, never tool output)",
+    "sent mail, answers from people your Brief names, and today's meetings (optional, only with Evening gap check)",
+    "the Brief's own git history and log files (only with Evening gap check)"
   ],
   "writes": [
     "queue.md (items move only on the person's typed yes, or when a session reports done or stuck)",
@@ -34,6 +36,7 @@
     "email drafts (only with Promised updates: one draft in the promised thread; never sent)",
     "the Changes log file, when one is named",
     "projects/*.md and queue.md (only with Chat notes: decisions, lists and drafts from the person's own chats that the Brief didn't have)",
+    "CONTEXT.md, me.md, projects/*.md, queue.md (questions only) and a project's material folder (only with Evening gap check: what the day's sources say and the Brief didn't have)",
     "the person's own private widget on claude.ai (only with Phone widget: the open questions, their short answers and pull request links, never their context lines)"
   ],
   "morning": "sections/morning.md",
@@ -184,6 +187,16 @@
       "since": "1.6.0"
     },
     {
+      "name": "Evening gap check",
+      "does": "Once each evening, compares your day (queue, logs, and sent mail and meetings when connected) with your Brief and fills what is missing. It never guesses, and asks when sources disagree.",
+      "fits": "a fact they mentioned today is in one Brief file and missing or old in another",
+      "needs": [],
+      "setting": "Evening gap check",
+      "default": "off",
+      "value": "on",
+      "since": "1.7.0"
+    },
+    {
       "name": "Phone widget",
       "does": "The open-questions strip on an Android phone's Home screen: the same questions, in the same words, updated by HQ's hourly run. Read only: a tap shows the whole question or opens its pull request; you answer in the chat. Setup makes the widget in your own Claude account, private to you.",
       "fits": "they use the Brief strip, have an Android phone, and miss questions while away from the computer",
@@ -195,7 +208,7 @@
       "default": "off",
       "off": "off",
       "how": "say \"/hq:setup\" and turn on Phone widget; it makes the widget and shows you how to put it on your Home screen.",
-      "since": "1.7.0"
+      "since": "1.8.0"
     }
   ],
   "settings": [

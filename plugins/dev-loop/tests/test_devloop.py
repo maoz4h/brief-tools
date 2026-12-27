@@ -342,6 +342,43 @@ class Hook(Base):
         self.assertEqual(code, 2)
         self.assertIn("core.hooksPath", out)
 
+    def test_copy_check(self):
+        """An update of the plugin leaves the hooks on the script copied at install."""
+        check = ("copy-check", "--brief", str(self.brief))
+        self.assertEqual(run(*check), (0, "OFF\n"))   # no repo is scanned
+        cfg = self.brief / "config" / "dev-loop.md"
+        cfg.write_text(cfg.read_text() + f"- Scan repos: {self.repo}\n")
+        copy = Path(os.path.expanduser(devloop.HOME_COPY))
+        copy.unlink(missing_ok=True)
+        self.assertEqual(run(*check), (0, "MISSING\n"))
+        self.install()
+        self.assertEqual(run(*check), (0, "OK\n"))
+        copy.write_text(copy.read_text() + "# old\n")
+        self.assertEqual(run(*check), (0, "OLD\n"))
+        self.assertIn("# old", copy.read_text())   # it only looks
+        self.install()
+        self.assertEqual(run(*check), (0, "OK\n"))
+
+    def test_copy_refresh_works_where_the_repo_has_its_own_hooks(self):
+        """hook-install refuses such a repo, so it can't be the way to refresh the copy its own hook runs."""
+        self.git("config", "core.hooksPath", ".githooks")
+        cfg = self.brief / "config" / "dev-loop.md"
+        cfg.write_text(cfg.read_text() + f"- Scan repos: {self.repo}\n")
+        copy = Path(os.path.expanduser(devloop.HOME_COPY))
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        copy.write_text("# old\n")
+        self.assertEqual(run("hook-install", str(self.repo), "--brief", str(self.brief))[0], 2)
+        self.assertEqual(run("copy-check", "--brief", str(self.brief)), (0, "OLD\n"))
+        self.assertEqual(run("copy-refresh"), (0, "copy refreshed\n"))
+        self.assertEqual(run("copy-check", "--brief", str(self.brief)), (0, "OK\n"))
+        self.assertEqual([p.name for p in copy.parent.iterdir()], ["devloop.py"])
+        self.assertFalse((self.repo / ".git" / "hooks" / "pre-push").exists())
+
+    def test_the_heartbeat_explains_the_copy(self):
+        text = (ROOT / "heartbeat.md").read_text("utf-8")
+        for word in ("copy-check", "`OLD`", "`MISSING`", "`OFF`"):
+            self.assertIn(word, text)
+
     def test_hook_check(self):
         self.assertEqual(run("hook-check", str(self.repo))[0], 1)
         self.install()

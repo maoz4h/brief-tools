@@ -1,7 +1,7 @@
 {
   "name": "group-digest",
   "interface": 2,
-  "summary": "Reads a parent's kindergarten and school WhatsApp groups (an exported chat, or a nightly read in WhatsApp Web on their Mac) and turns them into a short list of what to know and do, offers calendar reminders (and updates of a reminder already there, never a second one) only on their yes, and finds their own children's photos by face matching that runs only on their Mac.",
+  "summary": "Reads a parent's kindergarten and school WhatsApp groups (an exported chat, or a nightly read in WhatsApp Web on their Mac) and turns them into a short list of what to know and do, offers calendar reminders (and updates of a reminder already there, never a second one) only on their yes (a class's weekly plan can go in without asking, if they turn that on), and finds their own children's photos by face matching that runs only on their Mac.",
   "runs": "mac",
   "schedule": "on demand; optional night jobs by launchd at the Album run and Night read times in config/group-digest.md, and an optional daily board check (a Claude desktop app scheduled task) at its Board check time",
   "reads": [
@@ -18,7 +18,7 @@
     "local only, in the data folder: private/ (config.json synced from the Brief, reference faces, state, notices.json, outbox, wa-inbox), models/, venv/, wa-profile/, app/",
     "~/Library/Logs/brief-group-digest.log (counts only)",
     "~/Library/LaunchAgents/com.brief-tools.group-digest.albums.plist and .whatsapp.plist (setup, after the person's yes)",
-    "Google Calendar events and updates the person approved, one by one (connector)",
+    "Google Calendar events and updates the person approved, one by one (connector); with Weekly plan: add, also the evening reminders of a class's weekly plan, when every check passes",
     "the person's own Google Photos album: sure matches, if they set it up",
     "config/group-digest.md in the Brief (setup only)"
   ],
@@ -131,6 +131,21 @@
       "value": "hide",
       "off": "show",
       "since": "1.4.0"
+    },
+    {
+      "name": "Weekly plan",
+      "does": "The things to bring from a class's weekly plan go into your calendar without asking, for the evening before. Any doubt about any day and it asks instead.",
+      "fits": "they say yes to the weekly plan's reminders every week",
+      "needs": [
+        "mac",
+        "calendar",
+        "plugin:morning"
+      ],
+      "setting": "Weekly plan",
+      "default": "off",
+      "value": "add",
+      "off": "ask",
+      "since": "1.6.0"
     }
   ],
   "settings": [

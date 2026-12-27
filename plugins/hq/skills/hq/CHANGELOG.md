@@ -2,9 +2,13 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
-## 2026-12-26 (1.7.0)
+## 2026-12-27 (1.8.0)
 A new option, off until you turn it on: your open questions on your Android phone's Home screen.
-- hq 1.7.0. `Phone widget` (`/hq:setup`). The same questions as the Brief strip, in the same words, with how long each has waited. A tap shows the whole question or opens its pull request; you answer in the chat. HQ's hourly run updates it while your computer is awake, and the widget says so when its list is over 12 hours old. Setup makes the widget in your own Claude account, private to you. Only the questions, their short answers and pull request links are sent, never their context lines, and keys and passwords it recognizes are hidden. Questions in Hebrew or Arabic read from the right.
+- hq 1.8.0. `Phone widget` (`/hq:setup`). The same questions as the Brief strip, in the same words, with how long each has waited. A tap shows the whole question or opens its pull request; you answer in the chat. HQ's hourly run updates it while your computer is awake, and the widget says so when its list is over 12 hours old. Setup makes the widget in your own Claude account, private to you. Only the questions, their short answers and pull request links are sent, never their context lines, and keys and passwords it recognizes are hidden. Questions in Hebrew or Arabic read from the right.
+
+## 2026-12-27 (1.7.0)
+A new option, off until you turn it on: once each evening HQ compares your day with your Brief and fills what is missing.
+- hq 1.7.0. `Evening gap check: on`, or `on 20:30` for another time (default 21:00; `/hq:setup`). When your Hours end earlier, it runs in the last run of the day, and an evening your computer was off is checked in the next run. It reads your queue, your logs and your Brief's own history, and your sent mail and meetings when those connectors are there. A fact that sits only in the queue also goes into its project's file, a mail you sent about a project that has its own folder is saved there, and lines of CONTEXT.md older than their project's file are checked. Nothing is guessed: when two sources disagree it asks you one question. It writes only when your Brief's repo is private. Each change is a commit in your Brief.
 
 ## 2026-12-25 (1.6.0)
 A new option, off until you turn it on: HQ can file what you decided in a chat and never wrote down.

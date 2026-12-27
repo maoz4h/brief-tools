@@ -30,6 +30,7 @@ Work with me one short question per message, and end each with the choices in wo
    - `Notes inbox` (a Brief inbox, and a bot or form of mine that writes notes into it): which folder. HQ quotes a note that needs a decision and asks me.
    - `Changes log`: one line for everything HQ changed, in a file of my Brief (default `log-pushes.md`).
    - `Chat notes`: every hour HQ reads what we wrote in the chats of my Brief folder on this computer, and files decisions, lists and drafts my Brief doesn't have yet. Say that it writes into my Brief without asking each time, and that every change is a commit I can undo.
+   - `Evening gap check`: once each evening HQ compares the day (my queue and logs, and my sent mail and meetings when those connectors are there) with my Brief, and fills what is missing. Ask what time (default 21:00; when my Hours end earlier, it runs in the last run of the day). Say that it writes into my Brief without asking each time, that it can save mails I sent about a project that has its own folder there, and that every change is a commit I can undo. My Brief's repo must be private.
    - `Open questions` (only when the Brief plugin's Open questions strip is on: `python3 <the brief plugin folder>/scripts/open_questions.py status` says `on`; otherwise offer to turn that on first): every hour HQ adds to the strip what it finds waiting on me. Ask whether to also list pull requests, and if so for which GitHub users or organizations: mine that are ready to merge, and in my own account also other people's and mine that no checks ran on, marked so (`Open questions: <owner, owner>`; otherwise `on`).
    - `Phone widget` (only with an Android phone that has the Claude app, and the Brief plugin's Open questions strip on): the strip's questions on my Home screen, updated every hour while this computer is awake. Say plainly that the questions' words are stored in a private page of my own Claude account, that it's read only (I answer in the chat), and that the phone may take up to an hour more to show a change. If I want it, make it in "Phone widget" below, after the config is written.
 8. **Only when I'm moving an older heartbeat of my own onto HQ, or a tool is installed but not switched on yet** (don't ask otherwise): which installed tools' health checks to leave out for now (`Skip heartbeats`), and after how many minutes off HQ should treat the computer as back online (`Back online after`, 60 to 1440, default 120).
@@ -56,6 +57,7 @@ Work with me one short question per message, and end each with the choices in wo
       - Changes log: <file.md in my Brief> (optional)
       - Open questions: on, or <GitHub owner, owner> to also list pull requests (optional)
       - Chat notes: on (optional)
+      - Evening gap check: on, or on <HH:MM> (optional; default 21:00)
       - Phone widget: <the widget's id> (optional; the "Phone widget" part writes it)
       - Skip heartbeats: <plugin, plugin> (optional; leave the line out when none)
       - Back online after: <minutes> minutes (optional; default 120)
@@ -76,7 +78,7 @@ Work with me one short question per message, and end each with the choices in wo
   2. Run `python3 -I ${CLAUDE_PLUGIN_ROOT}/scripts/phone_widget.py start --out <a new folder in the scratchpad>`. It puts the widget's three files there, with an empty list.
   3. Read that skill and use only its check and publish steps on this folder: the widget is finished, so make no new design and no `look.json`. A design remark in the check is fine. If it says `Not published`, tell me and stop here: this version of the widget doesn't fit the app any more.
   4. Say what will be made (one page in my Claude account, private to me, which HQ will fill with my open questions every hour) and ask for my yes. Then publish it, named "Open Questions". Never share it.
-  5. Write `- Phone widget: <its id>` in `config/hq.md`, run `check-config`, commit and push. Then send the first list as section 5f of the hq skill says, with `data --force`.
+  5. Write `- Phone widget: <its id>` in `config/hq.md`, run `check-config`, commit and push. Then send the first list as section 5g of the hq skill says, with `data --force`.
   6. Tell me how to add it, one step per message: open the widget in the newest Claude app on my phone (Android 12 or later), tap Allow, then "Add to home screen", and make it about 4 cells wide. Ask whether it shows my questions.
 - **Schedule:** one durable scheduled task in the Claude desktop app, every hour at a quiet minute (say :17), that runs "run hq" in a new short session in my Brief folder. Never two of them. If one already exists from an earlier setup, update it.
 - Add a "## hq" section to my Brief's `tools.md` the way the brief skill builds it.
