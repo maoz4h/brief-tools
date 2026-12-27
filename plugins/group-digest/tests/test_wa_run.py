@@ -4,7 +4,7 @@ import json
 import sys
 import tempfile
 import unittest
-from datetime import date, datetime
+from datetime import date, timedelta, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/group-digest/scripts"))
@@ -45,7 +45,9 @@ class FakeWA:
         return None
 
 
-ROWS = [{"pre": "[20:15, 13/12/2026] גננת: ", "text": "מחר כובע", "imgs": [], "docs": [], "id": "A1"},
+# Yesterday, never a fixed day: the reader skips messages older than its window, so a fixed date fails two weeks later.
+DAY = (date.today() - timedelta(days=1)).strftime("%d/%m/%Y")
+ROWS = [{"pre": f"[20:15, {DAY}] גננת: ", "text": "מחר כובע", "imgs": [], "docs": [], "id": "A1"},
         {"pre": "", "time": "20:16", "text": "", "imgs": ["blob:https://web.whatsapp.com/x"], "docs": [], "id": "A2"}]
 
 
@@ -129,7 +131,7 @@ class TestNightly(unittest.TestCase):
         self.assertEqual(wa.opened[:4], [f"kids{i}" for i in range(4)])
 
     def test_notices_only_group_downloads_nothing(self):
-        wa = FakeWA(groups={"town": ROWS + [{"pre": "[20:17, 13/12/2026] x: ", "text": "", "imgs": [],
+        wa = FakeWA(groups={"town": ROWS + [{"pre": f"[20:17, {DAY}] x: ", "text": "", "imgs": [],
                                              "docs": ["a.pdf"], "id": "1"}]})
         saved = []
         wa.save_image = lambda src, dest: saved.append(src) or True
@@ -153,7 +155,7 @@ class TestNightly(unittest.TestCase):
         self.assertEqual(wa_run.nightly(copy, {"wa_groups": {"גן": "G"}}), 1)
         self.assertEqual(self.calls, [])   # nothing from the copy was processed
         self.assertTrue(any(it["type"] == "status" for it in notices.load()))
-        more = ROWS + [dict(ROWS[0], id="A3", pre="[21:00, 13/12/2026] גננת: ")]
+        more = ROWS + [dict(ROWS[0], id="A3", pre=f"[21:00, {DAY}] גננת: ")]
         wa_run.nightly(FakeWA(groups={"גן": more}), {"wa_groups": {"גן": "G"}})  # the real group, newer messages
         self.assertEqual(json.loads(wa_run.PINS.read_text())["גן"], ["A1", "A2", "A3"])
 
@@ -173,7 +175,7 @@ class TestNightly(unittest.TestCase):
             return out
         wa_run.run = run
 
-    DOC_ROWS = ROWS + [{"pre": "[19:15, 13/12/2026] מורה: ", "text": "", "imgs": [], "docs": ["Weekly plan.pdf"],
+    DOC_ROWS = ROWS + [{"pre": f"[19:15, {DAY}] מורה: ", "text": "", "imgs": [], "docs": ["Weekly plan.pdf"],
                         "id": "D1"}]
 
     def test_weekly_plan_pdf_reaches_the_morning_batch(self):
@@ -248,8 +250,8 @@ class TestNightly(unittest.TestCase):
         self.assertEqual([r["pre"] for r in rows], ["[09:23, 13/12/2026] a: ", "[10:00, 14/12/2026] a: "])
 
     def test_image_only_row_gets_sender_and_date(self):
-        rows = wa_run._date_rows([dict(r) for r in ROWS], date(2026, 12, 14))
-        self.assertEqual(rows[1]["pre"], "[20:16, 13/12/2026] גננת: ")
+        rows = wa_run._date_rows([dict(r) for r in ROWS], date.today())
+        self.assertEqual(rows[1]["pre"], f"[20:16, {DAY}] גננת: ")
 
 
 TODAY = date(2026, 12, 14)  # a Monday

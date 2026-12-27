@@ -2,6 +2,10 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-27 (1.6.2)
+A PDF that WhatsApp closes by itself no longer stops the reading of that group.
+- WhatsApp's document viewer sometimes closes on its own just after the download. The reader then waited 30 seconds for it and dropped the group's new messages until the next run. A viewer that really stays open still stops the night. The night jobs run a copy of the scripts: say "refresh the night jobs" in `/group-digest:setup` to get this fix there.
+
 ## 2026-12-26 (1.6.1)
 With hq, you now hear when your night jobs still run an older version of group-digest after an update.
 - The night jobs run a copy of the scripts, so an update can't break a night. Until now nothing said when that copy was old. Say "refresh the night jobs" in `/group-digest:setup`.
