@@ -539,6 +539,14 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Merged facts are logged as ordinary `auto` lines, so quality's `Auto facts` samples them with no change there.
 - The word lists are English and Hebrew. In another language the gate catches less (files, sections, symbols, numbers and the guard still count), so Morning's own sorting carries more.
 
+## 2026-12-26 · group-digest 1.6.0: the weekly plan without asking (branch group-digest-auto-plan)
+- Why: the owner asked why the weekly reminders wait for a yes every week, and approved an option on one condition: always make sure there are no mistakes. So the rule is all or nothing: one doubt about any day adds nothing and asks.
+- `schedule_auto.py` is stricter than `schedule_check.py` on purpose. The old check lets through what a person would notice; trying every single mistake on a real plan (one thing taken out, or one from another day put in) showed 26 of 168 passing it. Now only repeats of something the day already needs pass. The kinds are in `test_every_single_mistake_in_a_series`, with a made-up plan.
+- Decision: no `--not-needed` for `schedule-auto`. Leaving a thing out is the person's call.
+- Decision: the child's name in the titles must match the config, or a name the person approved once for that class (`plan_names` in the Mac's config.json, written by `schedule-done --group`). So the first plan of a class asks.
+- Decision: the event's description is the plan's own text, escaped, written by the script and not by the model.
+- Known limits: the checks know Hebrew and English words for things to bring. A thing named with no "bring" word and that isn't a notebook, booklet or folder can be left out unnoticed. A plan that is itself wrong, or changed later in a message, isn't known here; a message's change is offered as an update, as before.
+
 ## 2026-12-27 · job-scout 0.7.3: the Steps check (branch claude/job-scout-steps-gate-af51e7)
 - Cause, from two cloud run logs: the run never tried the missing searches. It sent one batch of web searches after collect.py, then wrote the Steps line and committed in the same command. No error, limit or hidden condition stopped it, and nothing read the line back. Why the model picks that batch is a guess (RUN.md is long, and quiet days look finished).
 - The broken-source count was made by eye from the last 40 lines of seen.md; quick checks fill those lines, so fewer days fit and the number fell.
