@@ -570,3 +570,13 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Review (2026-12-27): one unresolved disagreement was asked every evening (now `seen`, state `gap-asked`), someone else's mail could replace a value everywhere (now only the person's own words can), and the log line was written after the push. Security review: no findings.
 - Limits: what is "missing" and "no longer true" is the model's judgment; only the timing and the lag list are code. A Brief on a host `gh` can't read counts as not private, so nothing is written there.
 - An unmerged local branch (`hq-phone-widget`) also calls itself 1.7.0; it needs the next number when it is rebased.
+
+## 2026-12-27: brief 0.17.0, the strip only in the Brief (branch claude/brief-strip-only-in-brief-b484c4)
+- Ask: the strip should be only inside the Brief. A question from the main chat showed in a side chat with its buttons, and a press there would answer a chat that couldn't act on it.
+- Decision: only the drawing is limited (`isShown`, from `hooks/place.ts`). The list, typed answers, question buttons and `show_cards` run in every session.
+- Decision: whatever can't be told (no Brief found, a folder the engine refuses to look at, a network volume) shows the strip, so nobody loses questions silently.
+- The place is looked up once per session, and again only if the session's root moves, so the setting takes effect in the next session. Letter case never counts, so on Linux two folders that differ only in case are treated as one.
+- Until now a question a chat ended on was stored without where it came from. It now carries the project folder's name (`where`): the repo's main folder for a worktree, nothing for a Brief chat or the home folder.
+- Open, not changed: in the Brief chat a press on another chat's question fills `<question> — <answer>` in the message box. Once sent, the question leaves the list although the chat that asked never hears the answer; only the house rule ("say which chat to answer it in") covers it.
+- `test_hook_news.sh` failed since 0.16.0 because it kept its own list of features; it now reads features.md.
+- Testing: `claude plugin test` has no disk, so real folders and worktrees were checked with a small probe plugin in `claude -p` with the API pointed at a dead address (no model call). Made-up homes under `/home` fail on a Mac: the engine takes them for network folders.

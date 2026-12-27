@@ -97,7 +97,7 @@ Follow sections 2 to 5 of `${CLAUDE_PLUGIN_ROOT}/commands/setup.md` (where tools
 
 ## 4c. The open-questions strip (recommended)
 
-Only when I'm in the Claude desktop app or a terminal (skip it in a cloud chat, and say nothing). Ask once: "Want a strip of open questions above the message box? Each question a chat or a tool is waiting on shows there with its answer buttons, until you answer it. It shows in the Claude desktop app (and a terminal), not on your phone: there, questions still come at the end of each chat. Recommended. yes or no". On yes: run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/open_questions.py on`, add `- Open questions: on` to `config/brief.md` in my Brief, and say it starts in my next session. On no: write `- Open questions: off`. Either way note "Open questions: done" in the progress file, and don't ask again.
+Only when I'm in the Claude desktop app or a terminal (skip it in a cloud chat, and say nothing). Ask once: "Want a strip of open questions above the message box? In the chats that work in your Brief folder, each question a chat or a tool is waiting on shows there with its answer buttons, until you answer it. It shows in the Claude desktop app (and a terminal), not on your phone: there, questions still come at the end of each chat. Recommended. yes or no". On yes: run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/open_questions.py on`, add `- Open questions: on` to `config/brief.md` in my Brief, and say it starts in my next session. On no: write `- Open questions: off`. Either way note "Open questions: done" in the progress file, and don't ask again.
 
 ## 5. Lessons
 

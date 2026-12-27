@@ -94,6 +94,10 @@ class SavedFormats(unittest.TestCase):
         self.assertEqual(config.check(sure), [])
         self.assertIn("- Merge sure proposals: on\n", config.upgrade(sure, TODAY))
         self.assertEqual(len(config.check(sure.replace("proposals: on", "proposals: always"))), 1)
+        strip = out.replace("- Weekly review: on\n", "- Weekly review: on\n- Open questions strip: Everywhere\n")
+        self.assertIn("- Open questions strip: everywhere\n", config.upgrade(strip, TODAY))
+        self.assertEqual(config.check(strip.replace("Everywhere", "brief")), [])
+        self.assertEqual(len(config.check(strip.replace("Everywhere", "here"))), 1)
 
     def test_missing_file_gets_defaults(self):
         out = config.upgrade("", TODAY)
