@@ -1,6 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 import { claimOf, liveText, privateVersion } from './phone-list'
 
+// The test kit runs timers, but its types don't name this one.
+const { setTimeout: wait } = globalThis as unknown as { setTimeout: (fn: (v?: unknown) => void, ms: number) => void }
 const ID = '0a1b2c3d-1111-2222-3333-0123456789ab'
 const LIST = '/Users/dana/.local/state/brief/open-questions.json'
 const OLD = '{\n "at": "2026-12-28T07:00:00Z",\n "items": [],\n "line": "All quiet."\n}'
@@ -49,7 +51,7 @@ const start = async ($: any, w: ReturnType<typeof world>) => {
   return async (later = 0) => {
     w.at += later
     w.period()
-    await new Promise(done => setTimeout(done, 40))
+    await new Promise(done => wait(done, 40))
   }
 }
 const tools = (w: ReturnType<typeof world>) => w.calls.map(c => c.tool)
