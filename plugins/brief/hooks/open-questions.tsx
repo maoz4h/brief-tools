@@ -42,7 +42,6 @@ const list = atom({ plugin: 'brief', key: 'list' } as const, [] as Question[])
 const open = atom({ plugin: 'brief', key: 'open' } as const, '')
 const all = atom({ plugin: 'brief', key: 'all' } as const, false)
 const now = atom({ plugin: 'brief', key: 'now' } as const, 0)
-const handled = atom({ plugin: 'brief', key: 'handled' } as const, [] as string[])
 // Whether the option is on (the list file is there): an empty strip shows a line only then.
 const isOn = atom({ plugin: 'brief', key: 'on' } as const, false)
 // The answer pressed for each question: only that answer is drawn green.
@@ -756,28 +755,13 @@ export const register: Register = on => {
   }).catch(($, e, next) => next(e))
 
   // Clearing an answered question must never hold up the prompt: on any failure, the prompt goes on as typed.
+  // A message typed while Claude works comes here too, at Enter, with the running turn's id.
   on('prompt.submit', async ($, e, next) => {
     const kind = e.origin.kind
     if (kind === 'composer' || kind === 'bridge') {
       const text = await asReply($, e.text)
       await update($, mine, () => null)
       await onReply($, text)
-    }
-    return next(e)
-  }).catch(($, e, next) => next(e))
-
-  // A reply sent while a turn runs does not pass prompt.submit: read it from its transcript row, once per row
-  // (a redraw of an old row, on scrolling or resuming, must not clear a newer question with the same words).
-  on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
-    const kind = e.props.origin.kind
-    if ((kind === 'composer' || kind === 'bridge') && e.props.text.includes(' — ')) {
-      const seen = await read($, handled)
-      if (!seen.includes(e.props.text)) {
-        await update($, handled, cur => [...cur, e.props.text].slice(-200))
-        const items = await read($, list)
-        const day = cardsAnswered(e.props.text)
-        if (items.some(x => e.props.text.includes(`${x.q} — `) || (day && x.src === `morning:${day}`))) await onReply($, e.props.text)
-      }
     }
     return next(e)
   }).catch(($, e, next) => next(e))

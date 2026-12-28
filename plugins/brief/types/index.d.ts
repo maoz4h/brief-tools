@@ -33,7 +33,6 @@ declare module 'claude-code' {
       now: number
       open: string
       all: boolean
-      handled: string[]
       on: boolean
       picks: Pick[]
       empty: string

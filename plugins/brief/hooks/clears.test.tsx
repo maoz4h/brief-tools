@@ -45,17 +45,18 @@ for (const kind of ['composer', 'bridge']) {
   })
 }
 
-// Sent while Claude is working: such a message skips prompt.submit and is only seen as a row of the chat.
-test("card answers sent in the middle of a turn count too, and only the person's own", async ($, on) => {
+test('card answers sent while Claude is working count too', async ($, on) => {
   const w = world(on, [MORNING, OTHER])
-  on('ui.render', () => null)
-  const row = (kind: string) => $.ui.render({ plugin: 'brief', component: 'UserMessage', props: { text: ANSWERS, origin: { kind } }, surface: 'desktop' } as never)
   await start($)
-  await row('peer')
-  expect(w.left()).toEqual([MORNING.q, OTHER.q])
-  await row('composer')
+  await $.prompt.submit({ text: ANSWERS, origin: { kind: 'composer' }, turnId: 't1', wait: false } as never)
   expect(w.left()).toEqual([OTHER.q])
-  expect(LIST.replace('.json', `-morning-${DAY}`) in w.disk).toBe(true)
+})
+
+test("another session's message in the same form clears nothing", async ($, on) => {
+  const w = world(on, [MORNING])
+  await start($)
+  await say($, ANSWERS, 'peer')
+  expect(w.left()).toEqual([MORNING.q])
 })
 
 test("another day's answers, or a message that only mentions them, leave today's Morning on the strip", async ($, on) => {
