@@ -614,3 +614,11 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - The app draws the inline cards again from the start when the chat moves on, and the answers lived only in the page's memory, so they were lost.
 - Decision: keep them in localStorage (the chosen buttons and options and typed notes, never titles, details or links), under a key made of the day and the exact cards; earlier days' keys are removed, later and same-day ones never, so an old Morning drawn again can't erase today's answers (found in the security review). What is read back is checked against the card's own buttons. Apps that refuse storage show the "not kept" line, and "Send so far" is the way out there.
 - Not known when written: whether every app version gives the widget storage. The line under the card tells.
+
+## 2026-12-24: message times (brief 0.18.0)
+- Ask: a time next to each chat message; the maintainer picked "Build it" and wants to see it before anything is public.
+- `hooks/message-times.tsx` draws under `UserMessage` and `AssistantMessage`. A row's `requestId` is the row's `uuid` in the chat's file (seen in a real terminal chat), so older messages get their time from the last 16 MB of that file. An id with no known time shows none.
+- A plugin has one hooks module and one `session.start` hook, so `open-questions.tsx` calls `times()` and `startTimes()`.
+- Seen working in a terminal chat. Not seen in the desktop app yet, nor on the phone.
+- 2026-12-24, first try in the desktop app: a `session.append` hook of a plugin is skipped there (the app's own security plugin runs first and passes the event on), so new messages got no time. Now `moreTimes()` reads the lines added to the chat's file, from the strip's `refresh` (every 20 seconds and at each turn's end). A new message's time can be up to 20 seconds late.
+- Stacked on the 0.17.0 branch (strip only in the Brief): the times don't depend on where the session works, only the strip does.
