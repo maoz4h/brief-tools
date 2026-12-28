@@ -399,6 +399,16 @@ class ClickThrough(unittest.TestCase):
             self.assertEqual(len(kept), 1)
             self.assertNotIn("Another day", json.dumps(kept))
 
+    def test_an_older_morning_drawn_again_keeps_todays_answers(self):
+        with tempfile.TemporaryDirectory() as d:
+            store = os.path.join(d, "s.json")
+            self.clicks(["Approve"], store=store)
+            before = self.clicks([], store=store)["log"][0]["progress"]
+            self.assertTrue(before.startswith("1 of "), before)
+            for day in ("2026-12-01", ""):
+                self.clicks([], doc=load([card(title="An older day")], date=day)[0], store=store)
+                self.assertEqual(self.clicks([], store=store)["log"][0]["progress"], before, day)
+
     def test_kept_answers_that_are_not_on_the_card_are_dropped(self):
         with tempfile.TemporaryDirectory() as d:
             store = os.path.join(d, "s.json")

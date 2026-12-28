@@ -765,7 +765,7 @@ def cards_widget(doc):
 # No \u escape may reach the printed code (see _script_json): the ones below are Python's, printed as characters.
 # The app draws the cards again from the start when the chat moves on (a message from the person is enough), so each
 # answer is kept in the browser's own storage: answers only, under a key made of these exact cards, checked again when
-# read back. Where the app gives no storage, the line under the card says so, and "Send so far" sends what there is.
+# read back. Only earlier days are cleaned up: an old Morning drawn again must not remove today's answers. Where the app gives no storage, the line under the card says so, and "Send so far" sends what there is.
 WIDGET = """<h2 class="sr-only">Morning, one card at a time, with a Send answers button at the end.</h2>
 <style>
 #mc{padding:1rem 0}#mc .bar{height:6px;border-radius:3px;background:var(--bg-neutral);overflow:hidden}
@@ -790,7 +790,7 @@ var ST=null,KEY=(function(){var h=5381,t=JSON.stringify(D),k;for(k=0;k<t.length;
 try{ST=window.localStorage;ST.setItem("morning-cards-test","1");if(ST.getItem("morning-cards-test")!=="1")ST=null;else ST.removeItem("morning-cards-test")}catch(e){ST=null}
 function keep(){if(!ST)return;try{ST.setItem(KEY,JSON.stringify({i:i,n:N,t:T,a:A.map(function(a){return a===null?0:a===SKIP?1:a===NOTE?2:[a]})}))}catch(e){ST=null}}
 function restore(){if(!ST)return;try{
- for(var k=ST.length-1;k>=0;k--){var q=ST.key(k);if(q&&q.indexOf("morning-cards:")===0&&q!==KEY)ST.removeItem(q)}
+ for(var k=ST.length-1;k>=0;k--){var q=ST.key(k);if(D.date&&q&&q.indexOf("morning-cards:")===0&&q.slice(14).split(":")[0]<D.date)ST.removeItem(q)}
  var o=JSON.parse(ST.getItem(KEY)||"null");if(!o)return;
  C.forEach(function(c,k){var a=o.a[k],opts=c.options||[],real=function(x){return opts.indexOf(x)>=0};
   N[k]=typeof o.n[k]==="string"?o.n[k]:"";T[k]=Array.isArray(o.t[k])?o.t[k].filter(real):[];
