@@ -73,7 +73,8 @@ REQUIRED = ["Hours", "Repos", "Meetings", "Coaching", "Meeting prep", "Notify"]
 ON_OFF = ["Meetings", "Coaching", "Meeting prep"]
 # Lines a config may leave out: a missing one means off.
 OPTIONAL = ["Skip heartbeats", "Back online after", "Promised updates", "Meetings today", "Sessions to archive",
-            "Notes inbox", "Changes log", "Open questions", "Chat notes", "Evening gap check", "Phone widget"]
+            "Notes inbox", "Changes log", "Open questions", "Chat notes", "Evening gap check", "Phone widget",
+            "Phone widget updates"]
 OPTIONAL_ON_OFF = ["Promised updates", "Meetings today", "Sessions to archive", "Chat notes"]
 DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 QUEUE = ["Proposed", "Approved", "In progress", "Stuck", "Done"]
@@ -217,6 +218,11 @@ def check(text):
     widget = field(text, "Phone widget")
     if widget and widget.lower() != "off" and not WIDGET_ID.fullmatch(widget.lower()):
         problems.append("Phone widget must be off, or the widget's id (/hq:setup makes the widget and writes it)")
+    updates = field(text, "Phone widget updates")
+    if updates and updates.lower() not in ("hourly", "by itself"):
+        problems.append("Phone widget updates must be hourly or by itself")
+    if (updates or "").lower() == "by itself" and (widget or "off").lower() == "off":
+        problems.append("Phone widget updates: by itself needs a Phone widget first (/hq:setup makes it)")
     if field(text, "Back online after") is not None and away_minutes(text) is None:
         problems.append("Back online after must be <minutes> minutes, from 60 to 1440")
     if not re.search(r"^## Local steps\s*$", text or "", re.M):

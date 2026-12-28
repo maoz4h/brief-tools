@@ -4,6 +4,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -15,7 +16,7 @@ sys.path.insert(0, os.path.join(PLUGIN, "scripts"))
 import phone_widget as pw  # noqa: E402
 
 
-class PhoneWidget(unittest.TestCase):
+class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -43,6 +44,8 @@ class PhoneWidget(unittest.TestCase):
         with open(os.path.join(pw.folder(), "data.json"), encoding="utf-8") as f:
             return json.load(f)
 
+
+class PhoneWidget(Base):
     def test_strip_off_does_nothing(self):
         self.assertEqual(self.run_it("data"), (0, "", ""))
         self.assertFalse(os.path.exists(pw.folder()))
@@ -147,6 +150,145 @@ class PhoneWidget(unittest.TestCase):
             js = f.read()
         self.assertIn(f".slice(0, {pw.MOST})", js)
         self.assertIsNone(re.search(r"\bfetch\(|claude\.ask|eval\(", js), "the widget reads only what HQ sends it")
+
+
+WIDGET = "0a1b2c3d-1111-2222-3333-0123456789ab"
+
+
+class ByItself(Base):
+    """claim, done, failed and health: which session sends the list, and when."""
+
+    def setUp(self):
+        super().setUp()
+        self.brief = os.path.join(self.tmp.name, "Dana's brief")
+        os.makedirs(os.path.join(self.brief, "config"))
+        claude = os.path.join(self.tmp.name, "claude")
+        os.makedirs(claude)
+        self.write(os.path.join(self.brief, "CONTEXT.md"), "# Dana")
+        self.write(os.path.join(claude, "CLAUDE.md"), "At the start, read %s/CONTEXT.md first." % self.brief.replace("'", ""))
+        for k, v in (("CLAUDE_CONFIG_DIR", claude), ("BRIEF_DIR", self.brief)):
+            self.old[k] = os.environ.get(k)
+            os.environ[k] = v
+        self.config("- Phone widget: %s\n- Phone widget updates: by itself\n" % WIDGET)
+        self.at = 1_800_000_000.0
+        real = pw.seconds
+        pw.seconds = lambda: self.at
+        self.addCleanup(setattr, pw, "seconds", real)
+
+    def write(self, path, text):
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def config(self, lines):
+        self.write(os.path.join(self.brief, "config", "hq.md"), "# hq config\n\n" + lines + "\n## Local steps\n")
+
+    def claim(self):
+        out = self.run_it("claim")[1]
+        return json.loads(out) if out.startswith("{") else out
+
+    def test_off_unless_turned_on(self):
+        self.put([{"q": "Book the room?"}])
+        for lines in ("", "- Phone widget: %s\n" % WIDGET, "- Phone widget: off\n- Phone widget updates: by itself\n",
+                      "- Phone widget: %s\n- Phone widget updates: hourly\n" % WIDGET,
+                      "- Phone widget: ../x\n- Phone widget updates: by itself\n",
+                      "## Local steps\n- Phone widget: %s\n- Phone widget updates: by itself\n" % WIDGET):
+            self.config(lines)
+            self.assertEqual(self.claim(), "OFF", lines)
+        self.assertFalse(os.path.exists(pw.folder()))
+
+    def test_the_brief_is_found_from_claude_md(self):
+        del os.environ["BRIEF_DIR"]
+        os.rename(self.brief, self.brief.replace("'", ""))
+        self.put([{"q": "Book the room?"}])
+        self.assertEqual(self.claim()["id"], WIDGET)
+
+    def test_strip_off(self):
+        self.assertEqual(self.claim(), "OFF")
+
+    def test_one_session_sends_and_the_phone_has_it_only_after_done(self):
+        self.put([{"q": "Book the room?"}])
+        c = self.claim()
+        self.assertEqual((c["id"], json.loads(c["data"])["items"][0]["q"]), (WIDGET, "Book the room?"))
+        self.assertEqual(self.claim(), "WAIT")
+        self.assertFalse(os.path.exists(os.path.join(pw.folder(), "sent.json")))
+        self.put([{"q": "Book the room?"}, {"q": "Changed meanwhile?"}])
+        self.assertEqual(self.run_it("done", "--token", c["token"])[0], 0)
+        self.assertEqual(self.claim(), "WAIT", "a burst of changes goes up once")
+        self.at += pw.GAP + 1
+        d = self.claim()
+        self.assertEqual(len(json.loads(d["data"])["items"]), 2, "what changed during the upload is still sent")
+        self.run_it("done", "--token", d["token"])
+        self.at += pw.GAP + 1
+        self.assertEqual(self.claim(), "SAME")
+
+    def test_a_session_that_vanished_is_replaced_and_its_late_word_is_ignored(self):
+        self.put([{"q": "Book the room?"}])
+        old = self.claim()
+        self.at += pw.LEASE + 1
+        new = self.claim()
+        self.assertNotEqual(old["token"], new["token"])
+        self.assertEqual(self.run_it("done", "--token", old["token"])[0], 1)
+        self.assertEqual(self.claim(), "WAIT", "the new session keeps its turn")
+        self.assertEqual(self.run_it("done", "--token", new["token"])[0], 0)
+        self.assertEqual(self.run_it("done", "--token", "")[0], 1)
+
+    def test_a_clock_that_moved_back_does_not_block_it(self):
+        self.put([{"q": "Book the room?"}])
+        self.claim()
+        self.at -= 86400
+        self.assertIn("token", self.claim())
+
+    def test_many_sessions_at_once_get_one_claim(self):
+        self.put([{"q": "Book the room?"}])
+        script = os.path.join(PLUGIN, "scripts", "phone_widget.py")
+        runs = [subprocess.Popen([sys.executable, "-I", script, "claim"], stdout=subprocess.PIPE, text=True) for _ in range(8)]
+        outs = [r.communicate()[0].strip() for r in runs]
+        self.assertEqual((sum(o.startswith("{") for o in outs), outs.count("WAIT")), (1, 7), outs)
+
+    def test_failures_wait_and_are_told_after_two_hours(self):
+        self.put([{"q": "Book the room?"}])
+        self.run_it("failed", "--token", self.claim()["token"], "--why", "refused")
+        self.assertEqual((self.claim(), self.run_it("health")[1]), ("WAIT", ""))
+        self.at += pw.QUIET + 1
+        self.run_it("failed", "--token", self.claim()["token"], "--why", "refused")
+        self.assertIn("the upload was refused", self.run_it("health")[1])
+        self.at += pw.RETRY + 1
+        self.run_it("done", "--token", self.claim()["token"])
+        self.assertEqual(self.run_it("health")[1], "")
+
+    def test_a_session_without_the_tools_leaves_it_to_the_next(self):
+        self.put([{"q": "Book the room?"}])
+        self.run_it("failed", "--token", self.claim()["token"], "--why", "no-tools")
+        self.assertIn("token", self.claim())
+
+    def test_a_shared_page_is_told_at_once(self):
+        self.put([{"q": "Book the room?"}])
+        self.run_it("failed", "--token", self.claim()["token"], "--why", "shared")
+        self.assertEqual(self.run_it("health")[1], pw.SHARED)
+        self.at += pw.RETRY + 1
+        self.assertEqual(self.claim(), "WAIT")
+
+    def test_an_old_failure_is_forgotten_when_the_phone_is_right(self):
+        self.put([{"q": "Book the room?"}])
+        self.run_it("done", "--token", self.claim()["token"])
+        self.put([])
+        self.at += pw.GAP + 1
+        self.run_it("failed", "--token", self.claim()["token"], "--why", "read")
+        self.put([{"q": "Book the room?"}])
+        self.at += pw.QUIET + 1
+        self.assertEqual((self.claim(), self.run_it("health")[1]), ("SAME", ""))
+
+    def test_health_says_when_the_hook_never_ran(self):
+        self.put([{"q": "Book the room?"}])
+        self.assertEqual(self.run_it("health")[1], "")
+        self.at += pw.QUIET + 1
+        self.assertIn("restart the Claude app", self.run_it("health")[1])
+        self.claim()
+        self.assertEqual(self.run_it("health")[1], "")
+
+    def test_wrong_use(self):
+        for argv in (["failed", "--token", "x", "--why", "made up"], ["done"], ["claim", "now"]):
+            self.assertEqual(self.run_it(*argv)[0], 2, argv)
 
 
 if __name__ == "__main__":

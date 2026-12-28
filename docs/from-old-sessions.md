@@ -621,3 +621,13 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - The Bash hook catches its own errors after `next`: a hook that fails there and falls back to `next(e)` could run a merge twice.
 - Removed: a hook that read messages from their drawn rows (`UserMessage`), meant for replies sent while Claude works. It never worked: the engine refuses to save anything while drawing. It isn't needed either: per the engine's types, `prompt.submit` also fires for a message typed mid-turn. Tested offline only; look at it live after installing.
 - Not done: a copy of the list on another screen (the phone widget) still updates on its own schedule.
+
+## 2026-12-28: hq 1.9.0, the phone widget updates by itself (branch hq-phone-list-auto, built on hq-phone-widget)
+- Ask: the strip and the phone's list should always be current, without a chat doing the upload.
+- Decision: it lives in hq, not in brief, because the script that builds the list, the widget and its settings are there. This is hq's first hooks module.
+- Decision: the script (`phone_widget.py claim / done / failed / health`) holds every rule, and `hooks/phone-list.ts` only carries text. A claim is good for two minutes and is given under a file lock, so several open chats never send at once.
+- Decision: the upload is `edit_version` on `data.json` alone (one edit that replaces the whole file, with `base_version`), not `publish_files`. `publish_files` takes a file path that the client turns into an upload; whether that happens for a call from a hook isn't known. `edit_version` carries the text in the call.
+- `shared_live` is never sent, so the server itself refuses if the page gets shared between the check and the write.
+- With the option on, HQ's hourly run doesn't upload at all; it only runs `health`.
+- **Not verified: a real write from a hook.** Reads were seen to work with no prompt. The tests use a made-up server, so its wording for a conflict and the exact text `read_file` returns are taken from its descriptions. Try it once on a real widget before trusting it.
+- Known limit: it needs a Claude Code chat open on the computer whose session has the `claude-artifacts` server. With none open the widget says its list is old after 12 hours.

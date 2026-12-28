@@ -37,7 +37,7 @@
     "the Changes log file, when one is named",
     "projects/*.md and queue.md (only with Chat notes: decisions, lists and drafts from the person's own chats that the Brief didn't have)",
     "CONTEXT.md, me.md, projects/*.md, queue.md (questions only) and a project's material folder (only with Evening gap check: what the day's sources say and the Brief didn't have)",
-    "the person's own private widget on claude.ai (only with Phone widget: the open questions, their short answers and pull request links, never their context lines)"
+    "the person's own private widget on claude.ai (only with Phone widget: the open questions, their short answers and pull request links, never their context lines; sent by HQ's hourly run, or by the plugin's own hook with Phone widget updates: by itself)"
   ],
   "morning": "sections/morning.md",
   "heartbeat": "none",
@@ -209,6 +209,21 @@
       "off": "off",
       "how": "say \"/hq:setup\" and turn on Phone widget; it makes the widget and shows you how to put it on your Home screen.",
       "since": "1.8.0"
+    },
+    {
+      "name": "Phone widget updates by itself",
+      "does": "The phone gets a changed list within a minute or so, not on the next hourly run. A small part of the plugin sends it from any Claude Code chat open on this computer, with no model involved. It checks each time that the page is still private to you, and stops if it isn't.",
+      "fits": "they have the phone widget and it still shows a question they already answered",
+      "needs": [
+        "desktop",
+        "plugin:brief",
+        "option:Phone widget"
+      ],
+      "setting": "Phone widget updates",
+      "default": "off",
+      "off": "hourly",
+      "value": "by itself",
+      "since": "1.9.0"
     }
   ],
   "settings": [

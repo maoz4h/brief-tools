@@ -6,6 +6,13 @@
                                    Prints SAME when the phone has this list already, and nothing when the strip is off
   phone_widget.py sent             after the upload worked: remember what the phone has
 
+With `- Phone widget updates: by itself` in config/hq.md, hq's hook (hooks/phone-list.ts) sends the list, and uses:
+  phone_widget.py claim            prints one JSON line {"id", "token", "data"} when this session should send now;
+                                   otherwise OFF, SAME (nothing new) or WAIT (another session is at it, or too soon)
+  phone_widget.py done --token <t>                  it was sent
+  phone_widget.py failed --token <t> --why <word>   it wasn't; <word> is one of WHY below
+  phone_widget.py health           for hq's hourly run: one line when the phone isn't getting the list, else nothing
+
 The questions go in the strip's own words, so both screens read the same (one over 140 characters is shortened); their
 context lines never leave the computer.
 Keys and passwords it recognizes come out as [hidden]. An unchanged list is sent again after 6 hours, because the
@@ -16,6 +23,7 @@ import datetime as dt
 import json
 import os
 import re
+import secrets
 import shutil
 import sys
 
@@ -27,6 +35,16 @@ LONGEST = 140       # characters of a question; a longer one doesn't fit a Home 
 MOST = 30           # as many as the widget shows
 ROOM = 15000        # bytes; a widget's data file may hold 16 KB
 AGAIN = dt.timedelta(hours=6)
+LEASE = 120          # seconds one session has to send; after that another may
+GAP = 60             # seconds between two uploads, so a burst of changes goes up once
+RETRY = 600          # seconds to leave the page alone after a failure
+RETRY_SHARED = 3600  # the same, when the page is shared: only the person can change that
+QUIET = 2 * 3600     # failures shorter than this fix themselves, and aren't worth a line
+SHARED = ("Your phone widget is shared with others, so I stopped updating it. Make it private, or turn the option off.")
+WHY = {"shared": SHARED, "no-tools": "no open session could reach your Claude pages",
+       "read": "its page couldn't be read", "live-file": "the list on its page isn't in the form expected",
+       "conflict": "its page kept changing", "refused": "the upload was refused", "slow": "the upload took too long"}
+WIDGET_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 PULL = re.compile(r"pr:(https://github\.com/[\w.-]+/[\w.-]+/pull/\d+)")
 
 
@@ -71,14 +89,14 @@ def idle_line(file):
     return words(kept.get("line"), 90) if isinstance(kept, dict) and kept.get("on") is True else ""
 
 
-def data(force=False):
+def build(force=False):
+    """What the phone should show now, "OFF" (the strip is off), "SAME", or None when the list can't be read."""
     file = strip.paths()[1]
     if not os.path.exists(file):
-        return 0  # the strip is off
+        return "OFF"
     questions = strip.load(file, None)
     if not isinstance(questions, list):
-        print("phone widget: the list can't be read right now; the phone keeps what it has", file=sys.stderr)
-        return 1
+        return None
     items = fitted(questions)
     line = "" if items else idle_line(file)
     now = dt.datetime.now(dt.timezone.utc)
@@ -90,12 +108,142 @@ def data(force=False):
     except (ValueError, TypeError):
         fresh = False
     if not force and fresh and (has.get("items"), has.get("line")) == (items, line):
+        return "SAME"
+    return {"at": stamp(), "items": items, "line": line}
+
+
+def data(force=False):
+    made = build(force)
+    if made is None:
+        print("phone widget: the list can't be read right now; the phone keeps what it has", file=sys.stderr)
+        return 1
+    if made == "OFF":
+        return 0
+    if made == "SAME":
         print("SAME")
         return 0
     os.makedirs(folder(), mode=0o700, exist_ok=True)
     path = os.path.join(folder(), "data.json")
-    strip.save(path, {"at": stamp(), "items": items, "line": line})
+    strip.save(path, made)
     print("CHANGED " + path)
+    return 0
+
+
+def text_of(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except (OSError, ValueError):
+        return ""
+
+
+def brief_config():
+    """The settings at the top of config/hq.md in the person's Brief, found as the brief plugin finds it."""
+    claude = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    named = text_of(os.path.join(claude, "CLAUDE.md"))
+    places = [os.environ.get("BRIEF_DIR")] if os.environ.get("BRIEF_DIR") else (
+        re.findall(r"read [\"'`]?([^\s\"'`]*)/CONTEXT\.md", named)
+        + re.findall(r"read [\"'`]?([~/][^\n\"'`]*?)/CONTEXT\.md", named) + ["~/Dev/brief"])
+    for place in map(os.path.expanduser, places):
+        if os.path.isabs(place) and os.path.isfile(os.path.join(place, "CONTEXT.md")):
+            return re.split(r"^## ", text_of(os.path.join(place, "config", "hq.md")), maxsplit=1, flags=re.M)[0]
+    return ""
+
+
+def automatic():
+    """The widget's id, only when the person turned on updates by itself; otherwise None."""
+    text = brief_config()
+
+    def field(key):
+        m = re.search(r"^- " + key + r":[ \t]*(.*?)[ \t]*$", text, re.M)
+        return m.group(1).lower() if m else ""
+    widget = field("Phone widget")
+    return widget if field("Phone widget updates") == "by itself" and WIDGET_ID.fullmatch(widget) else None
+
+
+class Shared:
+    """What the open sessions share, auto.json, read and written by one of them at a time."""
+
+    def __enter__(self):
+        import fcntl  # not on Windows, where hq doesn't run
+        os.makedirs(folder(), mode=0o700, exist_ok=True)
+        self.path = os.path.join(folder(), "auto.json")
+        self.guard = open(os.path.join(folder(), "auto.lock"), "w")
+        fcntl.flock(self.guard, fcntl.LOCK_EX)
+        kept = strip.load(self.path, {})
+        self.state = kept if isinstance(kept, dict) else {}
+        return self
+
+    def __exit__(self, *_):
+        self.guard.close()  # and the lock with it
+
+    def time(self, key):
+        value = self.state.get(key)
+        return value if isinstance(value, (int, float)) and not isinstance(value, bool) else 0
+
+    def put(self, **changes):
+        self.state.update(changes)
+        strip.save(self.path, self.state)
+
+
+def seconds():
+    return dt.datetime.now(dt.timezone.utc).timestamp()
+
+
+def claim():
+    widget = automatic()
+    if not widget:
+        print("OFF")
+        return 0
+    with Shared() as s:
+        now = seconds()
+        if not 0 <= now - s.time("seen") < 1800:
+            s.put(seen=now)  # the hook runs; health looks at this
+        # A time further ahead than it can be was written before the computer's clock moved back.
+        if now < s.time("lease") <= now + LEASE or now < s.time("next") <= now + RETRY_SHARED:
+            print("WAIT")
+            return 0
+        made = build()
+        if made == "SAME" and s.state.get("why") != "shared" and s.time("since"):
+            s.put(since=0, why="")  # the phone has the right list after all
+        if not isinstance(made, dict):
+            print(made or "WAIT")
+            return 0
+        token = secrets.token_hex(8)
+        s.put(lease=now + LEASE, token=token, sending=made, since=s.time("since") or now)
+    print(json.dumps({"id": widget, "token": token, "data": json.dumps(made, ensure_ascii=False, indent=1)}))
+    return 0
+
+
+def finish(token, why=None):
+    with Shared() as s:
+        if not token or s.state.get("token") != token:
+            return 1  # another session took over: what it sends is what counts
+        now = seconds()
+        if why is None:
+            strip.save(os.path.join(folder(), "sent.json"), s.state.get("sending"))
+            s.put(lease=0, token="", sending=None, next=now + GAP, since=0, why="")
+        else:
+            # A session without the page tools says nothing about the next one, which may try at once.
+            wait = {"shared": RETRY_SHARED, "no-tools": 0}.get(why, RETRY)
+            s.put(lease=0, token="", sending=None, next=now + wait, why=why)
+    return 0
+
+
+def health():
+    if not automatic():
+        return 0
+    with Shared() as s:
+        now, why = seconds(), s.state.get("why")
+        if why == "shared":
+            print(SHARED)
+        elif why in WHY and now - s.time("since") > QUIET:
+            print("Your phone widget has an old list: " + WHY[why] + ". It keeps trying.")
+        elif not s.time("seen"):
+            if not s.time("asked"):
+                s.put(asked=now)
+            elif now - s.time("asked") > QUIET:
+                print("Your phone widget isn't updating by itself yet: restart the Claude app, so HQ's new part loads.")
     return 0
 
 
@@ -134,6 +282,14 @@ def main(argv):
         return start(argv[2])
     if argv == ["sent"]:
         return sent()
+    if argv == ["claim"]:
+        return claim()
+    if argv == ["health"]:
+        return health()
+    if argv[:2] == ["done", "--token"] and len(argv) == 3:
+        return finish(argv[2])
+    if argv[:2] == ["failed", "--token"] and len(argv) == 5 and argv[3] == "--why" and argv[4] in WHY:
+        return finish(argv[2], argv[4])
     print(__doc__)
     return 2
 
