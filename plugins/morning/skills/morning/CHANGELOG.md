@@ -2,6 +2,11 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-28 (1.5.1)
+Your answers on Morning's cards are no longer lost when you write in the chat before you finish them.
+- Nothing to do. Answers are kept in the app's own storage on your computer: the buttons and options you chose and what you typed, never a card's title, details or links. If the app gives no storage, a line under the card says so.
+- New: "Send so far" sends only the cards you've answered; the rest keep waiting. Still format 1.
+
 ## 2026-12-23 (1.5.0)
 If you turned on the Brief plugin's strip of open questions, Morning's cards now open in its panel beside the chat.
 - Nothing to do. Without the strip, cards come as before. In the panel, a typed reply takes the place of a button's answer; it isn't added to it. Still format 1.

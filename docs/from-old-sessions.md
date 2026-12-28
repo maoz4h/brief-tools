@@ -609,3 +609,8 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - The Bash hook catches its own errors after `next`: a hook that fails there and falls back to `next(e)` could run a merge twice.
 - Removed: a hook that read messages from their drawn rows (`UserMessage`), meant for replies sent while Claude works. It never worked: the engine refuses to save anything while drawing. It isn't needed either: per the engine's types, `prompt.submit` also fires for a message typed mid-turn. Tested offline only; look at it live after installing.
 - Not done: a copy of the list on another screen (the phone widget) still updates on its own schedule.
+
+## 2026-12-28: morning 1.5.1, answers survive a message in the chat (branch morning-cards-keep)
+- The app draws the inline cards again from the start when the chat moves on, and the answers lived only in the page's memory, so they were lost.
+- Decision: keep them in localStorage (the chosen buttons and options and typed notes, never titles, details or links), under a key made of the day and the exact cards; earlier days' keys are removed, later and same-day ones never, so an old Morning drawn again can't erase today's answers (found in the security review). What is read back is checked against the card's own buttons. Apps that refuse storage show the "not kept" line, and "Send so far" is the way out there.
+- Not known when written: whether every app version gives the widget storage. The line under the card tells.
