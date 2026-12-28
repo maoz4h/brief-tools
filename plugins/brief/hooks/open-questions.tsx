@@ -775,7 +775,8 @@ export const register: Register = on => {
       if (!seen.includes(e.props.text)) {
         await update($, handled, cur => [...cur, e.props.text].slice(-200))
         const items = await read($, list)
-        if (items.some(x => e.props.text.includes(`${x.q} — `))) await onReply($, e.props.text)
+        const day = cardsAnswered(e.props.text)
+        if (items.some(x => e.props.text.includes(`${x.q} — `) || (day && x.src === `morning:${day}`))) await onReply($, e.props.text)
       }
     }
     return next(e)

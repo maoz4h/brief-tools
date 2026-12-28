@@ -607,4 +607,5 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: card answers are known by their form (a line ending with the day, then `1. [Tag] ... — answer`), because the header is in the person's language. It leaves the same `-morning-<day>` mark file hq makes, so the hourly run doesn't add the question back.
 - Decision: only a plain github.com pull request address reaches `gh`, as an argument with no shell. No answer from `gh` means "still open".
 - The Bash hook catches its own errors after `next`: a hook that fails there and falls back to `next(e)` could run a merge twice.
+- Found in review: a message sent while Claude is working skips `prompt.submit`, so card answers sent then were missed. The row hook (`UserMessage`) now knows them too.
 - Not done: a copy of the list on another screen (the phone widget) still updates on its own schedule.
