@@ -151,6 +151,9 @@ def edit(trip, changes):
                        photos=[p for p in stop["photos"] if taken.get(p, "") >= at], **{"from": at})
             for k in ("url", "text", "source", "note", "kind", "page_photos", "save"):
                 new.pop(k, None)  # those were about the first place
+            stop["place_id"] = stop["name"] = None  # Google's place may be either half, so neither keeps it
+            for s in (stop, new):
+                s["lat"] = s["lng"] = None
             for x in stop.get("spots") or []:
                 half = new if x["from"] >= at or (x["to"] > at and x["from"] > stop["from"]) else stop
                 half["lat"], half["lng"] = x["lat"], x["lng"]
@@ -169,6 +172,9 @@ def edit(trip, changes):
             if "from" not in new:
                 raise TripError(where + ": a new stop needs 'from'")
             new.setdefault("to", new["from"])
+            trip["dropped"] = timeline.without(trip.get("dropped", []), new["from"], new["to"])
+            if trip.get("away") and not any(a <= new["from"] and new["to"] <= b for a, b in trip["away"]):
+                trip["away"].append([new["from"], new["to"]])
             stop = new
             trip["stops"].append(new)
         else:
@@ -209,9 +215,14 @@ def _unroute(trip, stop, join=False):
     trip["route"] = [r for r in trip["route"] if not gone & set(r["ends"])]
     # its time, and the way to it and from it
     a = max([s["to"] for s in trip["stops"] if s["from"] <= stop["from"]], default="")
-    b = min([s["from"] for s in trip["stops"] if s["from"] > stop["from"]], default="~")
+    b = min([s["from"] for s in trip["stops"] if s["from"] > stop["from"] and s["to"] > stop["to"]], default="~")
     if a < stop["to"]:  # else it was inside a longer stop, whose time stays
-        trip["away"] = timeline.without(trip.get("away") or [], a, max(a, b))
+        out = [[a, max(b, stop["to"])]]
+        for s in trip["stops"]:
+            out = timeline.without(out, s["from"], s["to"])
+        for x, y in out:
+            trip["away"] = timeline.without(trip.get("away") or [], x, y)
+        trip["dropped"] = trip.get("dropped", []) + out  # photos from these times never come in
 
 
 def _next(trip):
@@ -309,7 +320,7 @@ def parse(argv):
 def left_out(left):
     said = {"home": "home visits", "legs": "legs that passed home", "other_dates": "photos from other dates",
             "no_time": "photos with no time in them", "at_home": "photos taken at home or on the way from or to it",
-            "unreadable": "files that couldn't be read", "same": "photos already in"}
+            "unreadable": "files that couldn't be read", "dropped": "photos from the time of a stop you dropped", "same": "photos already in"}
     blind = left.pop("no_place", 0)
     got = ["%d %s" % (n, said[k]) for k, n in left.items() if n]
     said = "Left out: " + ", ".join(got) if got else "Nothing left out"

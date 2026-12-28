@@ -101,6 +101,32 @@ class File(Trip):
             self.assertEqual(len(self.trip()["route"]), 2, half)
             (self.f / "trip.json").write_text(before)
 
+    def test_the_half_that_stays_doesnt_carry_the_others_place(self):
+        self.edit({"split": "s2", "at": "2030-05-10T13:00"})
+        for half in ("s2", "s4"):
+            before = (self.f / "trip.json").read_text()
+            self.edit({"drop": half})
+            text = (self.f / "trip.json").read_text()
+            self.assertNotIn("10.5", text)
+            self.assertNotIn("PLACE_lake_lake", text)
+            (self.f / "trip.json").write_text(before)
+
+    def test_a_long_dropped_stop_takes_all_its_time_but_not_the_one_inside(self):
+        self.edit({"add": {"name": "Kiosk", "from": "2030-05-10T12:00", "to": "2030-05-10T12:10"}}, {"drop": "s2"})
+        t = self.trip()
+        self.assertEqual(t["dropped"], [["2030-05-10T11:00", "2030-05-10T12:00"], ["2030-05-10T12:10", "2030-05-10T15:00"]])
+        self.assertFalse(any(a <= "2030-05-10T13:30" <= b for a, b in t["away"]))
+        self.assertTrue(any(a <= "2030-05-10T12:05" <= b for a, b in t["away"]))
+
+    @unittest.skipUnless(MAC, "needs a Mac's sips")
+    def test_photos_from_a_dropped_stop_never_come_in(self):
+        self.photo("1.jpg", "2030:05:10 11:35:00")
+        self.edit({"drop": "s2"})
+        for more in ((), ("--on-the-way", "--home", "%s,%s" % HOME)):
+            self.assertIn("1 photos from the time of a stop you dropped",
+                          self.run_cli("photos", self.f, "--in", self.dir / "in", *more))
+        self.assertEqual(self.trip()["photos"], [])
+
     def test_dropping_the_first_stop_drops_the_way_from_it(self):
         self.edit({"drop": "s1"})
         self.assertEqual(self.trip()["away"], [["2030-05-10T11:30", "2030-05-11T10:00"]])

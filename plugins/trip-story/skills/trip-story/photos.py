@@ -84,7 +84,7 @@ def add(trip, folder, into, on_the_way=False, home=None, no_home=False):
                    if f.lower().endswith(KINDS) and not f.startswith(".") and _plain(os.path.join(d, f)))
     if len(names) > MAX:
         raise TripError("more than %d photos; pick the trip's own" % MAX)
-    left = {"other_dates": 0, "no_time": 0, "at_home": 0, "unreadable": 0, "same": 0, "no_place": 0}
+    left = {"other_dates": 0, "no_time": 0, "at_home": 0, "unreadable": 0, "same": 0, "no_place": 0, "dropped": 0}
     have = {p.get("mark") for p in trip["photos"]}
     found = []
     os.makedirs(os.path.join(into, "photos"), exist_ok=True)
@@ -109,6 +109,10 @@ def add(trip, folder, into, on_the_way=False, home=None, no_home=False):
                 continue
             if home and x["at"] and meters(home, x["at"]) <= HOME_M:
                 left["at_home"] += 1
+                continue
+            at = t.strftime("%Y-%m-%dT%H:%M:%S")
+            if any(a < at < b for a, b in trip.get("dropped") or []):
+                left["dropped"] += 1
                 continue
             if by_time and not on_the_way and not any(a <= t <= b for a, b in away):
                 left["at_home"] += 1

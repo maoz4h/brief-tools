@@ -43,7 +43,7 @@ For every stop left, find out what you can on your own:
 4. **Photo times** and, when allowed, what the photos show.
 5. **What was on there that date:** an event, a market, a guest evening. Look at the place's own site and social pages without being asked.
 6. **Links:** the official site, and the lodging's own page.
-7. **Two spots in one stay** (`show` lists them): what is at each? Split it when they are two things: `{"split": "s3", "at": "2030-05-10T17:00"}`.
+7. **Two spots in one stay** (`show` lists them): what is at each? Split it when they are two things: `{"split": "s3", "at": "2030-05-10T17:00"}`. Both halves start with no name and no place id, because Google's could be either one: note them first (`show`), then give each half its own.
 
 Write what you found with `trip.py edit FOLDER` (JSON on standard input, a list; all or nothing). Put the JSON in a file in the trip folder and feed it with `< FILE`, so nothing in a place's name or text can run as a command:
 ```

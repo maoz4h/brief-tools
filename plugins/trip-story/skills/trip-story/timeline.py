@@ -110,13 +110,14 @@ def _homes(data, visits, home, guessed):
         else:
             places.append([v])
     answers = guessed.split(",") if guessed else []
-    if len(answers) != len(places) and (places or answers):
+    if answers and not places:
+        raise TripError("there is no guessed home to ask about on these dates; run it again without --guessed")
+    if len(answers) != len(places):
         when = ["%d) from %s to %s" % (n, _iso(g[0]["from"]).replace("T", " "), _iso(g[0]["to"]).replace("T", " "))
                 for n, g in enumerate(places, 1)]
-        raise TripError("nothing was written: Google guesses that %d places could be the home%s. Say for each, in this "
+        raise TripError("nothing was written: Google guesses that %d places could be the home: %s. Say for each, in this "
                         "order, home or stop (a hotel, a friend's), like --guessed %s"
-                        % (len(places), ": " + "; ".join(when) if when else "",
-                           ",".join(["stop"] * (len(places) - 1) + ["home"]) if places else "nothing at all"))
+                        % (len(places), "; ".join(when), ",".join(["stop"] * (len(places) - 1) + ["home"])))
     for g, answer in zip(places, answers):
         for v in g if answer == "home" else []:
             v["type"] = "HOME"
