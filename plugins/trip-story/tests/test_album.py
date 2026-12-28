@@ -128,6 +128,7 @@ class Words(Case):
         lupa, frames, names = album.rules(), [], []
         samples = [("Kestrel Lake Picnic Garden", "10.5.2030"), ("W" * 30 + " MMMM", "Some WORDS here. " * 18),
                    ("The long way around the lake and back to the old inn again", "a\nb\nc\nd " + "word " * 60),
+                   ("\u6e56\u8fb9\u7684\u5468\u672b" * 3, "\u6211\u4eec\u5728\u8fd9\u91cc\u505c\u4e0b\u6765\u3002" * 14 + "\U0001F600" * 9),
                    ("\u05d0\u05d2\u05dd \u05d4\u05d1\u05d6 " * 4, "\u05de\u05e9\u05e4\u05d8 \u05e2\u05dc \u05d4\u05d8\u05d9\u05d5\u05dc. " * 20)]
         passed = 0
         for size, s in lupa["sizes"].items():

@@ -84,11 +84,34 @@ class File(Trip):
         for word in ("10.5", "10.43", "10.46"):
             self.assertNotIn(word, json.dumps(t))
         self.assertNotIn("<polyline", page.route_svg(t) or "")
-        self.assertEqual(t["away"], [["2030-05-10T10:00", "2030-05-10T11:30"], ["2030-05-10T14:00", "2030-05-11T10:00"]])
+        self.assertEqual(t["away"], [["2030-05-10T10:00", "2030-05-10T11:00"], ["2030-05-10T15:00", "2030-05-11T10:00"]])
 
     def test_a_place_that_isnt_private_can_leave_one_road(self):
         self.edit({"drop": "s2", "join": True})
         self.assertEqual([r["ends"] for r in self.trip()["route"]], [["s1", "s3"]])
+
+    def test_half_of_a_split_stay_leaves_no_trace_either(self):
+        self.edit({"split": "s2", "at": "2030-05-10T13:00"})
+        for half in ("s2", "s4"):
+            before = (self.f / "trip.json").read_text()
+            self.edit({"drop": half})
+            self.assertEqual(self.trip()["route"], [], half)
+            (self.f / "trip.json").write_text(before)
+            self.edit({"drop": half, "join": True})
+            self.assertEqual(len(self.trip()["route"]), 2, half)
+            (self.f / "trip.json").write_text(before)
+
+    def test_dropping_the_first_stop_drops_the_way_from_it(self):
+        self.edit({"drop": "s1"})
+        self.assertEqual(self.trip()["away"], [["2030-05-10T11:30", "2030-05-11T10:00"]])
+
+    def test_a_stop_inside_a_longer_one_doesnt_take_its_time(self):
+        self.edit({"add": {"name": "Kiosk", "from": "2030-05-10T12:00", "to": "2030-05-10T12:30"}}, {"drop": "s4"})
+        self.assertEqual(self.trip()["away"], [["2030-05-10T10:00", "2030-05-11T10:00"]])
+
+    def test_a_trip_that_became_a_repository_stops(self):
+        (self.f / ".git").mkdir()
+        self.assertIn("move the trip", self.run_cli("show", self.f, ok=False))
 
     def test_the_second_half_of_a_split_starts_clean(self):
         self.edit({"stop": "s3", "set": {"name": "Inn", "level": "sure", "source": "x", "text": "Slept", "url": "https://a.example.com"}},

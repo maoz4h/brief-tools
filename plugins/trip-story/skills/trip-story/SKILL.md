@@ -29,11 +29,11 @@ trip.py new FOLDER --from 2030-05-10T12:00 --to 2030-05-11 --timeline FILE --lan
 trip.py fetch FOLDER --link LINK        # writes FOLDER/in; needs the children question answered first
 trip.py photos FOLDER --in FOLDER/in
 ```
-`FOLDER` is `<trips folder>/<first day>-<short name>`. A time in `--from` or `--to` keeps an ordinary morning at home out. When it can't tell where home is, it stops: ask whether the trip touched home; `--home LAT,LNG` or `--no-home`. When Google only guesses that a place is home, it stops too: ask whether they slept at home or at a hotel or a friend's on that date, then `--guessed home` or `--guessed stop`. Don't repeat the coordinates in chat.
+`FOLDER` is `<trips folder>/<first day>-<short name>`. A time in `--from` or `--to` keeps an ordinary morning at home out. When it can't tell where home is, it stops: ask whether the trip touched home; `--home LAT,LNG` or `--no-home`. When Google only guesses that a place is home, it stops too: ask whether they slept at home or at a hotel or a friend's on that date, then `--guessed home` or `--guessed stop`. With several places it lists them; ask about each, and answer in the same order: `--guessed stop,home`. Don't repeat the coordinates in chat.
 
-Photos taken between stops stay out. To add photos from the road, `trip.py photos ... --on-the-way --home LAT,LNG` (or `--no-home`). When it says some photos have no place in them, it can't tell if they were taken at home: ask the person to look.
+Photos from before the first stop, after the last one, and around a stay at home are left out. To add photos from the way there or back, `trip.py photos ... --on-the-way --home LAT,LNG` (or `--no-home`). When it says some photos have no place in them, it can't tell if they were taken at home: ask the person to look.
 
-Then drop every stop that isn't the trip (an errand before leaving, a shop near home): `{"drop": "s1"}`. Its roads and its photos' time go with it, so the map shows a gap. For a stop that isn't private, `{"drop": "s2", "join": true}` keeps one road that passes through it.
+Then drop every stop that isn't the trip (an errand before leaving, a shop near home): `{"drop": "s1"}`. Its roads, and the time of its photos and of the way to and from it, go with it, so the map shows a gap. Drop before bringing the photos in: photos already in stay until they are hidden. For a stop that isn't private, `{"drop": "s2", "join": true}` keeps one road that passes through it.
 
 ## 2. Cross-check, before asking anything
 For every stop left, find out what you can on your own:

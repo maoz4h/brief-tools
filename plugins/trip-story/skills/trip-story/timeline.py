@@ -97,17 +97,30 @@ def _homes(data, visits, home, guessed):
         if _dict(p).get("label") == "HOME":
             homes.append(latlng(p.get("placeLocation")))
     homes = [h for h in homes + [v["at"] for v in visits if v["type"] == "HOME"] if h]
+    places = []  # each guessed place once, with every visit to it
     for v in visits:
         if v["type"] != "INFERRED_HOME" or (v["at"] and any(meters(h, v["at"]) <= HOME_M for h in homes)):
             continue
-        if guessed is None:
-            raise TripError("Google guesses that the place you were at from %s to %s is your home, so nothing was "
-                            "written; say --guessed home if it is, or --guessed stop if it's a hotel or a friend's"
-                            % (_iso(v["from"]).replace("T", " "), _iso(v["to"]).replace("T", " ")))
-        if guessed == "home":
+        if not v["at"]:
+            v["type"] = "HOME"  # nothing to show or ask about; it only breaks the way
+            continue
+        group = next((g for g in places if any(meters(x["at"], v["at"]) <= HOME_M for x in g)), None)
+        if group:
+            group.append(v)
+        else:
+            places.append([v])
+    answers = guessed.split(",") if guessed else []
+    if len(answers) != len(places) and (places or answers):
+        when = ["%d) from %s to %s" % (n, _iso(g[0]["from"]).replace("T", " "), _iso(g[0]["to"]).replace("T", " "))
+                for n, g in enumerate(places, 1)]
+        raise TripError("nothing was written: Google guesses that %d places could be the home%s. Say for each, in this "
+                        "order, home or stop (a hotel, a friend's), like --guessed %s"
+                        % (len(places), ": " + "; ".join(when) if when else "",
+                           ",".join(["stop"] * (len(places) - 1) + ["home"]) if places else "nothing at all"))
+    for g, answer in zip(places, answers):
+        for v in g if answer == "home" else []:
             v["type"] = "HOME"
-            if v["at"]:
-                homes.append(v["at"])
+            homes.append(v["at"])
     return homes
 
 
@@ -174,7 +187,12 @@ def cut(path, first, last, home=None, no_home=False, guessed=None):
     visits.sort(key=lambda v: v["from"])
     points.sort(key=lambda x: x[0])
     homes = _homes(data, visits, home, guessed)
-    if not homes and not no_home and not any(v["type"] == "HOME" for v in visits):
+    blind = next((v for v in visits if v["type"] == "HOME" and not v["at"]), None)
+    if blind and not homes:
+        raise TripError("the export says there was a stay at home from %s to %s but not where, so nothing was written; "
+                        "give the home with --home LAT,LNG" % (_iso(blind["from"]).replace("T", " "),
+                                                               _iso(blind["to"]).replace("T", " ")))
+    if not homes and not no_home:
         raise TripError("can't tell where home is in this export, so nothing was written; "
                         "give it with --home LAT,LNG, or say --no-home if the trip never touched home")
 

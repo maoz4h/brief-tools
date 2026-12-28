@@ -2,7 +2,7 @@
 """trip-story's helper. Everything lives in one private trip folder: trip.json, cards.json, photos/ and out/.
 
   trip.py new FOLDER --from DAY --to DAY [--timeline FILE] [--lang en] [--home LAT,LNG | --no-home]
-             [--guessed home|stop]
+             [--guessed home|stop[,...]]
   trip.py fetch FOLDER --link ALBUM    a shared Google Photos album's photos of these dates, into FOLDER/in
   trip.py photos FOLDER --in PHOTOS [--on-the-way] [--home LAT,LNG | --no-home]
   trip.py show FOLDER            the stops, what is known about each and from where
@@ -156,6 +156,7 @@ def edit(trip, changes):
                 half["lat"], half["lng"] = x["lat"], x["lng"]
             for s in (stop, new):
                 s.pop("spots", None)
+                s["part_of"] = stop.get("part_of", stop["id"])  # their roads end where Google put the whole stay
             stop.update(to=at, level="guess", why="split in two", photos=[p for p in stop["photos"] if p not in new["photos"]])
             for r in trip["route"]:
                 if r["ends"][0] == stop["id"]:
@@ -187,19 +188,30 @@ def edit(trip, changes):
 
 
 def _unroute(trip, stop, join=False):
-    """A dropped stop takes its roads and its time with it, so nothing shows where it was. With join, for a place that
-    isn't private, the two roads become one and pass through it."""
+    """A dropped stop takes its roads and its time with it, so nothing shows where it was. Half of a split stay takes
+    the whole stay's roads, because they end at the point Google gave for both. With join, for a place that isn't
+    private, the road stays and passes through it."""
     sid = stop["id"]
-    before = next((r for r in trip["route"] if r["ends"][1] == sid), None)
-    after = next((r for r in trip["route"] if r["ends"][0] == sid), None)
-    trip["route"] = [r for r in trip["route"] if sid not in r["ends"]]
     if join:
-        if before and after:
-            trip["route"].append({"day": after["day"], "ends": [before["ends"][0], after["ends"][1]],
-                                  "points": before["points"] + after["points"]})
-            trip["route"].sort(key=lambda r: int(r["ends"][0][1:]))
+        half = next((s for s in trip["stops"] if stop.get("part_of") and s.get("part_of") == stop["part_of"]), None)
+        before = next((r for r in trip["route"] if r["ends"][1] == sid), None)
+        after = next((r for r in trip["route"] if r["ends"][0] == sid), None)
+        if half:
+            for r in trip["route"]:
+                r["ends"] = [half["id"] if x == sid else x for x in r["ends"]]
+        elif before and after:
+            before.update(day=after["day"], ends=[before["ends"][0], after["ends"][1]],
+                          points=before["points"] + after["points"])
+            trip["route"].remove(after)
+        trip["route"] = [r for r in trip["route"] if sid not in r["ends"]]
         return
-    trip["away"] = timeline.without(trip.get("away") or [], stop["from"], stop["to"])
+    gone = {sid} | {s["id"] for s in trip["stops"] if stop.get("part_of") and s.get("part_of") == stop["part_of"]}
+    trip["route"] = [r for r in trip["route"] if not gone & set(r["ends"])]
+    # its time, and the way to it and from it
+    a = max([s["to"] for s in trip["stops"] if s["from"] <= stop["from"]], default="")
+    b = min([s["from"] for s in trip["stops"] if s["from"] > stop["from"]], default="~")
+    if a < stop["to"]:  # else it was inside a longer stop, whose time stays
+        trip["away"] = timeline.without(trip.get("away") or [], a, max(a, b))
 
 
 def _next(trip):
@@ -312,14 +324,14 @@ def main(argv):
     if len(words) < 2:
         raise TripError(__doc__.strip())
     cmd, folder = words[0], os.path.abspath(os.path.expanduser(words[1]))
+    if in_a_repo(folder):
+        raise TripError("that folder is inside a git repository, where a trip's places and photos could be pushed; "
+                        "%s outside it" % ("pick a folder" if cmd == "new" else "move the trip"))
     if cmd == "new":
-        if in_a_repo(os.path.dirname(folder)) or in_a_repo(folder):
-            raise TripError("that folder is inside a git repository, where a trip's places and photos could be pushed; "
-                            "pick a folder outside it")
         if os.path.exists(os.path.join(folder, "trip.json")):
             raise TripError("there is already a trip in that folder")
-        if opts.get("guessed", "home") not in ("home", "stop"):
-            raise TripError("--guessed is home or stop")
+        if not re.fullmatch(r"(home|stop)(,(home|stop))*", opts.get("guessed", "home")):
+            raise TripError("--guessed is home or stop, one for each place, with commas between")
         if "from" not in opts or "to" not in opts:
             raise TripError("give --from and --to")
         timeline.window(opts["from"], opts["to"])

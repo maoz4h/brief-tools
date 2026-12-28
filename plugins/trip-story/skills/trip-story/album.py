@@ -11,6 +11,7 @@ import os
 import re
 import sys
 import tempfile
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
@@ -315,14 +316,15 @@ def _lines(text, width, size, low, high):
     for part in text.split("\n"):
         x, n = 0, n + 1
         for word in part.split(" "):
-            long = sum(high if ch.isupper() or ord(ch) > 0x2000 else low for ch in word) * size
+            long = sum(1.4 if ord(ch) > 0x1F000 else 1.05 if unicodedata.east_asian_width(ch) in "WF" else
+                       high if ch.isupper() or ord(ch) > 0x2000 else low for ch in word) * size
             if x and x + low * size + long > width:
                 x, n = 0, n + 1
             elif x:
                 x += low * size
             x += long
-            while x > width:  # a word longer than the line is cut
-                x, n = x - width, n + 1
+            while x > width:  # a word longer than the line is cut between letters
+                x, n = x - max(width - size, size), n + 1
     return n
 
 
@@ -334,9 +336,9 @@ def fit(heading, text, box, h, head=HEAD):
     while True:
         tall = 0
         if heading:
-            tall += (_lines(heading, box[2], top, 0.64, 0.84) * 1.12 + 0.3) * top
+            tall += (_lines(heading, box[2], top, 0.64, 1.0) * 1.12 + 0.3) * top
         if text:
-            tall += _lines(text, box[2], body, 0.54, 0.72) * 1.5 * body
+            tall += _lines(text, box[2], body, 0.54, 0.9) * 1.5 * body
         if tall <= box[3]:
             return top, body
         if heading and top * 0.95 > body * 1.05:
@@ -368,7 +370,7 @@ def check(trip):
     if n > high:
         bad.append("%d pages, and Lupa's longest %s book is %d" % (n, album["book"], high))
     if n % 2:
-        bad.append("an odd number of pages; Lupa adds them two at a time")
+        bad.append("an odd number of pages, and Lupa adds them two at a time: add one, or put two photos on one page")
     ok = _photos(trip)
     rtl = trip.get("dir") == "rtl"
 

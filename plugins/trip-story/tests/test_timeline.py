@@ -107,10 +107,35 @@ class Cut(Case):
                 del v["visit"]["topCandidate"]["placeLocation"]
             data = {"semanticSegments": [
                 visit("2030-05-10T10:00", "2030-05-10T11:00", CAFE, "PLACE_cafe_cafe"),
-                path([("2030-05-10T11:20", (10.128, 20.543)), ("2030-05-10T12:50", (10.128, 20.543))]), v,
+                path([("2030-05-10T11:20", (10.2, 20.7)), ("2030-05-10T12:50", (10.2, 20.7))]), v,
                 visit("2030-05-10T13:00", "2030-05-10T14:00", (10.5, 20.9), "PLACE_lake_lake")]}
-            trip, _ = self.cut(data)
+            if not place:
+                for k in ({}, {"no_home": True}):
+                    with self.assertRaisesRegex(TripError, "but not where"):
+                        self.cut(data, **k)
+            trip, _ = self.cut(data, home=HOME)
             self.assertEqual((trip["route"], len(trip["away"])), ([], 2), (level, place))
+
+    def test_every_guessed_home_gets_its_own_answer(self):
+        data = {"semanticSegments": [
+            visit("2030-05-10T00:00", "2030-05-10T08:00", (11.0, 21.0), "PLACE_hotel_hotel", 0.9, "INFERRED_HOME"),
+            visit("2030-05-10T10:00", "2030-05-10T11:00", CAFE, "PLACE_cafe_cafe"),
+            visit("2030-05-10T20:00", "2030-05-10T23:00", HOME, "PLACE_home_home", 0.9, "INFERRED_HOME")],
+            "userLocationProfile": {"frequentPlaces": [{"label": "HOME", "placeLocation": "12.0000000°, 23.0000000°"}]}}
+        for k in ({}, {"guessed": "stop"}, {"guessed": "home"}):
+            with self.assertRaisesRegex(TripError, "1\\).*08:00; 2\\).*20:00"):
+                self.cut(data, **k)
+        trip, _ = self.cut(data, guessed="stop,home")
+        self.assertEqual([s["place_id"] for s in trip["stops"]], ["PLACE_hotel_hotel", "PLACE_cafe_cafe"])
+        self.assertNotIn("10.123", json.dumps(trip))
+
+    def test_a_guessed_home_with_no_place_only_breaks_the_way(self):
+        data = export()
+        v = visit("2030-05-10T14:10", "2030-05-10T14:40", HOME, "PLACE_x_x_x_x", 0.9, "INFERRED_HOME")
+        del v["visit"]["topCandidate"]["placeLocation"]
+        data["semanticSegments"].append(v)
+        trip, _ = self.cut(data)
+        self.assertEqual((len(trip["stops"]), len(trip["route"]), len(trip["away"])), (3, 1, 2))
 
     def test_a_visit_inside_a_longer_one_doesnt_end_it(self):
         data = export()
