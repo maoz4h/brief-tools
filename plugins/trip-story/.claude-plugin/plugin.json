@@ -1,0 +1,8 @@
+{
+  "name": "trip-story",
+  "version": "0.1.0",
+  "description": "Turns a trip into a page to share, a WhatsApp message, a Google Maps link with every stop, and a photo album sized for printing at Lupa. Give it a Google Timeline export, a shared photo album, or both; it checks the places, asks a few cards about the rest, and keeps your home out of everything.",
+  "license": "MIT",
+  "author": { "name": "brief-tools" },
+  "repository": "https://github.com/maoz4h/brief-tools"
+}

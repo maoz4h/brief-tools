@@ -74,6 +74,11 @@
       "name": "dev-loop",
       "source": "./plugins/dev-loop",
       "description": "For people who publish code: a leak scan before every push to a public repo (your own private words and files, plus secrets), a model review of each pull request that sets a required check, and one page with all your projects' roadmaps. Start with /dev-loop:setup."
+    },
+    {
+      "name": "trip-story",
+      "source": "./plugins/trip-story",
+      "description": "Turns a trip into a page to share, a WhatsApp message, a Google Maps link and a photo album sized for printing at Lupa, from your Google Timeline, your photos, or both. Asks a few cards about what it can't know, and keeps your home out of everything. Start with /trip-story:setup."
     }
   ]
 }

@@ -167,5 +167,53 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(self.run_it(line(), day="today")[0], 2)
 
 
+class SourcesTest(unittest.TestCase):
+    """The bug: Goozali was read, but the run copied "failed: Goozali" from the day before and reported it broken."""
+    OLD = "".join(line(f"2026-01-0{d}", failed="Goozali (no GOOZALI_API_KEY)") for d in (5, 6, 7))
+
+    def check(self, seen, really_failed):
+        return collect.check_steps(CONFIG, seen, DAY, True, really_failed)[0]
+
+    def test_a_failure_copied_from_yesterday_is_named(self):
+        found = self.check(self.OLD + line(failed="Goozali (no GOOZALI_API_KEY)"), set())
+        self.assertEqual(len(found), 1)
+        self.assertIn("says Goozali failed, but collect.py read it", found[0])
+        self.assertEqual(self.check(self.OLD + line(), set()), [])
+
+    def test_the_collect_line_counts_too(self):
+        self.assertIn("Collect line", self.check(f"- {DAY} · Collect · 3 new; Drushim failed (403)\n" + line(), set())[0])
+
+    def test_a_failure_left_out_is_named(self):
+        self.assertIn("Goozali failed this run", self.check(line(), {"Goozali"})[0])
+        self.assertEqual(self.check(line(failed="Goozali (HTTP 401)"), {"Goozali"}), [])
+
+    def test_a_corrected_line_later_that_day_counts(self):
+        self.assertEqual(self.check(line(failed="Goozali (x)") + line(), set()), [])
+
+    def test_nothing_to_compare_with_changes_nothing(self):
+        self.assertEqual(self.check(line(failed="Goozali (x)"), None), [])
+
+    def test_a_run_leaves_its_failures_for_the_check(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.addCleanup(lambda p=collect.report_path(d): os.path.exists(p) and os.remove(p))
+            self.assertIsNone(collect.load_report(d))
+            real = collect.DATA, collect.collect_all
+            self.addCleanup(lambda: (setattr(collect, "DATA", real[0]), setattr(collect, "collect_all", real[1])))
+            collect.DATA = d
+            collect.collect_all = lambda failed=None: failed.extend(["Getro VC boards", "HN Who is hiring"]) or []
+            with contextlib.redirect_stdout(io.StringIO()):
+                collect.main(os.path.join(d, "candidates.json"))
+            self.assertEqual(collect.load_report(d), {"Getro", "HN"})
+            self.assertEqual(os.listdir(d), ["candidates.json"], "nothing extra in the data repo")
+            self.assertEqual(os.stat(collect.report_path(d)).st_mode & 0o077, 0)
+            open(os.path.join(d, "config.md"), "w").write(CONFIG)
+            open(os.path.join(d, "seen.md"), "w").write(self.OLD + line(failed="Goozali (x)"))
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(collect.check_steps_main(d, DAY), 1)
+            self.assertNotIn("Add to the commit message", out.getvalue())
+            self.assertIsNone(collect.load_report(d, max_hours=-1))
+
+
 if __name__ == "__main__":
     unittest.main()
