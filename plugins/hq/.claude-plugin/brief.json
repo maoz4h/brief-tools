@@ -212,7 +212,7 @@
     },
     {
       "name": "Phone widget updates by itself",
-      "does": "The phone gets a changed list within a minute or so, not on the next hourly run. A small part of the plugin sends it from any Claude Code chat open on this computer, with no model involved. It checks each time that the page is still private to you, and stops if it isn't.",
+      "does": "The phone gets a changed list within a minute or so, not on the next hourly run. A small part of the plugin sends it from a chat open in your Brief folder, with no model involved; with none open, it goes on the hourly run. It checks each time that the page is still private to you, and stops if it isn't.",
       "fits": "they have the phone widget and it still shows a question they already answered",
       "needs": [
         "desktop",

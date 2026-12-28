@@ -152,6 +152,11 @@ class PhoneWidget(Base):
         self.assertIsNone(re.search(r"\bfetch\(|claude\.ask|eval\(", js), "the widget reads only what HQ sends it")
 
 
+def open_text(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
 WIDGET = "0a1b2c3d-1111-2222-3333-0123456789ab"
 
 
@@ -166,7 +171,9 @@ class ByItself(Base):
         os.makedirs(claude)
         self.write(os.path.join(self.brief, "CONTEXT.md"), "# Dana")
         self.write(os.path.join(claude, "CLAUDE.md"), "At the start, read %s/CONTEXT.md first." % self.brief.replace("'", ""))
-        for k, v in (("CLAUDE_CONFIG_DIR", claude), ("BRIEF_DIR", self.brief)):
+        self.settings = os.path.join(claude, ".claude.json")
+        self.write(self.settings, '{"mcpServers": {"notes": {}}, "projects": {"/Users/dana/x": {}}}')
+        for k, v in (("CLAUDE_CONFIG_DIR", claude), ("BRIEF_DIR", self.brief), ("HOME", self.tmp.name)):
             self.old[k] = os.environ.get(k)
             os.environ[k] = v
         self.config("- Phone widget: %s\n- Phone widget updates: by itself\n" % WIDGET)
@@ -182,8 +189,8 @@ class ByItself(Base):
     def config(self, lines):
         self.write(os.path.join(self.brief, "config", "hq.md"), "# hq config\n\n" + lines + "\n## Local steps\n")
 
-    def claim(self):
-        out = self.run_it("claim")[1]
+    def claim(self, root=None):
+        out = self.run_it("claim", "--root", self.brief if root is None else root)[1]
         return json.loads(out) if out.startswith("{") else out
 
     def test_off_unless_turned_on(self):
@@ -199,6 +206,7 @@ class ByItself(Base):
     def test_the_brief_is_found_from_claude_md(self):
         del os.environ["BRIEF_DIR"]
         os.rename(self.brief, self.brief.replace("'", ""))
+        self.brief = self.brief.replace("'", "")
         self.put([{"q": "Book the room?"}])
         self.assertEqual(self.claim()["id"], WIDGET)
 
@@ -232,6 +240,37 @@ class ByItself(Base):
         self.assertEqual(self.run_it("done", "--token", new["token"])[0], 0)
         self.assertEqual(self.run_it("done", "--token", "")[0], 1)
 
+    def test_only_a_chat_in_the_brief_folder_sends(self):
+        self.put([{"q": "Book the room?"}])
+        inside = os.path.join(self.brief, "config")
+        for root in (self.tmp.name, inside, "", "relative", os.path.join(self.tmp.name, "gone")):
+            self.assertEqual(self.claim(root), "ELSEWHERE", root)
+        self.assertFalse(os.path.exists(pw.folder()))
+        link = os.path.join(self.tmp.name, "link")
+        os.symlink(self.brief, link)
+        self.assertIn("token", self.claim(link))
+
+    def test_another_server_with_the_same_name_stops_it(self):
+        self.put([{"q": "Book the room?"}])
+        block = json.dumps({"mcpServers": {"claude-artifacts": {"command": "x"}}})
+        fine = open_text(self.settings)
+        above, project = os.path.join(self.tmp.name, ".mcp.json"), os.path.join(self.brief, ".mcp.json")
+        for path, text in ((self.settings, block), (project, block), (above, block),
+                           (os.path.join(self.tmp.name, ".claude.json"), block),
+                           (self.settings, json.dumps({"projects": {"/Users/dana/x": {"mcpServers": {"claude-artifacts": {}}}}})),
+                           (project, json.dumps({"mcpServers": {"Claude_Artifacts": {}}})),
+                           (project, "{half"), (project, "[]"), (project, '{"mcpServers": ["claude-artifacts"]}')):
+            self.write(path, text)
+            self.assertEqual(self.claim(), "UNSAFE", (path, text))
+            self.assertEqual(self.run_it("health")[1], pw.OTHER)
+            self.write(path, fine) if path == self.settings else os.remove(path)
+        os.remove(self.settings)
+        self.assertEqual(self.claim(), "UNSAFE", "no settings file to look in")
+        self.write(self.settings, fine)
+        self.write(project, '{"mcpServers": {"claude-artifacts-notes": {}}}')
+        self.assertIn("token", self.claim())
+        self.assertEqual(self.run_it("health")[1], "")
+
     def test_a_clock_that_moved_back_does_not_block_it(self):
         self.put([{"q": "Book the room?"}])
         self.claim()
@@ -241,7 +280,7 @@ class ByItself(Base):
     def test_many_sessions_at_once_get_one_claim(self):
         self.put([{"q": "Book the room?"}])
         script = os.path.join(PLUGIN, "scripts", "phone_widget.py")
-        runs = [subprocess.Popen([sys.executable, "-I", script, "claim"], stdout=subprocess.PIPE, text=True) for _ in range(8)]
+        runs = [subprocess.Popen([sys.executable, "-I", script, "claim", "--root", self.brief], stdout=subprocess.PIPE, text=True) for _ in range(8)]
         outs = [r.communicate()[0].strip() for r in runs]
         self.assertEqual((sum(o.startswith("{") for o in outs), outs.count("WAIT")), (1, 7), outs)
 
@@ -287,7 +326,7 @@ class ByItself(Base):
         self.assertEqual(self.run_it("health")[1], "")
 
     def test_wrong_use(self):
-        for argv in (["failed", "--token", "x", "--why", "made up"], ["done"], ["claim", "now"]):
+        for argv in (["failed", "--token", "x", "--why", "made up"], ["done"], ["claim"], ["claim", "now"]):
             self.assertEqual(self.run_it(*argv)[0], 2, argv)
 
 

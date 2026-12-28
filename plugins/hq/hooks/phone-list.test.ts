@@ -27,6 +27,7 @@ function world(on: any, o: Options = {}) {
     return { value: { kind: 'file', size: 1, mtimeMs: w.changed, isLink: false } }
   })
   on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
+  on('session.root', () => ({ value: '/Users/dana/brief' }))
   on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: '/plugins/hq' } }))
   on('process.run', (_: unknown, e: any) => {
     if (e.argv[0] !== (o.python ?? 'python3')) throw new Error('not found')
@@ -62,7 +63,7 @@ test('a changed list goes to the page as one edit of data.json, and only then co
   await (await start($, w))()
   expect(tools(w)).toEqual(['get_artifact', 'read_file', 'edit_version'])
   expect(w.calls[2]!.args).toEqual({ slug: ID, base_version: 'v1', path: 'data.json', edits: [{ old_text: OLD, new_text: NEW }] })
-  expect(w.runs).toEqual([['claim'], ['done', '--token', 't1']])
+  expect(w.runs).toEqual([['claim', '--root', '/Users/dana/brief'], ['done', '--token', 't1']])
 })
 
 for (const [name, page] of [
@@ -77,6 +78,33 @@ for (const [name, page] of [
     expect(w.runs[1]).toEqual(['failed', '--token', 't1', '--why', 'shared'])
   })
 }
+
+test('nothing is read or written when the page does not say who sees its folder', async ($, on) => {
+  const w = world(on, { page: facts({ folder_audience: undefined }) })
+  await (await start($, w))()
+  expect(tools(w)).toEqual(['get_artifact'])
+  expect(w.runs[1]).toEqual(['failed', '--token', 't1', '--why', 'read'])
+})
+
+test('outside the Brief nothing is sent, and it is asked again only after ten minutes', async ($, on) => {
+  const w = world(on, { claims: ['ELSEWHERE'] })
+  const tick = await start($, w)
+  await tick()
+  w.changed = 2
+  await tick(9 * MIN)
+  expect(w.runs.length).toBe(1)
+  expect(w.calls).toEqual([])
+})
+
+test('a session that ever saw another server with that name never sends', async ($, on) => {
+  const w = world(on, { claims: ['UNSAFE', CLAIM] })
+  const tick = await start($, w)
+  await tick()
+  w.changed = 2
+  await tick(24 * 60 * MIN)
+  expect(w.runs.length).toBe(1)
+  expect(w.calls).toEqual([])
+})
 
 test('a page that does not say who sees it counts as unreadable, never as private', () => {
   expect(privateVersion(facts({ read: undefined }) as never, ID)).toEqual({ why: 'read' })

@@ -630,4 +630,7 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - `shared_live` is never sent, so the server itself refuses if the page gets shared between the check and the write.
 - With the option on, HQ's hourly run doesn't upload at all; it only runs `health`.
 - **Not verified: a real write from a hook.** Reads were seen to work with no prompt. The tests use a made-up server, so its wording for a conflict and the exact text `read_file` returns are taken from its descriptions. Try it once on a real widget before trusting it.
-- Known limit: it needs a Claude Code chat open on the computer whose session has the `claude-artifacts` server. With none open the widget says its list is old after 12 hours.
+- Security review, fixed: a server is called by its name, so another one named `claude-artifacts` (a project's `.mcp.json`, or `~/.claude.json`) could have received the list. It now sends only when the session's root is the Brief folder itself, and refuses for the whole session when a settings file names such a server or can't be read. A page that doesn't say who sees its folder counts as unreadable.
+- Not covered: a server given only on the command line (`--mcp-config`), or by an organization's managed settings; no file the script reads shows it.
+- Two config tests in `test_hq.py` stood below `unittest.main()` and never ran; they are in the class now.
+- Known limit: it needs a chat open in the Brief folder whose session has the `claude-artifacts` server. With none open, HQ's hourly run is such a session, and sends if it stays open about half a minute. With none open the widget says its list is old after 12 hours.

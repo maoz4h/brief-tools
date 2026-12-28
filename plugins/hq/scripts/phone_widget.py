@@ -7,8 +7,11 @@
   phone_widget.py sent             after the upload worked: remember what the phone has
 
 With `- Phone widget updates: by itself` in config/hq.md, hq's hook (hooks/phone-list.ts) sends the list, and uses:
-  phone_widget.py claim            prints one JSON line {"id", "token", "data"} when this session should send now;
-                                   otherwise OFF, SAME (nothing new) or WAIT (another session is at it, or too soon)
+  phone_widget.py claim --root <the session's project folder>
+                                   prints one JSON line {"id", "token", "data"} when this session should send now;
+                                   otherwise OFF, ELSEWHERE (not a chat in the Brief folder, so it never sends),
+                                   UNSAFE (another server has the page server's name, or that can't be checked),
+                                   SAME (nothing new) or WAIT (another session is at it, or too soon)
   phone_widget.py done --token <t>                  it was sent
   phone_widget.py failed --token <t> --why <word>   it wasn't; <word> is one of WHY below
   phone_widget.py health           for hq's hourly run: one line when the phone isn't getting the list, else nothing
@@ -41,6 +44,10 @@ RETRY = 600          # seconds to leave the page alone after a failure
 RETRY_SHARED = 3600  # the same, when the page is shared: only the person can change that
 QUIET = 2 * 3600     # failures shorter than this fix themselves, and aren't worth a line
 SHARED = ("Your phone widget is shared with others, so I stopped updating it. Make it private, or turn the option off.")
+SERVER = "claude-artifacts"  # the app's own page server, as hooks/phone-list.ts calls it
+OTHER = ("I stopped updating your phone widget: I can't be sure that the page server is the Claude app's own. Either your "
+         "Claude settings (~/.claude.json, or .mcp.json in or above your Brief folder) name another MCP server "
+         "\"claude-artifacts\", or one of those files can't be read. Fix that and open a new chat.")
 WHY = {"shared": SHARED, "no-tools": "no open session could reach your Claude pages",
        "read": "its page couldn't be read", "live-file": "the list on its page isn't in the form expected",
        "conflict": "its page kept changing", "refused": "the upload was refused", "slow": "the upload took too long"}
@@ -137,8 +144,8 @@ def text_of(path):
         return ""
 
 
-def brief_config():
-    """The settings at the top of config/hq.md in the person's Brief, found as the brief plugin finds it."""
+def brief_folder():
+    """The person's Brief, found as the brief plugin finds it; None when there is none."""
     claude = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
     named = text_of(os.path.join(claude, "CLAUDE.md"))
     places = [os.environ.get("BRIEF_DIR")] if os.environ.get("BRIEF_DIR") else (
@@ -146,13 +153,62 @@ def brief_config():
         + re.findall(r"read [\"'`]?([~/][^\n\"'`]*?)/CONTEXT\.md", named) + ["~/Dev/brief"])
     for place in map(os.path.expanduser, places):
         if os.path.isabs(place) and os.path.isfile(os.path.join(place, "CONTEXT.md")):
-            return re.split(r"^## ", text_of(os.path.join(place, "config", "hq.md")), maxsplit=1, flags=re.M)[0]
-    return ""
+            return os.path.realpath(place)
+    return None
+
+
+def is_brief(root):
+    """Is this the Brief folder itself? A folder inside it or a copy of it can bring settings of its own."""
+    brief = brief_folder()
+    try:
+        return bool(brief and root and os.path.isabs(root)) and os.path.samefile(brief, root)
+    except OSError:
+        return False
+
+
+def names_other_server(value):
+    """Does an "mcpServers" block name a server that could be taken for the app's own page server?"""
+    if value is None:
+        return False
+    if not isinstance(value, dict):
+        raise ValueError("not a list of servers")
+    # Claude Code also accepts a name in its tool spelling, where every other sign is "_".
+    return any(re.sub(r"[^a-z0-9]", "_", str(n).lower()) == SERVER.replace("-", "_") for n in value)
+
+
+def is_apps_own_server(root):
+    """True only when no settings of the person or the project define a server with the page server's name.
+    The app gives its own server to the session directly, so a definition in a file is always someone else's."""
+    home = os.path.expanduser("~")
+    own = {os.path.join(d, ".claude.json") for d in (home, os.environ.get("CLAUDE_CONFIG_DIR") or home)}
+    shared, folder_ = [], os.path.realpath(root)
+    while True:  # Claude Code reads .mcp.json from the folders above as well
+        shared.append(os.path.join(folder_, ".mcp.json"))
+        if os.path.dirname(folder_) == folder_:
+            break
+        folder_ = os.path.dirname(folder_)
+    try:
+        found = [p for p in own if os.path.lexists(p)]
+        if not found:
+            return False  # nowhere to look means it can't be checked
+        for path in found + [p for p in shared if os.path.lexists(p)]:
+            with open(path, encoding="utf-8") as f:
+                settings = json.load(f)
+            projects = settings.get("projects") or {}
+            blocks = [settings.get("mcpServers")] + [p.get("mcpServers") for p in projects.values()]
+            if any([names_other_server(b) for b in blocks]):
+                return False
+        return True
+    except (OSError, ValueError, AttributeError):
+        return False
 
 
 def automatic():
     """The widget's id, only when the person turned on updates by itself; otherwise None."""
-    text = brief_config()
+    brief = brief_folder()
+    if not brief:
+        return None
+    text = re.split(r"^## ", text_of(os.path.join(brief, "config", "hq.md")), maxsplit=1, flags=re.M)[0]
 
     def field(key):
         m = re.search(r"^- " + key + r":[ \t]*(.*?)[ \t]*$", text, re.M)
@@ -190,15 +246,26 @@ def seconds():
     return dt.datetime.now(dt.timezone.utc).timestamp()
 
 
-def claim():
+def claim(root):
     widget = automatic()
     if not widget:
         print("OFF")
         return 0
+    if not is_brief(root):
+        print("ELSEWHERE")
+        return 0
+    is_safe = is_apps_own_server(root)
     with Shared() as s:
         now = seconds()
         if not 0 <= now - s.time("seen") < 1800:
             s.put(seen=now)  # the hook runs; health looks at this
+        if not is_safe:
+            if s.state.get("why") != "other-server":
+                s.put(why="other-server")
+            print("UNSAFE")
+            return 0
+        if s.state.get("why") == "other-server":
+            s.put(why="")
         # A time further ahead than it can be was written before the computer's clock moved back.
         if now < s.time("lease") <= now + LEASE or now < s.time("next") <= now + RETRY_SHARED:
             print("WAIT")
@@ -235,8 +302,8 @@ def health():
         return 0
     with Shared() as s:
         now, why = seconds(), s.state.get("why")
-        if why == "shared":
-            print(SHARED)
+        if why in ("shared", "other-server"):
+            print(SHARED if why == "shared" else OTHER)
         elif why in WHY and now - s.time("since") > QUIET:
             print("Your phone widget has an old list: " + WHY[why] + ". It keeps trying.")
         elif not s.time("seen"):
@@ -282,8 +349,8 @@ def main(argv):
         return start(argv[2])
     if argv == ["sent"]:
         return sent()
-    if argv == ["claim"]:
-        return claim()
+    if argv[:2] == ["claim", "--root"] and len(argv) == 3:
+        return claim(argv[2])
     if argv == ["health"]:
         return health()
     if argv[:2] == ["done", "--token"] and len(argv) == 3:

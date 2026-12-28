@@ -4,7 +4,7 @@ Newest first. The first line under each date is what users see after an update, 
 
 ## 2026-12-28 (1.9.0)
 A new option, off until you turn it on: the phone widget's list updates by itself, about a minute after it changes.
-- hq 1.9.0. `Phone widget updates: by itself` (`/hq:setup`; the default stays `hourly`). A small part of the plugin sends the list from any Claude Code chat open on your computer, with no model involved. Before each upload it checks that the page is private to you, and stops when it isn't. Only one chat sends at a time, a burst of changes goes up once, and an unchanged list is sent again after 6 hours. If it keeps failing for two hours, HQ's hourly run tells you why, once a day.
+- hq 1.9.0. `Phone widget updates: by itself` (`/hq:setup`; the default stays `hourly`). A small part of the plugin sends the list from a chat open in your Brief folder, with no model involved; with none open, the list goes when HQ's hourly run opens one. It never sends when your Claude settings name another server like the app's own page server. Before each upload it checks that the page is private to you, and stops when it isn't. Only one chat sends at a time, a burst of changes goes up once, and an unchanged list is sent again after 6 hours. If it keeps failing for two hours, HQ's hourly run tells you why, once a day.
 
 ## 2026-12-27 (1.8.0)
 A new option, off until you turn it on: your open questions on your Android phone's Home screen.

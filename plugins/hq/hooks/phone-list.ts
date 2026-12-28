@@ -2,7 +2,8 @@ import type { EngineInterface, Register } from 'claude-code'
 
 // The phone widget's list, sent by itself (hq's option "Phone widget updates: by itself"). No model takes part.
 // scripts/phone_widget.py decides whether to send, what, and which session does it. This file only carries that text to
-// the person's own page, and only while the page is private to them. Nothing here may ever get in a session's way.
+// the person's own page, and only while the page is private to them. It sends only from a chat in the Brief folder, and
+// only when no settings file defines another server with the page server's name (the script checks both). Nothing here may ever get in a session's way.
 
 const LOOK = 20_000 // how often the list file's time is looked at
 const AGAIN = 5 * 60_000 // how often to ask anyway: the 6-hour refresh, and tries after a failure
@@ -36,8 +37,9 @@ function parsed(text: string): Record<string, unknown> | null {
 export function privateVersion(result: Result, id: string): { version: string } | { why: Why } {
   if (result.isError) return { why: 'read' }
   const facts = texts(result).map(parsed).find(f => f?.slug === id)
-  if (!facts || typeof facts.version !== 'string' || !facts.version || typeof facts.read !== 'string') return { why: 'read' }
-  const isPrivate = facts.read === 'owner' && (facts.folder_audience === undefined || facts.folder_audience === 'owner')
+  if (!facts || typeof facts.version !== 'string' || !facts.version || typeof facts.read !== 'string' ||
+    typeof facts.folder_audience !== 'string') return { why: 'read' }
+  const isPrivate = facts.read === 'owner' && facts.folder_audience === 'owner'
   return isPrivate ? { version: facts.version } : { why: 'shared' }
 }
 
@@ -139,13 +141,15 @@ async function look($: EngineInterface): Promise<void> {
     if (changed === handled && now < askAt) return
     askAt = now + AGAIN
     holdUntil = now + WAIT // stands when the script fails
-    const out = await script($, ['claim'])
+    const out = await script($, ['claim', '--root', await $.session.root()])
     if (out === 'WAIT') {
       askAt = holdUntil
       return
     }
     handled = changed
-    holdUntil = out === 'OFF' ? now + OFF : 0
+    // A server is connected when the session starts, so taking it out of the settings later doesn't clear this session.
+    if (out === 'UNSAFE') holdUntil = Infinity
+    else holdUntil = out === 'OFF' || out === 'ELSEWHERE' ? now + OFF : 0
     const claim = claimOf(out)
     if (!claim) return
     const why = await send($, claim)
