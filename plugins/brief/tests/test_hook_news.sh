@@ -21,8 +21,13 @@ run "one no, last week"           none  "Feature news: no 2026-11-25 1"
 run "two no's: stopped"           none  "Feature news: stopped"
 run "yes, features left"          offer "Feature news: yes
 Features offered: installed-note, remember"
+# Every feature in features.md, read from the file: a list written here went stale with each new feature.
+ALL="$(grep -oE '^- [a-z0-9-]+ · ' "$(dirname "$HOOK")/../features.md" | sed 's/^- //; s/ · $//' | paste -sd, - | sed 's/,/, /g')"
+case "$ALL" in "build-loop, installed-note, "*", merge-sure"*) ;; *) echo "FAIL features.md not read: $ALL"; fail=1;; esac
 run "yes, all offered"            none  "Feature news: yes
-Features offered: build-loop, installed-note, remember, no-worse, house-rules, settings, worth-it-recall, tools-generated, keep-moving, brief-learn, options, guide, everything, paid-yes, project-folder, open-questions, cards-panel"
+Features offered: $ALL"
+run "yes, the newest one left"    offer "Feature news: yes
+Features offered: ${ALL%, *}"
 printf '%s\n' "Tips: off" > "$B/tips.md"
 run "tips stopped: no news"       none  "Feature news: yes"
 printf '%s\n' "- 2026-12-02 · hq/Meeting prep · ab12cd34 · fits · offered" > "$B/tips.md"

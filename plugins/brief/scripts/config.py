@@ -53,6 +53,8 @@ OPTIONAL = {
     "Weekly review": (r"on|off", "off"),
     # The strip of open questions above the message box (scripts/open_questions.py turns it on and off).
     "Open questions": (r"on|off", "off"),
+    # Where that strip is drawn: only in sessions in the Brief folder, or in every session (hooks/place.ts reads it).
+    "Open questions strip": (r"brief|everywhere", "brief"),
 }
 FREE_TEXT = ("Brief inbox", "Inbox folder", "Outbox folder", "Learn log", "Learn signals only", "Learn skip", "Push log")  # kept as written, not lowercased
 HEADER = """# brief config

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Brief plugin 0.17.0: the strip of open questions now shows only in chats that work in your Brief folder (a folder inside it and a git worktree of it count). **This changes the default**: it used to show in every chat. To get that back, add `- Open questions strip: everywhere` to `config/brief.md` in your Brief, or say "turn on Open questions everywhere"; it starts in your next session. Every chat still adds the questions it ends on, and an answer given there still clears them. A question from another chat now says which project folder it came from. If your Brief folder can't be found, the strip shows everywhere, as before.
 - New tool, trip-story 0.1.0: after a trip, give it the dates with a Google Timeline export, a shared photo album, or both. It checks the places, asks a few cards, and makes a page to share, a WhatsApp message, one Google Maps link with every stop, and a photo album in the sizes Lupa prints. Your home is cut out before anything else. `/plugin install trip-story@brief-tools`. Mac only.
 - job-scout 0.7.4: the daily run no longer says a source is broken when it was read fine that morning. It could copy yesterday's failure into today's summary; now the check before saving compares the summary with what the run really read.
 - group-digest 1.6.2: a PDF that WhatsApp closes by itself right after the download no longer stops the reading of that group. Your night jobs run a copy of the scripts, so say "refresh the night jobs" in `/group-digest:setup` after the update.

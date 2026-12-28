@@ -44,6 +44,7 @@ declare module 'claude-code' {
       ticks: string[]
       parked: Parked | null
       mine: Question | null
+      shown: boolean
     }
   }
 }
