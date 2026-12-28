@@ -1,0 +1,41 @@
+{
+  "name": "trip-story",
+  "interface": 2,
+  "summary": "Turns a trip into a page to share, a WhatsApp message, a map link and a photo album, from your Google Timeline, your photos, or both.",
+  "runs": "mac",
+  "schedule": "on demand",
+  "reads": [
+    "CONTEXT.md",
+    "config/brief.md",
+    "config/trip-story.md",
+    "a Google Timeline export the person gives, on this computer, only the trip's dates",
+    "a shared photo album or a folder of photos the person gives",
+    "public pages about the places, through the web (read only)"
+  ],
+  "writes": [
+    "config/trip-story.md (setup, remove, upgrade only)",
+    "tools.md (setup and remove only)",
+    "local: one folder per trip in the person's trips folder (places, clean copies of photos, page, album)",
+    "the person's Lupa account, through Lupa's own connector, only after their yes"
+  ],
+  "morning": "none",
+  "heartbeat": "none",
+  "needs": [
+    "brief"
+  ],
+  "secrets": [],
+  "local_data": [
+    "the trip's places and times, without the home",
+    "the trip's photos, with the place removed from each",
+    "the finished page and album"
+  ],
+  "config_format": 1,
+  "sample": "sample.md",
+  "options": [],
+  "settings": [
+    "Trips folder",
+    "Language",
+    "Album style",
+    "Book"
+  ]
+}

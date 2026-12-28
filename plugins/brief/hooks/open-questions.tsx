@@ -5,11 +5,15 @@ import type { Deck, Parked, Pick, Question, Replies } from '../types'
 import {
   answered, answersIn, carried, contextOf, deckFrom, deckOf, fileMessage, live, nextOpen, progress, skippedLines, SKIPPED, typed,
 } from './cards'
+import { placeOf } from './place'
+import type { Place } from './place'
 
 // The Brief plugin's "Open questions" option (off by default). A JSON list of { q, since, answers, src, context } in one
 // file that every tool shares: ~/.local/state/brief/open-questions.json, or the path in $BRIEF_OPEN_QUESTIONS.
 // scripts/open_questions.py creates it ("on") and deletes it ("off"); hq's hourly sync adds what it finds. While the
 // file is missing this module shows nothing and writes nothing.
+// The strip itself is drawn only in sessions that work in the person's Brief (place.ts). Everything behind it runs in
+// every session: a question any chat ends on goes on the list, and an answer given in that chat takes it off.
 export function listFile(home: string | undefined, override: string | undefined): string | null {
   const h = home ? home.replace(/\/+$/, '') : ''
   const o = (override ?? '').trim()
@@ -58,6 +62,9 @@ const ticks = atom({ plugin: 'brief', key: 'ticks' } as const, [] as string[])
 const parked = atom({ plugin: 'brief', key: 'parked' } as const, null as Parked | null)
 // The question this chat's last answer closed on, until the person writes again: what a typed "yes" answers.
 const mine = atom({ plugin: 'brief', key: 'mine' } as const, null as Question | null)
+
+// Whether the strip is drawn in this session.
+const isShown = atom({ plugin: 'brief', key: 'shown' } as const, true)
 
 const CARDS_REQUEST = 'Show my open questions as cards (from the strip).'
 
@@ -490,10 +497,29 @@ async function asReply($: EngineInterface, text: string): Promise<string> {
   return given.length === 0 ? text : given.map(a => answerLine(a.q, a.answer)).join('')
 }
 
+// Found once per session, and again only when the session moves to another folder.
+let found: { root: string; at: Place } | null = null
+
+/** Where this session works. */
+async function whereAmI($: EngineInterface): Promise<Place> {
+  let root: string
+  try {
+    root = await $.session.root()
+  } catch {
+    return { isShown: true, name: undefined }
+  }
+  if (found?.root !== root) found = { root, at: await placeOf($, root) }
+  return found.at
+}
+
 async function refresh($: EngineInterface) {
   const items = await current($)
   const f = items ? null : await files($)
   const at = await $.clock.now()
+  if (items || f) {
+    const { isShown: is } = await whereAmI($)
+    await update($, isShown, () => is) // before the list, so a strip that stays hidden never flashes
+  }
   if (items) {
     await update($, list, () => items)
     await settle($, items)
@@ -504,6 +530,7 @@ async function refresh($: EngineInterface) {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
+    found = null
     await refresh($)
     $.clock.every(20000, () => refresh($))
     try {
@@ -650,8 +677,9 @@ export const register: Register = on => {
       const session = await $.session.id()
       const q = closingQuestion(r.text ?? '')
       const at = new Date(await $.clock.now()).toISOString()
+      const where = q ? contextOf([(await whereAmI($)).name])?.[0] : undefined
       await update($, mine, () => q)
-      await change($, items => (q ? withQuestion(items, q, at, session) : items.filter(x => !(x.src === 'chat' && x.session === session))))
+      await change($, items => (q ? withQuestion(items, where ? { ...q, where } : q, at, session) : items.filter(x => !(x.src === 'chat' && x.session === session))))
     }
     await refresh($)
     return r
@@ -685,7 +713,7 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const items = await read($, list)
-    if (e.props.hasSurvey) return next(e)
+    if (e.props.hasSurvey || !(await read($, isShown))) return next(e)
     if (items.length === 0) {
       const line = await read($, empty)
       if (!(await read($, isOn)) || !line) return next(e)

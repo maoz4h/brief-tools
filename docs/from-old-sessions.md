@@ -569,7 +569,6 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: `context_lag.py` also matches a CONTEXT.md line to its file by its bold name, because the Brief template's lines have no link. Only lines under `## Projects` count, because the check re-dates a line and a decision's date must stay. Dates after today are ignored, or a task's due date would make a line lag for good.
 - Review (2026-12-27): one unresolved disagreement was asked every evening (now `seen`, state `gap-asked`), someone else's mail could replace a value everywhere (now only the person's own words can), and the log line was written after the push. Security review: no findings.
 - Limits: what is "missing" and "no longer true" is the model's judgment; only the timing and the lag list are code. A Brief on a host `gh` can't read counts as not private, so nothing is written there.
-
 ## 2026-12-27: hq 1.8.0, Phone widget
 - The widget started as the owner's private one and was fixed there from photos of a real phone: rows in Hebrew or Arabic read from the right, answers go under a question that doesn't share a line with them, and a short list gets larger type.
 - Decision: read only. A widget can't open a chat on claude.ai, copy to the clipboard or send an answer to a chat.
@@ -581,3 +580,36 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: rows stay together at the top and spare room goes under the last row in view. Stretching every row to end on a whole one left big gaps and showed one question of three in the small size (seen only when mixed Hebrew and English lists were drawn in every size: the checker passed it). Look at the pictures, not only at the checker's result.
 - The type size is the largest one that shows the most questions.
 - Merged with main after 1.7.0 (Evening gap check). The widget step moved to 5g, after the gap check, because that step can add a question too.
+
+- An unmerged local branch (`hq-phone-widget`) also calls itself 1.7.0; it needs the next number when it is rebased.
+
+## 2026-12-27: brief 0.17.0, the strip only in the Brief (branch claude/brief-strip-only-in-brief-b484c4)
+- Ask: the strip should be only inside the Brief. A question from the main chat showed in a side chat with its buttons, and a press there would answer a chat that couldn't act on it.
+- Decision: only the drawing is limited (`isShown`, from `hooks/place.ts`). The list, typed answers, question buttons and `show_cards` run in every session.
+- Decision: whatever can't be told (no Brief found, a folder the engine refuses to look at, a network volume) shows the strip, so nobody loses questions silently.
+- The place is looked up once per session, and again only if the session's root moves, so the setting takes effect in the next session. Letter case never counts, so on Linux two folders that differ only in case are treated as one.
+- Until now a question a chat ended on was stored without where it came from. It now carries the project folder's name (`where`): the repo's main folder for a worktree, nothing for a Brief chat or the home folder.
+- Open, not changed: in the Brief chat a press on another chat's question fills `<question> — <answer>` in the message box. Once sent, the question leaves the list although the chat that asked never hears the answer; only the house rule ("say which chat to answer it in") covers it.
+- `test_hook_news.sh` failed since 0.16.0 because it kept its own list of features; it now reads features.md.
+- Testing: `claude plugin test` has no disk, so real folders and worktrees were checked with a small probe plugin in `claude -p` with the API pointed at a dead address (no model call). Made-up homes under `/home` fail on a Mac: the engine takes them for network folders.
+
+## 2026-12-27: group-digest 1.6.2, the viewer that closes by itself (branch group-digest-viewer-closes)
+- One evening read failed with "Locator.evaluate: Timeout 30000ms", waiting for the Download button. `_viewer_button` asked twice about the same button (is it visible, where is it); when WhatsApp's PDF viewer closed between the two, the second question waited 30 seconds. It ran in save_pdf's `finally`, so the group's whole read was dropped. The test gives the same error on the old code.
+- Decision: one look inside the page instead of a shorter wait, so there is no gap to fall into. A click on Close that fails is judged by whether the viewer is gone: gone is fine, still open is `ViewerStuck`, which stops the night as before.
+- Why WhatsApp closed it isn't known.
+- Four tests in test_wa_run.py failed on main too: their messages had a fixed date that fell out of the reading window. They now use yesterday.
+
+## 2026-12-28: trip-story 0.1.0, a new tool (branch trip-story)
+- Why: the owner made a trip page and an album by hand once, and asked for a tool, public from the start.
+- Decision: the home is removed by the first script, not at each output. When the export doesn't say where home is, nothing is written. A leg that passes near home is dropped whole, and a dropped stop takes its road along (the first try on a real file still drew the road of an errand near home).
+- Decision: a stop is `sure` only with a source, and every stop that isn't needs a card. Two spots inside one stay, or photos taken well after a stop ended, make it a guess: both happened on the first real file.
+- Decision: Lupa publishes full-spread sizes only for the layflat book, and framed single pages for the others. So layflat is exported by spread, the rest by page.
+- Decision: the cards can't show pictures, so the album is reviewed on one numbered picture. A photo's exact place on a page is a rule in `album.boxes`, tested for every size.
+- `cards.py` is Morning's engine, copied, because plugins install one by one. A test compares the two.
+- Not tried: uploading to Lupa (is a spread cut, is the order kept, which way round is the 20x20 cover: their table gives the millimetres and the pixels in opposite order), the Maps link on a phone, an iPhone's Timeline export, a shared album of more than a few hundred photos.
+- Decision (after two reviews, same day): every home counts, the given one, the profile's and the labelled visits, and a home Google only guesses stops the run until the person says home or stop. Dropping a stop removes its roads; `join` is only for a place that isn't private, because the joined road passes through it.
+- Decision: words are measured before drawing and shrink to about 7 points at the least; `test_album.Words` draws every size in Chrome to prove nothing is cut. An approved map is still redrawn from the trip, so a dropped stop can't stay on it.
+
+## 2026-12-28: job-scout 0.7.4 (branch job-scout-false-failed)
+- Why: a daily run read a source fine, copied "failed: <source> (no key)" from the day before into its summary, and told the owner it was broken for 14 days. The check before saving only asked that a "failed:" part exists.
+- Decision: `collect.py` notes what really failed in the computer's temp folder (not the data repo, where it could be committed), and `--check-steps` compares. The note counts for 6 hours; without one the check works as before.
