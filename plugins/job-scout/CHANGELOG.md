@@ -2,6 +2,11 @@
 
 Newest first. The first line under each date is what Morning shows after an update, so keep it to one plain sentence.
 
+## 2026-12-28 (0.7.4)
+The daily run no longer tells you a job source is broken when it was read fine that morning.
+- `collect.py` now notes which sources failed in this run, and the check before saving compares the day's `Steps` and `Collect` lines with it. A failure copied from the day before is named and taken out, and one that was left out is added.
+- The "broken for <n> days" text waits until those lines are right.
+
 ## 2026-12-27 (0.7.3)
 The daily run can no longer skip a search you turned on without saying why: a check before it saves names what's missing, and the run goes back and does it.
 - `collect.py --check-steps <date>` reads `config.md` and the day's `Steps` line in `seen.md`. A step that is on needs a count or what stopped it; "not run", "no budget" and "no new signals" don't pass.

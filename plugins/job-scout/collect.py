@@ -15,7 +15,8 @@ Usage: python3 collect.py [--data <your data folder>] [out.json]
                                                                         that seen.md doesn't have, by id or company + title)
        python3 collect.py --data <your data folder> --check-steps 2026-01-31   (before the daily commit: exits 1 and names each
                                                                         step config.md turns on that the day's Steps line
-                                                                        doesn't show as done; counts broken sources)
+                                                                        doesn't show as done, and each source it says failed
+                                                                        when it was read, or the other way; counts broken sources)
 Your data folder (default: the current folder, or $JOB_SCOUT_DATA) holds targets.md, local/gotfriends.json
 and, optionally, collect.json to change the title filters: {"senior": "<regex>", "not_tech": "<regex>", "country": "<country name on Getro boards>"}.
 Prints one line per source: how many senior listings it found, or why it failed.
@@ -23,7 +24,7 @@ Prints one line per source: how many senior listings it found, or why it failed.
 GotFriends blocks the cloud (403) but answers from a home computer. A scheduled job on your computer can run --gotfriends-only and push local/gotfriends.json; the cloud run
 falls back to that file when its own GotFriends fetch fails and the file is under 36 hours old.
 """
-import base64, json, os, re, sys, time, html, urllib.request, urllib.parse, urllib.error
+import base64, hashlib, json, os, re, sys, tempfile, time, html, urllib.request, urllib.parse, urllib.error
 
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
 SENIOR = re.compile(r"\b(CTO|Chief Technology|VP|V\.P\.|Vice President|Head of (R&D|RnD|Engineering|Development|Software)|"
@@ -396,8 +397,9 @@ def hours_old(created):
         return None
 
 
-def collect_all():
-    """Every source's senior listings, each once, with "fresh72" set; roles from the last 72 hours first."""
+def collect_all(failed=None):
+    """Every source's senior listings, each once, with "fresh72" set; roles from the last 72 hours first.
+    The names of the sources that failed are added to `failed`."""
     seen, results = set(), []
     for name, fn in [("Target list", target_list), ("GotFriends", gotfriends_or_mac), ("Getro VC boards", getro), ("Team8", team8),
                      ("Drushim", drushim), ("startupjobs", startupjobs), ("Secret Tel Aviv", secrettelaviv),
@@ -409,6 +411,8 @@ def collect_all():
             print(f"{name}: {len(new)} senior listings")
         except Exception as e:
             print(f"{name}: FAILED ({type(e).__name__}: {str(e)[:120]})")
+            if failed is not None:
+                failed.append(name)
     # Roles posted (or, on Comeet, updated) in the last 72 hours come first.
     for i in results:
         age = hours_old(i.get("created"))
@@ -451,8 +455,39 @@ def quick_pick(candidates, seen_text):
     return out
 
 
+def report_path(data):
+    """Where a daily run keeps which sources failed, for --check-steps: this computer's temp folder, never the data repo."""
+    return os.path.join(tempfile.gettempdir(), "job-scout-" + hashlib.sha256(os.path.realpath(data).encode()).hexdigest()[:16] + ".json")
+
+
+def save_report(data, failed):
+    path = report_path(data)
+    try:
+        if os.path.lexists(path):
+            os.remove(path)
+        with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
+            json.dump({"at": time.time(), "failed": failed}, f)
+    except OSError as e:
+        print(f"  couldn't note which sources failed ({type(e).__name__}); --check-steps can't compare them")
+
+
+def load_report(data, max_hours=6):
+    """The sources that failed in this run's collect, as named in SOURCES, or None when there is no recent run to compare with."""
+    try:
+        with open(report_path(data), encoding="utf-8") as f:
+            r = json.load(f)
+        if not 0 <= time.time() - r["at"] <= max_hours * 3600:
+            return None
+        return {name for name, rx in SOURCES.items() if any(re.fullmatch(rx, n) for n in r["failed"])}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def main(out_path, quick_seen=None):
-    results = collect_all()
+    failed = []
+    results = collect_all(failed)
+    if not quick_seen:
+        save_report(DATA, failed)
     if quick_seen:
         if not os.path.exists(quick_seen):
             sys.exit(f"quick: no {quick_seen}, so every role would look new; stopping")
@@ -846,15 +881,18 @@ def failed_sources(text):
             if re.search(rf"\b{rx}\b", listed, re.I) or re.search(rf"\b{rx}:? failed\b", text, re.I)}
 
 
-def check_steps(config, seen, day, headhunters):
+def check_steps(config, seen, day, headhunters, really_failed=None):
     """(what is wrong with the day's Steps line, {broken source: daily runs in a row it failed}).
 
     A step that is on needs a count, or "failed: <what stopped it>". Quick checks write no Steps or Collect lines
-    dated this way, so they don't count as runs."""
-    runs, today = {}, None
+    dated this way, so they don't count as runs. `really_failed` is what collect.py saw this run (load_report): the
+    day's last Steps and Collect lines must say the same, so yesterday's failure can't be copied into today."""
+    runs, today, last = {}, None, {}
     for d, kind, rest in re.findall(r"^- (\d{4}-\d\d-\d\d) · (Steps|Collect) · (.*)$", seen, re.M):
         if d <= day:
             runs[d] = runs.get(d, "") + rest + "\n"
+        if d == day:
+            last[kind] = rest
         if d == day and kind == "Steps":
             today = [p.strip() for p in rest.split(" · ")]
     if today is None:
@@ -873,6 +911,14 @@ def check_steps(config, seen, day, headhunters):
             problems.append(f"{step}: \"{said}\" is not a count or what stopped it")
     if not any(re.match(r"failed:\s*\S", p, re.I) for p in today):
         problems.append("sources: no \"failed:\" part (the collect.py sources that printed FAILED, or none)")
+    if really_failed is not None:
+        said = {kind: failed_sources(rest) for kind, rest in last.items()}
+        for name in SOURCES:
+            for kind in ("Steps", "Collect"):
+                if name in said.get(kind, ()) and name not in really_failed:
+                    problems.append(f"sources: the {kind} line says {name} failed, but collect.py read it this run; take that out")
+            if name in really_failed and name not in said["Steps"]:
+                problems.append(f"sources: {name} failed this run and the Steps line doesn't say so; add it to \"failed:\"")
     broken, failed = {}, [failed_sources(runs[d]) for d in sorted(runs, reverse=True)]
     for name in SOURCES:
         n = next((i for i, names in enumerate(failed) if name not in names), len(failed))
@@ -890,14 +936,15 @@ def check_steps_main(data, day):
     except (ValueError, OSError) as e:
         print(f"steps: can't check ({e})")
         return 2
-    problems, broken = check_steps(config, seen, day, os.path.exists(os.path.join(data, "headhunters.md")))
+    problems, broken = check_steps(config, seen, day, os.path.exists(os.path.join(data, "headhunters.md")),
+                                   load_report(data))
     for p in problems:
         print(f"NOT DONE · {p}")
     if problems:
         print("Do not commit yet: run each of these steps now, correct today's Steps line, then check again.")
     else:
         print(f"steps: every step config.md turns on is accounted for on {day}")
-    if broken:
+    if broken and not any(p.startswith("sources:") for p in problems):  # else the count may be wrong
         print("Add to the commit message: " + "".join(f", broken: {name} {n} days" for name, n in broken.items()))
     return 1 if problems else 0
 

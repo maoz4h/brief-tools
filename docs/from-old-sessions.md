@@ -587,3 +587,7 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Not tried: uploading to Lupa (is a spread cut, is the order kept, which way round is the 20x20 cover: their table gives the millimetres and the pixels in opposite order), the Maps link on a phone, an iPhone's Timeline export, a shared album of more than a few hundred photos.
 - Decision (after two reviews, same day): every home counts, the given one, the profile's and the labelled visits, and a home Google only guesses stops the run until the person says home or stop. Dropping a stop removes its roads; `join` is only for a place that isn't private, because the joined road passes through it.
 - Decision: words are measured before drawing and shrink to about 7 points at the least; `test_album.Words` draws every size in Chrome to prove nothing is cut. An approved map is still redrawn from the trip, so a dropped stop can't stay on it.
+
+## 2026-12-28: job-scout 0.7.4 (branch job-scout-false-failed)
+- Why: a daily run read a source fine, copied "failed: <source> (no key)" from the day before into its summary, and told the owner it was broken for 14 days. The check before saving only asked that a "failed:" part exists.
+- Decision: `collect.py` notes what really failed in the computer's temp folder (not the data repo, where it could be committed), and `--check-steps` compares. The note counts for 6 hours; without one the check works as before.

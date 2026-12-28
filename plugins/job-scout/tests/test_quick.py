@@ -68,7 +68,7 @@ class QuickCliTest(unittest.TestCase):
         open(os.path.join(d, "seen.md"), "w", encoding="utf-8").write(SEEN)
         jobs = [job("GotFriends 100001", source="GotFriends"), job("Drushim 5", "CTO", "Zed AI"), job("Drushim 6", fresh=False)]
         orig = collect.collect_all
-        collect.collect_all = lambda: jobs
+        collect.collect_all = lambda failed=None: jobs
         try:
             out = os.path.join(d, "quick.json")
             collect.main(out, quick_seen=os.path.join(d, "seen.md"))
@@ -80,7 +80,7 @@ class QuickCliTest(unittest.TestCase):
         # A missing seen.md would alert on everything again: stop instead.
         d = tempfile.mkdtemp()
         orig = collect.collect_all
-        collect.collect_all = lambda: [job("Drushim 5")]
+        collect.collect_all = lambda failed=None: [job("Drushim 5")]
         try:
             with self.assertRaises(SystemExit):
                 collect.main(os.path.join(d, "quick.json"), quick_seen=os.path.join(d, "seen.md"))
@@ -92,7 +92,7 @@ class QuickCliTest(unittest.TestCase):
         d = tempfile.mkdtemp()
         open(os.path.join(d, "seen.md"), "w", encoding="utf-8").write("# Seen\n")
         orig = collect.collect_all
-        collect.collect_all = lambda: [job("Drushim 5")]
+        collect.collect_all = lambda failed=None: [job("Drushim 5")]
         try:
             with self.assertRaises(SystemExit):
                 collect.main(os.path.join(d, "quick.json"), quick_seen=os.path.join(d, "seen.md"))
