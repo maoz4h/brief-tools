@@ -80,3 +80,50 @@ class Cut(Case):
                      ("2031-01-01", "2031-01-02")):
             with self.assertRaises(TripError):
                 self.cut(first=a, last=b)
+
+    def test_an_old_address_in_the_profile_doesnt_hide_the_real_home(self):
+        data = export()
+        data["userLocationProfile"]["frequentPlaces"][0]["placeLocation"] = "12.0000000°, 23.0000000°"
+        for x in data["semanticSegments"]:
+            top = x.get("visit", {}).get("topCandidate", {})
+            if top.get("semanticType") == "HOME":
+                top["semanticType"] = "INFERRED_HOME"
+        with self.assertRaisesRegex(TripError, "Google guesses"):
+            self.cut(data)
+        self.assertNotIn("PLACE_home", json.dumps(self.cut(data, guessed="home")[0]))
+        self.assertIn("PLACE_home", json.dumps(self.cut(data, guessed="stop")[0]))
+
+    def test_a_home_given_by_hand_adds_to_the_known_ones(self):
+        data = export()
+        for x in data["semanticSegments"]:
+            if "visit" in x:
+                x["visit"]["topCandidate"]["semanticType"] = "UNKNOWN"
+        self.assertNotIn("PLACE_home", json.dumps(self.cut(data, home=(12.0, 23.0))[0]))
+
+    def test_a_home_with_no_place_or_a_deeper_level_still_breaks_the_way(self):
+        for level, place in ((0, None), (1, None), (1, HOME)):
+            v = visit("2030-05-10T11:30", "2030-05-10T12:30", HOME, "PLACE_home_home", 0.9, "HOME", level)
+            if not place:
+                del v["visit"]["topCandidate"]["placeLocation"]
+            data = {"semanticSegments": [
+                visit("2030-05-10T10:00", "2030-05-10T11:00", CAFE, "PLACE_cafe_cafe"),
+                path([("2030-05-10T11:20", (10.128, 20.543)), ("2030-05-10T12:50", (10.128, 20.543))]), v,
+                visit("2030-05-10T13:00", "2030-05-10T14:00", (10.5, 20.9), "PLACE_lake_lake")]}
+            trip, _ = self.cut(data)
+            self.assertEqual((trip["route"], len(trip["away"])), ([], 2), (level, place))
+
+    def test_a_visit_inside_a_longer_one_doesnt_end_it(self):
+        data = export()
+        data["semanticSegments"] = data["semanticSegments"][:1] + [
+            visit("2030-05-10T09:00", "2030-05-10T18:00", CAFE, "PLACE_cafe_cafe"),
+            visit("2030-05-10T10:00", "2030-05-10T11:00", (10.41, 20.8), "PLACE_lake_lake")]
+        self.assertEqual(self.cut(data)[0]["away"], [["2030-05-10T09:00", "2030-05-10T18:00"]])
+
+    def test_odd_input_is_a_sentence_not_a_crash(self):
+        data = export()
+        data["semanticSegments"].append({"startTime": "2030-05-10T12:00:00.000+02:00",
+                                         "endTime": "2030-05-10T12:10:00.000+02:00", "timelinePath": 5})
+        self.cut(data)
+        for a in ("20300510", "2030-5-1T09:00", "2030-05-10T9:00"):
+            with self.assertRaises(TripError):
+                self.cut(first=a)

@@ -5,7 +5,7 @@ and every point around it are removed here, so nothing later ever sees them. Sta
 import json
 import math
 import re
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 
 HOME_M = 500       # anything this close to home is home
 SPOT_M = 60        # points this close together are one spot
@@ -45,17 +45,20 @@ def local(raw):
 
 def day(raw):
     try:
-        return date.fromisoformat(str(raw))
-    except ValueError:
+        return datetime.strptime(raw, "%Y-%m-%d").date() if re.fullmatch(r"\d{4}-\d\d-\d\d", raw) else _bad()
+    except (ValueError, TypeError):
         raise TripError("dates are written like 2030-05-14, or 2030-05-14T09:00 with a time")
+
+
+def _bad():
+    raise ValueError
 
 
 def window(first, last):
     """(start, end) from two days, or days with a time (2030-05-14T09:00), so a morning at home can stay out."""
     def one(raw, whole_day):
-        t = local(str(raw) + ":00") if "T" in str(raw) else None
-        if t:
-            return t
+        if re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d", str(raw)) and local(raw + ":00"):
+            return local(raw + ":00")
         d = day(raw)
         return datetime(d.year, d.month, d.day) + timedelta(days=whole_day)
     a, b = one(first, 0), one(last, 1)
@@ -85,15 +88,27 @@ def _dict(v):
     return v if isinstance(v, dict) else {}
 
 
-def _homes(data, visits):
-    """Where home is: the export's own profile, then the visits in these dates labelled as home."""
-    homes = []
-    for p in _dict(data.get("userLocationProfile")).get("frequentPlaces") or []:
+def _homes(data, visits, home, guessed):
+    """Every home there is: the one given, the export's own profile, and the visits labelled as home. Google also
+    guesses homes, and a guess can be a hotel: when it isn't one of the known homes, the person says which it is."""
+    homes = [home] if home else []
+    places = _dict(data.get("userLocationProfile")).get("frequentPlaces")
+    for p in places if isinstance(places, list) else []:
         if _dict(p).get("label") == "HOME":
             homes.append(latlng(p.get("placeLocation")))
-    homes += [v["at"] for v in visits if v["type"] == "HOME"]
-    homes = [h for h in homes if h]
-    return homes or [v["at"] for v in visits if v["type"] == "INFERRED_HOME"]
+    homes = [h for h in homes + [v["at"] for v in visits if v["type"] == "HOME"] if h]
+    for v in visits:
+        if v["type"] != "INFERRED_HOME" or (v["at"] and any(meters(h, v["at"]) <= HOME_M for h in homes)):
+            continue
+        if guessed is None:
+            raise TripError("Google guesses that the place you were at from %s to %s is your home, so nothing was "
+                            "written; say --guessed home if it is, or --guessed stop if it's a hotel or a friend's"
+                            % (_iso(v["from"]).replace("T", " "), _iso(v["to"]).replace("T", " ")))
+        if guessed == "home":
+            v["type"] = "HOME"
+            if v["at"]:
+                homes.append(v["at"])
+    return homes
 
 
 def spots(points):
@@ -118,7 +133,18 @@ def _iso(t):
     return t.strftime("%Y-%m-%dT%H:%M")
 
 
-def cut(path, first, last, home=None, no_home=False):
+def without(spans, a, b):
+    """The spans with the time from a to b taken out."""
+    out = []
+    for x, y in spans:
+        if b <= x or a >= y:
+            out.append([x, y])
+        else:
+            out += [s for s in ([x, a], [b, y]) if s[0] < s[1]]
+    return out
+
+
+def cut(path, first, last, home=None, no_home=False, guessed=None):
     """({"stops", "route", "away"}, what was left out). Fails when it can't tell where home is."""
     start, end = window(first, last)
     data = _read(path)
@@ -128,25 +154,27 @@ def cut(path, first, last, home=None, no_home=False):
         a, b = local(seg.get("startTime")), local(seg.get("endTime"))
         if not a or not b or b <= start or a >= end:
             continue
-        for x in seg.get("timelinePath") or []:
+        for x in seg["timelinePath"] if isinstance(seg.get("timelinePath"), list) else []:
             t, p = local(_dict(x).get("time")), latlng(_dict(x).get("point"))
             if t and p and start <= t < end:
                 points.append((t, p))
         v = _dict(seg.get("visit"))
         top = _dict(v.get("topCandidate"))
         at = latlng(_dict(top.get("placeLocation")).get("latLng"))
-        if at and not v.get("hierarchyLevel"):  # deeper levels are places inside this one
+        kind = top.get("semanticType")
+        if kind in ("HOME", "INFERRED_HOME") or (at and not v.get("hierarchyLevel")):
+            # deeper levels are places inside this one; a home counts at any level, even with no place written
             score = top.get("probability")
             pid = top.get("placeId")
-            visits.append({"at": at, "from": max(a, start), "to": min(b, end), "type": top.get("semanticType"),
+            visits.append({"at": at, "from": max(a, start), "to": min(b, end), "type": kind,
                            "score": float(score) if isinstance(score, (int, float)) else 0.0,
                            "place_id": pid if isinstance(pid, str) and re.fullmatch(r"[\w-]{10,200}", pid) else None})
     if not visits and not points:
         raise TripError("the Timeline has nothing on these dates")
     visits.sort(key=lambda v: v["from"])
     points.sort(key=lambda x: x[0])
-    homes = [home] if home else _homes(data, visits)
-    if not homes and not no_home:
+    homes = _homes(data, visits, home, guessed)
+    if not homes and not no_home and not any(v["type"] == "HOME" for v in visits):
         raise TripError("can't tell where home is in this export, so nothing was written; "
                         "give it with --home LAT,LNG, or say --no-home if the trip never touched home")
 
@@ -155,10 +183,11 @@ def cut(path, first, last, home=None, no_home=False):
 
     left = {"home": 0, "legs": 0}
     kept, chain, prev = [], [], None  # chain = the current unbroken run of stops away from home; prev = (stop id, visit)
-    route, away = [], []
+    route, away, at_home = [], [], []
     for v in visits:
-        if near(v["at"]) or (v["type"] == "HOME"):
+        if v["type"] == "HOME" or near(v["at"]):
             left["home"] += 1
+            at_home.append((v["from"], v["to"]))
             prev, chain = None, []
             continue
         if prev:
@@ -175,9 +204,9 @@ def cut(path, first, last, home=None, no_home=False):
                 route.append({"day": v["from"].date().isoformat(), "ends": [prev[0], "s%d" % (len(kept) + 1)],
                               "points": [_pt(p) for p in line]})
         if chain:
-            away[-1][1] = _iso(v["to"])
+            away[-1][1] = max(away[-1][1], v["to"])
         else:
-            away.append([_iso(v["from"]), _iso(v["to"])])
+            away.append([v["from"], v["to"]])
         chain.append(v)
         inside = [(t, p) for t, p in points if v["from"] <= t <= v["to"] and not near(p)]
         found = spots(inside)
@@ -191,7 +220,10 @@ def cut(path, first, last, home=None, no_home=False):
             stop["spots"] = [{"lat": _pt(s["at"])[0], "lng": _pt(s["at"])[1], "from": _iso(s["from"]),
                               "to": _iso(s["to"])} for s in found]
         kept.append(stop)
-        prev = (stop["id"], v)
+        if not prev or v["to"] >= prev[1]["to"]:  # a visit inside a longer one doesn't end it
+            prev = (stop["id"], v)
     if not kept:
         raise TripError("on these dates the Timeline has no stop away from home")
-    return {"stops": kept, "route": route, "away": away}, left
+    for a, b in at_home:
+        away = without(away, a, b)
+    return {"stops": kept, "route": route, "away": [[_iso(a), _iso(b)] for a, b in away]}, left

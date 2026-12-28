@@ -1,7 +1,9 @@
 """Bring the trip's photos in: clean copies in the trip folder, matched to the stops by the time they were taken."""
+import hashlib
 import json
 import os
 import shutil
+import stat
 import subprocess
 import tempfile
 from datetime import timedelta
@@ -20,7 +22,10 @@ FAR_M = 300
 def sips(*args):
     if not shutil.which("sips"):
         raise TripError("this needs a Mac (its sips tool turns and resizes the pictures)")
-    r = subprocess.run(["sips", *args], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
+    try:
+        r = subprocess.run(["sips", *args], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
+    except subprocess.TimeoutExpired:
+        return False
     return r.returncode == 0
 
 
@@ -52,6 +57,11 @@ def _load(path, tmp):
         return None, None
 
 
+def _plain(path):
+    """A real file, not a link to somewhere else."""
+    return stat.S_ISREG(os.lstat(path).st_mode)
+
+
 def _iso(t):
     return t.strftime("%Y-%m-%dT%H:%M")
 
@@ -60,7 +70,10 @@ def add(trip, folder, into, on_the_way=False, home=None, no_home=False):
     """Copy the trip's photos from `folder` into `into`/photos and note them in `trip`. Returns what was left out."""
     if not os.path.isdir(folder):
         raise TripError("no such folder of photos")
-    by_time = bool(trip.get("away"))
+    by_time = bool(trip.get("timeline") or trip.get("away"))
+    if by_time and on_the_way and not home and not no_home:
+        raise TripError("photos taken on the way can include home; add --home LAT,LNG so those stay out, "
+                        "or --no-home if none were")
     if not by_time and not home and not no_home:
         raise TripError("with photos only, say where home is with --home LAT,LNG so photos taken there stay out, "
                         "or --no-home if none were")
@@ -68,17 +81,19 @@ def add(trip, folder, into, on_the_way=False, home=None, no_home=False):
     times = _times(folder)
     away = [(local(a + ":00"), local(b + ":00")) for a, b in trip.get("away") or []]
     names = sorted(os.path.join(d, f) for d, _, fs in os.walk(folder) for f in fs
-                   if f.lower().endswith(KINDS) and not f.startswith("."))
+                   if f.lower().endswith(KINDS) and not f.startswith(".") and _plain(os.path.join(d, f)))
     if len(names) > MAX:
         raise TripError("more than %d photos; pick the trip's own" % MAX)
-    left = {"other_dates": 0, "no_time": 0, "at_home": 0, "unreadable": 0, "same": 0}
-    have = {p.get("was") for p in trip["photos"]}
+    left = {"other_dates": 0, "no_time": 0, "at_home": 0, "unreadable": 0, "same": 0, "no_place": 0}
+    have = {p.get("mark") for p in trip["photos"]}
     found = []
     os.makedirs(os.path.join(into, "photos"), exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         for path in names:
             was = os.path.relpath(path, folder)
-            if was in have:
+            with open(path, "rb") as f:
+                mark = hashlib.sha256(f.read()).hexdigest()[:20]
+            if mark in have:
                 left["same"] += 1
                 continue
             raw, x = _load(path, tmp)
@@ -95,20 +110,25 @@ def add(trip, folder, into, on_the_way=False, home=None, no_home=False):
             if home and x["at"] and meters(home, x["at"]) <= HOME_M:
                 left["at_home"] += 1
                 continue
-            if by_time and not on_the_way and not any(a - EARLY <= t <= b + EARLY for a, b in away):
+            if by_time and not on_the_way and not any(a <= t <= b for a, b in away):
                 left["at_home"] += 1
                 continue
-            found.append((t, was, jpeg.clean(raw, x["turn"], t), x))
+            if home and not x["at"]:
+                left["no_place"] += 1
+            have.add(mark)
+            ready = os.path.join(tmp, "%d.jpg" % len(found))
+            with open(ready, "wb") as f:
+                f.write(jpeg.clean(raw, x["turn"], t))
+            found.append((t, was, mark, ready, x))
         found.sort(key=lambda f: (f[0], f[1]))
         n = max([int(p["id"][1:]) for p in trip["photos"]] or [0])
         new = []
-        for t, was, raw, x in found:
+        for t, was, mark, ready, x in found:
             n += 1
             pid = "p%03d" % n
-            with open(os.path.join(into, "photos", pid + ".jpg"), "wb") as f:
-                f.write(raw)
-            new.append(({"id": pid, "was": was, "taken": t.strftime("%Y-%m-%dT%H:%M:%S"), "w": x["w"], "h": x["h"]}, x))
-    if not trip["stops"]:
+            shutil.move(ready, os.path.join(into, "photos", pid + ".jpg"))
+            new.append(({"id": pid, "mark": mark, "taken": t.strftime("%Y-%m-%dT%H:%M:%S"), "w": x["w"], "h": x["h"]}, x))
+    if not by_time and not trip["stops"]:
         _stops(trip, new)
     else:
         _match(trip, new)
@@ -137,7 +157,7 @@ def _match(trip, new):
                 best = (off, s)
         if best:
             best[1]["photos"].append(p["id"])
-            if best[0] > EARLY:
+            if best[0] > EARLY and best[1]["level"] != "sure":
                 best[1]["level"] = "guess"
                 best[1]["why"] = "photos were taken %d minutes before or after it" % (best[0].seconds // 60)
 

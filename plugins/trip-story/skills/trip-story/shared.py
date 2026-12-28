@@ -2,6 +2,8 @@
 
 Google has no official way to read a shared album, so this reads the album's own page. When the page changes it stops
 and says to download the album by hand."""
+import hashlib
+import http.client
 import json
 import os
 import re
@@ -35,7 +37,7 @@ def _get(url, limit):
     try:
         with urllib.request.build_opener(_Only).open(req, timeout=60) as r:
             raw = r.read(limit + 1)
-    except (urllib.error.URLError, OSError):
+    except (urllib.error.URLError, OSError, http.client.HTTPException):
         return None
     return raw if len(raw) <= limit else None
 
@@ -64,18 +66,24 @@ def fetch(link, dates, into):
     os.makedirs(into, mode=0o700, exist_ok=True)
 
     def one(job):
-        n, (_, url, t) = job
+        pid, url, t = job
         raw = _get(url.split("=")[0] + "=w16383-h16383", MAX_MB * 1000000)
         if not raw or raw[:3] != b"\xff\xd8\xff":
             return None
-        name = "%03d.jpg" % n
+        name = hashlib.sha256(pid.encode()).hexdigest()[:16] + ".jpg"  # the same photo keeps its name next time
         with open(os.path.join(into, name), "wb") as f:
             f.write(raw)
         return name, t.strftime("%Y-%m-%dT%H:%M:%S")
     with ThreadPoolExecutor(6) as pool:
-        times = dict(r for r in pool.map(one, enumerate(want, 1)) if r)
+        times = dict(r for r in pool.map(one, want) if r)
     if not times:
         raise TripError("the album has no photos from these dates" if not want else HAND)
-    with open(os.path.join(into, "times.json"), "w", encoding="utf-8") as f:
-        json.dump(times, f)
+    book = os.path.join(into, "times.json")
+    try:
+        with open(book, encoding="utf-8") as f:
+            old = json.load(f)
+    except (OSError, ValueError):
+        old = {}
+    with open(book, "w", encoding="utf-8") as f:
+        json.dump({**(old if isinstance(old, dict) else {}), **times}, f)
     return len(times), len(found) - len(times), into

@@ -2,6 +2,7 @@
 """trip-story's helper. Everything lives in one private trip folder: trip.json, cards.json, photos/ and out/.
 
   trip.py new FOLDER --from DAY --to DAY [--timeline FILE] [--lang en] [--home LAT,LNG | --no-home]
+             [--guessed home|stop]
   trip.py fetch FOLDER --link ALBUM    a shared Google Photos album's photos of these dates, into FOLDER/in
   trip.py photos FOLDER --in PHOTOS [--on-the-way] [--home LAT,LNG | --no-home]
   trip.py show FOLDER            the stops, what is known about each and from where
@@ -31,9 +32,13 @@ FORMAT = 1
 LEVELS = ("unchecked", "guess", "missing", "sure")
 MAX_CARDS = 12
 MAPS_MAX = 20  # Google's own limit for one link
-_TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d\Z")
 _URL = re.compile(r"https?://[^\s\"'<>`\\]+\Z")
 _ID = re.compile(r"[\w-]{10,200}\Z", re.ASCII)
+
+
+def _time(v):
+    return isinstance(v, str) and bool(re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d", v)) and bool(
+        timeline.local(v + ":00"))
 
 
 def _s(limit):
@@ -51,8 +56,8 @@ def _ids(v):
 STOP = {"name": _s(120), "text": _s(3000), "note": _s(1000), "why": _s(300), "source": _s(500), "kind": _s(60),
         "level": lambda v: v in LEVELS, "place_id": lambda v: v is None or (isinstance(v, str) and bool(_ID.match(v))),
         "url": lambda v: v is None or (isinstance(v, str) and len(v) <= 1000 and bool(_URL.match(v))),
-        "lat": _num(90), "lng": _num(180), "from": lambda v: isinstance(v, str) and bool(_TIME.match(v)),
-        "to": lambda v: isinstance(v, str) and bool(_TIME.match(v)), "photos": _ids, "page_photos": _ids,
+        "lat": _num(90), "lng": _num(180), "from": _time,
+        "to": _time, "photos": _ids, "page_photos": _ids,
         "save": lambda v: isinstance(v, bool)}
 TRIP = {"title": _s(120), "intro": _s(2000), "message": _s(3000), "lang": lambda v: isinstance(v, str) and bool(
             re.fullmatch(r"[a-z]{2,3}", v)), "dir": lambda v: v in ("ltr", "rtl"),
@@ -84,6 +89,9 @@ def load(folder):
         raise TripError("trip.json is broken")
     if not isinstance(trip, dict) or trip.get("format") != FORMAT:
         raise TripError("trip.json is from another version of trip-story")
+    named = [p["id"] for p in trip["photos"]] + [x for s in trip["stops"] for x in s["photos"]]
+    if not _ids(named):  # these become file names
+        raise TripError("trip.json is broken: a photo's id isn't one of ours")
     return trip
 
 
@@ -115,6 +123,8 @@ def edit(trip, changes):
         where = "change %d" % n
         if not isinstance(c, dict):
             raise TripError(where + ": not an object")
+        if len(set(c) & {"trip", "stop", "add", "drop", "split", "photo"}) != 1:
+            raise TripError(where + ": one of trip, stop, add, drop, split or photo")
         stop = None
         if "stop" in c or "drop" in c or "split" in c:
             sid = c.get("stop") or c.get("drop") or c.get("split")
@@ -129,18 +139,24 @@ def edit(trip, changes):
                 raise TripError("%s: no photo %s" % (where, c["photo"]))
             _set(p, c.get("set"), PHOTO, where)
         elif "drop" in c:
+            trip["last_stop"] = max(trip.get("last_stop", 0), int(stop["id"][1:]))
             trip["stops"].remove(stop)
-            _unroute(trip, stop["id"])
+            _unroute(trip, stop, c.get("join") is True)
         elif "split" in c:
             at = c.get("at")
-            if not isinstance(at, str) or not _TIME.match(at) or not stop["from"] < at < stop["to"]:
+            if not isinstance(at, str) or not _time(at) or not stop["from"] < at < stop["to"]:
                 raise TripError(where + ": 'at' must be a time inside that stop")
             taken = {p["id"]: p["taken"] for p in trip["photos"]}
             new = dict(stop, id=_next(trip), level="guess", why="split from " + stop["id"], name=None, place_id=None,
                        photos=[p for p in stop["photos"] if taken.get(p, "") >= at], **{"from": at})
+            for k in ("url", "text", "source", "note", "kind", "page_photos", "save"):
+                new.pop(k, None)  # those were about the first place
+            for x in stop.get("spots") or []:
+                half = new if x["from"] >= at or (x["to"] > at and x["from"] > stop["from"]) else stop
+                half["lat"], half["lng"] = x["lat"], x["lng"]
             for s in (stop, new):
                 s.pop("spots", None)
-            stop.update(to=at, level="guess", photos=[p for p in stop["photos"] if p not in new["photos"]])
+            stop.update(to=at, level="guess", why="split in two", photos=[p for p in stop["photos"] if p not in new["photos"]])
             for r in trip["route"]:
                 if r["ends"][0] == stop["id"]:
                     r["ends"][0] = new["id"]
@@ -154,15 +170,15 @@ def edit(trip, changes):
             new.setdefault("to", new["from"])
             stop = new
             trip["stops"].append(new)
-        elif "stop" in c:
-            _set(stop, c.get("set"), STOP, where)
         else:
-            raise TripError(where + ": use trip, stop, add, drop, split or photo")
+            _set(stop, c.get("set"), STOP, where)
         if stop and "drop" not in c:
             if stop["level"] == "sure" and not (stop.get("source") or "").strip():
                 raise TripError(where + ": a stop is sure only with a 'source' (a link, or the person)")
             if stop["level"] == "sure" and not (stop.get("name") or "").strip():
                 raise TripError(where + ": a stop is sure only with a name")
+            if (stop.get("lat") is None) != (stop.get("lng") is None):
+                raise TripError(where + ": give both lat and lng")
             if stop["to"] < stop["from"]:
                 raise TripError(where + ": it ends before it starts")
             if not set(stop["photos"] + (stop.get("page_photos") or [])) <= known:
@@ -170,15 +186,20 @@ def edit(trip, changes):
     trip["stops"].sort(key=lambda s: s["from"])
 
 
-def _unroute(trip, sid):
-    """A dropped stop takes its road with it. Between two stops that stay, the two pieces become one."""
+def _unroute(trip, stop, join=False):
+    """A dropped stop takes its roads and its time with it, so nothing shows where it was. With join, for a place that
+    isn't private, the two roads become one and pass through it."""
+    sid = stop["id"]
     before = next((r for r in trip["route"] if r["ends"][1] == sid), None)
     after = next((r for r in trip["route"] if r["ends"][0] == sid), None)
     trip["route"] = [r for r in trip["route"] if sid not in r["ends"]]
-    if before and after:
-        trip["route"].append({"day": after["day"], "ends": [before["ends"][0], after["ends"][1]],
-                              "points": before["points"] + after["points"]})
-        trip["route"].sort(key=lambda r: int(r["ends"][0][1:]))
+    if join:
+        if before and after:
+            trip["route"].append({"day": after["day"], "ends": [before["ends"][0], after["ends"][1]],
+                                  "points": before["points"] + after["points"]})
+            trip["route"].sort(key=lambda r: int(r["ends"][0][1:]))
+        return
+    trip["away"] = timeline.without(trip.get("away") or [], stop["from"], stop["to"])
 
 
 def _next(trip):
@@ -191,7 +212,7 @@ def read_cards(folder):
     try:
         with open(os.path.join(folder, "cards.json"), encoding="utf-8") as f:
             raw = f.read()
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return None, ["no cards.json in the trip folder"], set()
     doc, bad = cards.load_cards(raw)
     if doc is None:
@@ -200,7 +221,12 @@ def read_cards(folder):
     items = data if isinstance(data, list) else data["cards"]
     if len(items) > MAX_CARDS:
         bad.append("more than %d cards; ask only what changes the result" % MAX_CARDS)
-    return doc, bad, {c.get("stop") for c in items if isinstance(c, dict)}
+    asked = set()
+    for c in items:
+        if isinstance(c, dict):
+            many = c.get("stops") if isinstance(c.get("stops"), list) else []
+            asked.update(x for x in [c.get("stop"), *many] if isinstance(x, str))
+    return doc, bad, asked
 
 
 def open_stops(trip):
@@ -241,7 +267,7 @@ def show(trip):
 
 
 VALUED = {"--from", "--to", "--timeline", "--lang", "--home", "--in", "--only", "--style", "--size", "--book",
-          "--pages", "--per", "--link"}
+          "--pages", "--per", "--link", "--guessed"}
 FLAGS = {"--no-home", "--on-the-way", "--widget", "--fresh"}
 
 
@@ -272,11 +298,16 @@ def left_out(left):
     said = {"home": "home visits", "legs": "legs that passed home", "other_dates": "photos from other dates",
             "no_time": "photos with no time in them", "at_home": "photos taken at home or on the way from or to it",
             "unreadable": "files that couldn't be read", "same": "photos already in"}
+    blind = left.pop("no_place", 0)
     got = ["%d %s" % (n, said[k]) for k, n in left.items() if n]
-    return "Left out: " + ", ".join(got) if got else "Nothing left out"
+    said = "Left out: " + ", ".join(got) if got else "Nothing left out"
+    if blind:
+        said += "\nNOTE: %d photos have no place in them, so I can't tell if they were taken at home" % blind
+    return said
 
 
 def main(argv):
+    os.umask(0o077)  # everything written is for this person only
     words, opts = parse(argv)
     if len(words) < 2:
         raise TripError(__doc__.strip())
@@ -287,6 +318,8 @@ def main(argv):
                             "pick a folder outside it")
         if os.path.exists(os.path.join(folder, "trip.json")):
             raise TripError("there is already a trip in that folder")
+        if opts.get("guessed", "home") not in ("home", "stop"):
+            raise TripError("--guessed is home or stop")
         if "from" not in opts or "to" not in opts:
             raise TripError("give --from and --to")
         timeline.window(opts["from"], opts["to"])
@@ -294,16 +327,17 @@ def main(argv):
         trip = {"format": FORMAT, "dates": [opts["from"][:10], opts["to"][:10]],
                 "window": [opts["from"], opts["to"]], "title": "", "lang": lang,
                 "dir": "rtl" if lang in ("he", "ar", "fa", "ur", "yi") else "ltr", "stops": [], "route": [],
-                "away": [], "photos": []}
+                "away": [], "photos": [], "timeline": "timeline" in opts}
         if not TRIP["lang"](lang):
             raise TripError("--lang is a short code like en or he")
         said = "No Timeline: the photos will make the stops"
         if "timeline" in opts:
             got, left = timeline.cut(os.path.expanduser(opts["timeline"]), opts["from"], opts["to"], opts.get("home"),
-                                     opts.get("no-home", False))
-            trip.update(got)
+                                     opts.get("no-home", False), opts.get("guessed"))
+            trip.update(got, last_stop=len(got["stops"]))
             said = left_out(left)
-        os.makedirs(folder, mode=0o700, exist_ok=True)
+        os.makedirs(folder, exist_ok=True)
+        os.chmod(folder, 0o700)
         save(folder, trip)
         print(show(trip) + "\n" + said)
         return 0
@@ -382,4 +416,11 @@ if __name__ == "__main__":
         sys.exit(main(sys.argv[1:]))
     except TripError as err:
         print("PROBLEM: %s" % err)
+        sys.exit(1)
+    except Exception as err:  # say where, never what was in the data
+        at = err.__traceback__
+        while at.tb_next:
+            at = at.tb_next
+        print("PROBLEM: trip-story broke (%s, %s line %d); nothing after this step was saved"
+              % (type(err).__name__, os.path.basename(at.tb_frame.f_code.co_filename), at.tb_lineno))
         sys.exit(1)

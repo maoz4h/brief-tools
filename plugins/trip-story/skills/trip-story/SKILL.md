@@ -29,9 +29,11 @@ trip.py new FOLDER --from 2030-05-10T12:00 --to 2030-05-11 --timeline FILE --lan
 trip.py fetch FOLDER --link LINK        # writes FOLDER/in; needs the children question answered first
 trip.py photos FOLDER --in FOLDER/in
 ```
-`FOLDER` is `<trips folder>/<first day>-<short name>`. A time in `--from` or `--to` keeps an ordinary morning at home out. When it can't tell where home is, it stops: ask whether the trip touched home; `--home LAT,LNG` or `--no-home`. Don't repeat the coordinates in chat.
+`FOLDER` is `<trips folder>/<first day>-<short name>`. A time in `--from` or `--to` keeps an ordinary morning at home out. When it can't tell where home is, it stops: ask whether the trip touched home; `--home LAT,LNG` or `--no-home`. When Google only guesses that a place is home, it stops too: ask whether they slept at home or at a hotel or a friend's on that date, then `--guessed home` or `--guessed stop`. Don't repeat the coordinates in chat.
 
-Then drop every stop that isn't the trip (an errand before leaving, a shop near home): `{"drop": "s1"}`. Its road goes with it.
+Photos taken between stops stay out. To add photos from the road, `trip.py photos ... --on-the-way --home LAT,LNG` (or `--no-home`). When it says some photos have no place in them, it can't tell if they were taken at home: ask the person to look.
+
+Then drop every stop that isn't the trip (an errand before leaving, a shop near home): `{"drop": "s1"}`. Its roads and its photos' time go with it, so the map shows a gap. For a stop that isn't private, `{"drop": "s2", "join": true}` keeps one road that passes through it.
 
 ## 2. Cross-check, before asking anything
 For every stop left, find out what you can on your own:
@@ -43,7 +45,7 @@ For every stop left, find out what you can on your own:
 6. **Links:** the official site, and the lodging's own page.
 7. **Two spots in one stay** (`show` lists them): what is at each? Split it when they are two things: `{"split": "s3", "at": "2030-05-10T17:00"}`.
 
-Write what you found with `trip.py edit FOLDER` (JSON on standard input, a list; all or nothing):
+Write what you found with `trip.py edit FOLDER` (JSON on standard input, a list; all or nothing). Put the JSON in a file in the trip folder and feed it with `< FILE`, so nothing in a place's name or text can run as a command:
 ```
 [{"stop": "s1", "set": {"name": "Paper Fox Cafe", "level": "sure", "source": "https://fox.example.com, open 08:00-15:00", "url": "https://fox.example.com"}},
  {"stop": "s2", "set": {"name": "Kestrel Lake", "level": "guess", "why": "the kiosk or the picnic lawn"}},
@@ -55,7 +57,7 @@ Write what you found with `trip.py edit FOLDER` (JSON on standard input, a list;
 ## 3. The cards
 Ask only what is still a guess, missing, or can't be known from data. About 8 cards, never more than 12. Order: unclear stops, what you did there, food, best and skip, would you go back, who may be named or shown, who it's for, what to make. Skip any that wouldn't change an output.
 
-Write `FOLDER/cards.json`: `{"date", "dir", "labels", "cards": [...]}`. Set `labels.header` to "Trip answers" (and translate every label when the language isn't English: `back`, `skip`, `got_it`, `add`, `none`, `progress` with `{done}` and `{total}`, `send`, `summary`, `skipped`, `header`, `copy`, `type`, `reply`, `note`, `empty`). Each card: `tag`, `title` (the question), `context` (why you ask, with the day and time), `links`, `kind` (`ask` with 2 to 5 `answers`, `pick` with `options`, `info`), and `"stop": "s2"` when it's about a stop. Put your best guess first in the answers. No `·` in a button, no `|` in an option.
+Write `FOLDER/cards.json`: `{"date", "dir", "labels", "cards": [...]}`. Set `labels.header` to "Trip answers" (and translate every label when the language isn't English: `back`, `skip`, `got_it`, `add`, `none`, `progress` with `{done}` and `{total}`, `send`, `summary`, `skipped`, `header`, `copy`, `type`, `reply`, `note`, `empty`). Each card: `tag`, `title` (the question), `context` (why you ask, with the day and time), `links`, `kind` (`ask` with 2 to 5 `answers`, `pick` with `options`, `info`), and `"stop": "s2"` when it's about a stop, or `"stops": ["s2", "s5"]` when one question settles several (use it when more than 12 are open). Put your best guess first in the answers. No `·` in a button, no `|` in an option.
 
 `trip.py cards FOLDER` checks them: every stop that isn't sure needs a card. Fix until there is no `PROBLEM`. Then:
 - With the desktop app's `show_widget` tool, and the person here: pass it the exact output of `trip.py cards FOLDER --widget`. Never edit that code.
@@ -68,7 +70,7 @@ Then stop and wait. The answers come back as their own message, one line per car
 ## 4. The outputs
 A correction changes the trip file once; then make the outputs again.
 
-- **Page:** write `intro`, each day's heading and each stop's `text` (short, their words), then `trip.py page FOLDER`. Look at it at a phone's width before showing it. It's a file on their computer. When they want a link, ask first; a page made in their Claude account starts private.
+- **Page:** write `intro`, each day's heading and each stop's `text` (short, their words), then `trip.py page FOLDER`. It takes each stop's first 3 photos by itself; `"page_photos": ["p004"]` on a stop picks others. Say which of them you haven't opened, so the person looks before sharing. Look at it at a phone's width before showing it. It's a file on their computer. When they want a link, ask first; a page made in their Claude account starts private.
 - **WhatsApp message:** set `trip.message`: a few short lines in their voice, first person, no headings, nothing they didn't say. `trip.py message FOLDER` adds the map link at the end. They send it.
 - **Google Maps:** ask which stops to save or share (`"save": false` leaves one out). `trip.py maps FOLDER` gives a link that opens them all with Save and Share, 20 to a link. Say which stops are left out for having no exact place. Google gives no way to name the list.
 - **Album:** next part.
@@ -89,7 +91,7 @@ Ask, on cards (or take from the config, saying so):
  {"add": {"layout": "full", "photos": ["p010"]}, "after": "b2"}, {"cover": {"photo": "p002", "title": "Two days at the lake"}},
  {"unit": "b1", "set": {"locked": true}}]
 ```
-Layouts: `story` (words and 1 to 4 photos), `tall` (words beside one upright photo), `framed` (a caption and 1 to 4), `full` (one, to the edges), `whole` (one, uncut, white around it), `row` (1 to 4, no words), `map`. The person says a number; `trip.py album FOLDER check` and the draft's list give its `b` name. When they approve one, lock it. A locked one never changes by a wide request; only when they name it, with `"named": true`.
+Layouts: `story` (words and 1 to 4 photos), `tall` (words beside one upright photo), `framed` (a caption and 1 to 4), `full` (one, to the edges), `whole` (one, uncut, white around it), `row` (1 to 4, no words), `map`. The person says a number; `trip.py album FOLDER check` lists each number with its `b` name. Letters shrink to fit their place, and a `PROBLEM` says when the words are too many. When they approve one, lock it. A locked one never changes by a wide request; only when they name it, with `"named": true`. One exception: the map always follows the trip's stops, so tell them when a change to a stop redraws an approved map. A new draft over a changed album needs `--fresh`: ask first.
 
 **Export.** `trip.py album FOLDER export` writes `out/album`: `cover.jpg`, numbered pictures at the exact size, and `album.pdf` to leaf through. It refuses while there is a `PROBLEM`. The pictures carry made-up times one minute apart, because Lupa sorts by the time taken.
 

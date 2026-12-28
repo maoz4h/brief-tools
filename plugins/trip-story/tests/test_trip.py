@@ -75,9 +75,53 @@ class File(Trip):
         self.assertEqual([r["ends"] for r in self.trip()["route"]], [["s1", "s2"]])
         self.assertNotIn("10.6", json.dumps(self.trip()["route"]))
 
-    def test_a_stop_dropped_in_the_middle_leaves_one_road(self):
-        self.edit({"drop": "s2"})
+    def test_a_stop_dropped_in_the_middle_leaves_no_trace(self):
+        import page
+        self.edit({"stop": "s1", "set": {"name": "A", "level": "sure", "source": "x"}},
+                  {"stop": "s3", "set": {"name": "B", "level": "sure", "source": "x"}}, {"drop": "s2"})
+        t = self.trip()
+        self.assertEqual(t["route"], [])
+        for word in ("10.5", "10.43", "10.46"):
+            self.assertNotIn(word, json.dumps(t))
+        self.assertNotIn("<polyline", page.route_svg(t) or "")
+        self.assertEqual(t["away"], [["2030-05-10T10:00", "2030-05-10T11:30"], ["2030-05-10T14:00", "2030-05-11T10:00"]])
+
+    def test_a_place_that_isnt_private_can_leave_one_road(self):
+        self.edit({"drop": "s2", "join": True})
         self.assertEqual([r["ends"] for r in self.trip()["route"]], [["s1", "s3"]])
+
+    def test_the_second_half_of_a_split_starts_clean(self):
+        self.edit({"stop": "s3", "set": {"name": "Inn", "level": "sure", "source": "x", "text": "Slept", "url": "https://a.example.com"}},
+                  {"split": "s3", "at": "2030-05-10T17:00"})
+        a, b = self.trip()["stops"][2:]
+        for k in ("url", "text", "source"):
+            self.assertNotIn(k, b)
+        self.assertEqual((a["lat"], b["lat"]), (10.6, 10.602))
+        self.assertIn("PROBLEM", self.edit({"stop": "s4", "set": {"name": "Market", "level": "sure"}}, ok=False))
+
+    def test_one_verb_real_times_and_whole_places(self):
+        for bad in ({"stop": "s1", "drop": "s2"}, {"stop": "s1", "set": {"from": "2030-05-10T25:99"}},
+                    {"split": "s3", "at": "2030-05-10T16:99"},
+                    {"add": {"name": "X", "from": "2030-05-10T12:00", "lat": 10.5}}):
+            out = self.edit(bad, ok=False)
+            self.assertIn("PROBLEM", out)
+            self.assertNotIn("broke", out)
+
+    def test_the_last_id_is_not_used_again(self):
+        self.edit({"drop": "s3"}, {"add": {"name": "Bakery", "from": "2030-05-11T09:00"}})
+        self.assertEqual(self.trip()["stops"][-1]["id"], "s4")
+
+    def test_a_folder_that_was_open_is_closed(self):
+        f = self.dir / "open"
+        f.mkdir(mode=0o755)
+        self.run_cli("new", f, "--from", "2030-05-10", "--to", "2030-05-11", "--timeline", self.timeline())
+        self.assertEqual(f.stat().st_mode & 0o077, 0)
+
+    def test_a_photo_name_that_leaves_the_folder_is_refused(self):
+        t = self.trip()
+        t["photos"] = [{"id": "../../x"}]
+        (self.f / "trip.json").write_text(json.dumps(t))
+        self.assertIn("isn't one of ours", self.run_cli("show", self.f, ok=False))
 
     def test_the_map_shows_only_roads_between_checked_stops(self):
         import page
@@ -127,6 +171,13 @@ class Cards(Trip):
     def test_an_unchecked_stop_is_a_problem_too(self):
         self.cards(self.card("s2"), self.card("s3"))
         self.assertIn("s1 is unchecked", self.run_cli("cards", self.f, ok=False))
+
+    def test_one_card_can_ask_about_several_stops(self):
+        self.edit({"stop": "s1", "set": {"level": "guess"}})
+        self.cards(self.card(stops=["s1", "s2"]), self.card("s3"))
+        self.run_cli("cards", self.f)
+        self.cards(self.card(["s1"]))
+        self.assertNotIn("broke", self.run_cli("cards", self.f, ok=False))
 
     def test_never_more_than_twelve(self):
         self.all_sure()

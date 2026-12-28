@@ -74,6 +74,23 @@ def _tiff(block):
     return main
 
 
+def _notes(out, x):
+    if x.get(0x112) in range(1, 9):
+        out["turn"] = x[0x112]
+    for tag in (0x9003, 0x9004):
+        try:
+            out["taken"] = out["taken"] or datetime.strptime(str(x.get(tag))[:19], "%Y:%m:%d %H:%M:%S")
+        except ValueError:
+            pass
+    g = x.get("gps") or {}
+    if g.get(2) is None or g.get(4) is None or len(g[2]) != 3 or len(g[4]) != 3:
+        return
+    la = sum(v / d for v, d in zip(g[2], (1, 60, 3600))) * (-1 if g.get(1) == "S" else 1)
+    lo = sum(v / d for v, d in zip(g[4], (1, 60, 3600))) * (-1 if g.get(3) == "W" else 1)
+    if (la or lo) and abs(la) <= 90 and abs(lo) <= 180:
+        out["at"] = (la, lo)
+
+
 def info(raw):
     """{"w", "h" (as seen, after turning), "turn", "taken", "at"}."""
     out = {"w": 0, "h": 0, "turn": 1, "taken": None, "at": None}
@@ -82,22 +99,9 @@ def info(raw):
             out["h"], out["w"] = struct.unpack(">HH", raw[a + 5:a + 9])
         elif m == 0xE1 and raw[a + 4:a + 10] == b"Exif\0\0":
             try:
-                x = _tiff(raw[a + 4:b])
-            except (struct.error, IndexError, KeyError):
-                continue
-            if x.get(0x112) in range(1, 9):
-                out["turn"] = x[0x112]
-            for tag in (0x9003, 0x9004):
-                try:
-                    out["taken"] = out["taken"] or datetime.strptime(str(x.get(tag))[:19], "%Y:%m:%d %H:%M:%S")
-                except ValueError:
-                    pass
-            g = x.get("gps") or {}
-            if len(g.get(2) or []) == 3 and len(g.get(4) or []) == 3:
-                la = sum(v / d for v, d in zip(g[2], (1, 60, 3600))) * (-1 if g.get(1) == "S" else 1)
-                lo = sum(v / d for v, d in zip(g[4], (1, 60, 3600))) * (-1 if g.get(3) == "W" else 1)
-                if (la or lo) and abs(la) <= 90 and abs(lo) <= 180:
-                    out["at"] = (la, lo)
+                _notes(out, _tiff(raw[a + 4:b]))
+            except (struct.error, IndexError, KeyError, TypeError, ValueError, OverflowError):
+                continue  # a damaged note: the picture is still good
     if out["turn"] >= 5:
         out["w"], out["h"] = out["h"], out["w"]
     return out

@@ -2,6 +2,7 @@ import copy
 import json
 import os
 import re
+import subprocess
 import unittest
 
 from made_up import MAC, Case
@@ -75,6 +76,14 @@ class Draft(unittest.TestCase):
         self.assertTrue(got <= {"tall", "whole"} and "tall" in got, got)
         self.assertEqual(album.boxes("tall", 4792, 2431, 1)[0][0][2] / 2431, 0.75)
 
+    def test_one_photo_on_every_page_still_ends_even(self):
+        for n in (24, 25):
+            t = made(n)
+            t["route"] = [{"ends": ["s1", "s2"], "day": "2030-05-10", "points": [[10.4, 20.8], [10.5, 20.9]]}]
+            album.draft(t, "story", "20x20", "hard", per=1)
+            self.assertEqual(album.check(t)[0], [], n)
+            self.assertEqual([p for u in t["album"]["units"] for p in u["photos"]], [p["id"] for p in t["photos"]])
+
     def test_guesses_and_hidden_photos_stay_out(self):
         t = made()
         t["stops"][0]["level"] = "guess"
@@ -112,6 +121,43 @@ class Geometry(unittest.TestCase):
                                 self.assertFalse(text[0] < w / 2 < text[0] + text[2], where)
 
 
+@unittest.skipUnless(CHROME, "needs a Mac with Chrome")
+class Words(Case):
+    def test_words_that_pass_the_check_are_never_cut(self):
+        """Draws the words of every size and layout in Chrome, and compares their height with their box."""
+        lupa, frames, names = album.rules(), [], []
+        samples = [("Kestrel Lake Picnic Garden", "10.5.2030"), ("W" * 30 + " MMMM", "Some WORDS here. " * 18),
+                   ("The long way around the lake and back to the old inn again", "a\nb\nc\nd " + "word " * 60),
+                   ("\u05d0\u05d2\u05dd \u05d4\u05d1\u05d6 " * 4, "\u05de\u05e9\u05e4\u05d8 \u05e2\u05dc \u05d4\u05d8\u05d9\u05d5\u05dc. " * 20)]
+        passed = 0
+        for size, s in lupa["sizes"].items():
+            for book in s["books"]:
+                kind, w, h = album.frame(size, book, lupa)
+                for layout, n in (("framed", 1), ("framed", 4), ("story", 1), ("story", 3), ("tall", 1), ("map", 0)):
+                    for i, (head, text) in enumerate(samples):
+                        box = album.boxes(layout, w, h, n)[1]
+                        got = album.fit(head, text, box, h)
+                        if not got:
+                            continue
+                        passed += 1
+                        t = {"photos": [], "stops": [], "route": [], "dir": "ltr", "lang": "en"}
+                        u = {"layout": layout, "photos": ["x"] * n, "heading": head, "text": text}
+                        code = album.unit_html(t, u, w, h, "/nowhere")
+                        frames.append('<iframe width="%d" height="%d" srcdoc="%s"></iframe>' % (w, h, album.page.e(code)))
+                        names.append((size, book, layout, n, i))
+        self.assertGreater(passed, 100)
+        f = self.dir / "all.html"
+        f.write_text('<meta charset="utf-8">' + "".join(frames) + """<pre id="o"></pre><script>onload=async()=>{
+            const fs=[...document.querySelectorAll("iframe")];await Promise.all(fs.map(x=>x.contentDocument.fonts.ready));
+            document.getElementById("o").textContent="GOT"+JSON.stringify(fs.map(x=>{const t=x.contentDocument.querySelector(".t");
+            return [t.scrollHeight,t.clientHeight]}))+"END"}</script>""", encoding="utf-8")
+        r = subprocess.run([render.chrome(), "--headless=new", "--user-data-dir=" + str(self.dir / "prof"), "--no-first-run",
+                            "--virtual-time-budget=20000", "--dump-dom", f.as_uri()], capture_output=True, text=True, timeout=90)
+        got = json.loads(re.search(r"GOT(\[\[.*?\]\])END", r.stdout).group(1))
+        self.assertEqual(len(got), len(names))
+        self.assertEqual([(n, g) for n, g in zip(names, got) if g[0] > g[1] + 1], [])
+
+
 class Edit(unittest.TestCase):
     def setUp(self):
         self.t = made()
@@ -125,10 +171,16 @@ class Edit(unittest.TestCase):
         self.assertEqual(self.u[1], before)
         self.assertEqual(self.u[0]["text"], "")
         for c in ({"unit": "b2", "set": {"text": ""}}, {"unit": "b2", "drop": True}, {"unit": "b2", "after": "b5"},
-                  {"unit": "b2", "set": {"locked": False, "text": ""}}):
+                  {"unit": "b2", "set": {"locked": False, "text": ""}}, {"unit": "b2", "set": {"locked": False}}):
             with self.assertRaisesRegex(TripError, "approved"):
                 album.edit(self.t, [c])
         self.assertEqual(self.u[1], before)
+        for flag in (True, False):
+            self.assertIn("b2", album.edit(self.t, [{"all": True, "set": {"text": "", "locked": flag}}]))
+            self.assertEqual(self.u[1], before)
+        for c in ({"drop": True}, {"after": "b5"}):
+            with self.assertRaises(TripError):
+                album.edit(self.t, [dict(c, unit="b2", set={"locked": True})])
         album.edit(self.t, [{"unit": "b2", "named": True, "set": {"text": "Shorter."}}])
         self.assertEqual(self.u[1]["text"], "Shorter.")
 
@@ -145,12 +197,23 @@ class Edit(unittest.TestCase):
             with self.assertRaises(TripError, msg=bad):
                 album.edit(copy.deepcopy(self.t), [bad])
 
+    def test_one_thing_at_a_time(self):
+        for bad in ({"unit": "b3", "set": {"text": "x"}, "after": "b6"}, {"unit": "b3", "all": True, "set": {"text": ""}},
+                    {"unit": "b3"}, {"cover": {"title": "x"}, "drop": True}):
+            with self.assertRaises(TripError):
+                album.edit(self.t, [bad])
+
+    def test_a_hidden_photo_is_not_drawn_for_review(self):
+        self.t["photos"][0]["hide"] = True
+        self.assertNotIn("p001.jpg", album.unit_html(self.t, self.u[0], 4792, 2431, "/x"))
+
     def test_checks(self):
         self.t["photos"][0].update(w=900, h=600)
         self.t["photos"][1]["hide"] = True
-        self.u[1]["text"] = "word " * 200
+        self.u[1]["text"] = "word " * 400
+        self.t["stops"].pop()
         text = "\n".join(album.check(self.t)[0])
-        for words in ("p001 is too small", "p002 isn't in the trip any more", "too many words"):
+        for words in ("p001 is too small", "p002 isn't in the trip any more", "too many words", "s3, which was dropped"):
             self.assertIn(words, text)
 
 
@@ -174,7 +237,7 @@ class Export(Case):
         self.run_cli("album", f, "export")
         out = f / "out" / "album"
         names = sorted(p.name for p in out.glob("*.jpg"))
-        self.assertEqual(names, ["%02d.jpg" % i for i in range(1, 13)] + ["cover.jpg"])
+        self.assertEqual(names, ["%03d.jpg" % i for i in range(1, 13)] + ["cover.jpg"])
         times = []
         for n in ["cover.jpg"] + names[:-1]:
             raw = (out / n).read_bytes()

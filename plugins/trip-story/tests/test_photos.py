@@ -72,8 +72,57 @@ class Photos(Case):
     def test_photos_just_outside_a_stop_make_it_a_guess(self):
         self.photo("1.jpg", "2030:05:10 09:35:00")
         t = self.with_timeline()
-        photos.add(t, str(self.dir / "in"), str(self.dir / "out"), on_the_way=True)
+        with self.assertRaisesRegex(TripError, "can include home"):
+            photos.add(t, str(self.dir / "in"), str(self.dir / "out"), on_the_way=True)
+        photos.add(t, str(self.dir / "in"), str(self.dir / "out"), on_the_way=True, home=HOME)
         self.assertEqual((t["stops"][0]["photos"], t["stops"][0]["level"]), (["p001"], "guess"))
+
+    def test_late_photos_dont_undo_what_the_person_confirmed(self):
+        self.photo("1.jpg", "2030:05:10 09:35:00")
+        t = self.with_timeline()
+        t["stops"][0].update(level="sure", source="the person")
+        photos.add(t, str(self.dir / "in"), str(self.dir / "out"), on_the_way=True, home=HOME)
+        self.assertEqual(t["stops"][0]["level"], "sure")
+
+    def test_photos_from_home_stay_out(self):
+        self.photo("1.jpg", "2030:05:10 09:52:00", HOME)
+        self.photo("2.jpg", "2030:05:10 08:00:00", HOME)
+        t = self.with_timeline()
+        self.assertEqual(photos.add(t, str(self.dir / "in"), str(self.dir / "o"))[0], 0)
+        self.assertEqual(photos.add(t, str(self.dir / "in"), str(self.dir / "o"), on_the_way=True, home=HOME)[0], 0)
+        t["stops"], t["away"] = [], []
+        t["timeline"] = True
+        photos.add(t, str(self.dir / "in"), str(self.dir / "o"))
+        self.assertEqual((t["stops"], t["photos"]), ([], []))
+
+    def test_photos_with_no_place_are_counted(self):
+        raw = jpeg.clean(self.photo("1.jpg").read_bytes())
+        (self.dir / "in" / "1.jpg").write_bytes(raw)
+        (self.dir / "in" / "times.json").write_text('{"1.jpg": "2030-05-10T10:30:00"}')
+        t = self.trip()
+        self.assertEqual(photos.add(t, str(self.dir / "in"), str(self.dir / "o"), home=HOME)[1]["no_place"], 1)
+
+    def test_the_same_name_from_two_people_is_two_photos(self):
+        self.photo("1.jpg", rgb=(1, 2, 3))
+        t = self.with_timeline()
+        photos.add(t, str(self.dir / "in"), str(self.dir / "o"))
+        self.photo("1.jpg", rgb=(200, 2, 3))
+        self.assertEqual(photos.add(t, str(self.dir / "in"), str(self.dir / "o"))[0], 1)
+
+    def test_a_link_to_another_file_is_not_followed(self):
+        real = self.photo("1.jpg").rename(self.dir / "outside.jpg")
+        (self.dir / "in" / "2.jpg").symlink_to(real)
+        self.assertEqual(photos.add(self.with_timeline(), str(self.dir / "in"), str(self.dir / "o"))[0], 0)
+
+    def test_a_damaged_note_doesnt_stop_the_others(self):
+        good, bad = self.photo("1.jpg"), self.photo("2.jpg", rgb=(9, 9, 9))
+        raw = bytearray(bad.read_bytes())
+        for tag in (b"\x87\x69\x00\x04", b"\x00\x02\x00\x05"):  # a pointer that is text, a place that isn't numbers
+            one = bytes(raw).replace(tag, tag[:3] + b"\x02", 1)
+            bad.write_bytes(one)
+            jpeg.info(one)
+        self.assertEqual(photos.add(self.with_timeline(), str(self.dir / "in"), str(self.dir / "o"))[0], 2)
+        self.assertTrue(good.is_file())
 
     def test_times_beside_the_photos(self):
         raw = jpeg.clean(self.photo("1.jpg").read_bytes())
