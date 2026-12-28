@@ -601,3 +601,10 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 ## 2026-12-28: job-scout 0.7.4 (branch job-scout-false-failed)
 - Why: a daily run read a source fine, copied "failed: <source> (no key)" from the day before into its summary, and told the owner it was broken for 14 days. The check before saving only asked that a "failed:" part exists.
 - Decision: `collect.py` notes what really failed in the computer's temp folder (not the data repo, where it could be committed), and `--check-steps` compares. The note counts for 6 hours; without one the check works as before.
+
+## 2026-12-28: brief 0.17.1, the strip clears itself (branch brief-strip-clears-itself)
+- Why: the owner answered Morning's cards and merged pull requests, and the strip still listed them. It only knew an answer that repeats the question's words; everything else waited for hq's hourly run.
+- Decision: card answers are known by their form (a line ending with the day, then `1. [Tag] ... — answer`), because the header is in the person's language. It leaves the same `-morning-<day>` mark file hq makes, so the hourly run doesn't add the question back.
+- Decision: only a plain github.com pull request address reaches `gh`, as an argument with no shell. No answer from `gh` means "still open".
+- The Bash hook catches its own errors after `next`: a hook that fails there and falls back to `next(e)` could run a merge twice.
+- Not done: a copy of the list on another screen (the phone widget) still updates on its own schedule.
