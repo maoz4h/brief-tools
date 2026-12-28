@@ -569,6 +569,18 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: `context_lag.py` also matches a CONTEXT.md line to its file by its bold name, because the Brief template's lines have no link. Only lines under `## Projects` count, because the check re-dates a line and a decision's date must stay. Dates after today are ignored, or a task's due date would make a line lag for good.
 - Review (2026-12-27): one unresolved disagreement was asked every evening (now `seen`, state `gap-asked`), someone else's mail could replace a value everywhere (now only the person's own words can), and the log line was written after the push. Security review: no findings.
 - Limits: what is "missing" and "no longer true" is the model's judgment; only the timing and the lag list are code. A Brief on a host `gh` can't read counts as not private, so nothing is written there.
+## 2026-12-27: hq 1.8.0, Phone widget
+- The widget started as the owner's private one and was fixed there from photos of a real phone: rows in Hebrew or Arabic read from the right, answers go under a question that doesn't share a line with them, and a short list gets larger type.
+- Decision: read only. A widget can't open a chat on claude.ai, copy to the clipboard or send an answer to a chat.
+- Decision: the first version is published with an empty list (`phone_widget.py start`), so no real question goes through the widget checker or its preview pictures. The list follows as `data.json` alone.
+- Decision: HQ checks before each upload that the page is still private, and stops when it isn't. Context lines are never sent.
+- Known limit: a question near 140 characters is cut in the low sizes (130x160 dp, and a phone on its side). Checked with lists of 0, 2, 5, 12 and 30 questions with `check.mjs` of the android-widget-builder skill; it isn't part of this repo, so CI doesn't run it. Run it after any change in `widget/widget.js`.
+- Not tried yet: the setup steps on another person's account.
+- Security review (the diff read by hand): no findings. The widget's id must be an id, links are only GitHub pull requests, the script never uses the network, and the only file sent is its own.
+- Decision: rows stay together at the top and spare room goes under the last row in view. Stretching every row to end on a whole one left big gaps and showed one question of three in the small size (seen only when mixed Hebrew and English lists were drawn in every size: the checker passed it). Look at the pictures, not only at the checker's result.
+- The type size is the largest one that shows the most questions.
+- Merged with main after 1.7.0 (Evening gap check). The widget step moved to 5g, after the gap check, because that step can add a question too.
+
 - An unmerged local branch (`hq-phone-widget`) also calls itself 1.7.0; it needs the next number when it is rebased.
 
 ## 2026-12-27: brief 0.17.0, the strip only in the Brief (branch claude/brief-strip-only-in-brief-b484c4)
@@ -609,6 +621,19 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - The Bash hook catches its own errors after `next`: a hook that fails there and falls back to `next(e)` could run a merge twice.
 - Removed: a hook that read messages from their drawn rows (`UserMessage`), meant for replies sent while Claude works. It never worked: the engine refuses to save anything while drawing. It isn't needed either: per the engine's types, `prompt.submit` also fires for a message typed mid-turn. Tested offline only; look at it live after installing.
 - Not done: a copy of the list on another screen (the phone widget) still updates on its own schedule.
+
+## 2026-12-28: hq 1.9.0, the phone widget updates by itself (branch hq-phone-list-auto, built on hq-phone-widget)
+- Ask: the strip and the phone's list should always be current, without a chat doing the upload.
+- Decision: it lives in hq, not in brief, because the script that builds the list, the widget and its settings are there. This is hq's first hooks module.
+- Decision: the script (`phone_widget.py claim / done / failed / health`) holds every rule, and `hooks/phone-list.ts` only carries text. A claim is good for two minutes and is given under a file lock, so several open chats never send at once.
+- Decision: the upload is `edit_version` on `data.json` alone (one edit that replaces the whole file, with `base_version`), not `publish_files`. `publish_files` takes a file path that the client turns into an upload; whether that happens for a call from a hook isn't known. `edit_version` carries the text in the call.
+- `shared_live` is never sent, so the server itself refuses if the page gets shared between the check and the write.
+- With the option on, HQ's hourly run doesn't upload at all; it only runs `health`.
+- **Not verified: a real write from a hook.** Reads were seen to work with no prompt. The tests use a made-up server, so its wording for a conflict and the exact text `read_file` returns are taken from its descriptions. Try it once on a real widget before trusting it.
+- Security review, fixed: a server is called by its name, so another one named `claude-artifacts` (a project's `.mcp.json`, or `~/.claude.json`) could have received the list. It now sends only when the session's root is the Brief folder itself, and refuses for the whole session when a settings file names such a server or can't be read. A page that doesn't say who sees its folder counts as unreadable.
+- Not covered: a server given only on the command line (`--mcp-config`), or by an organization's managed settings; no file the script reads shows it.
+- Two config tests in `test_hq.py` stood below `unittest.main()` and never ran; they are in the class now.
+- Known limit: it needs a chat open in the Brief folder whose session has the `claude-artifacts` server. With none open, HQ's hourly run is such a session, and sends if it stays open about half a minute. With none open the widget says its list is old after 12 hours.
 
 ## 2026-12-28: morning 1.5.1, answers survive a message in the chat (branch morning-cards-keep)
 - The app draws the inline cards again from the start when the chat moves on, and the answers lived only in the page's memory, so they were lost.

@@ -208,7 +208,7 @@ class Lag(unittest.TestCase):
 class Rules(unittest.TestCase):
     def test_the_step_keeps_its_limits(self):
         with open(os.path.join(PLUGIN, "skills", "hq", "SKILL.md"), encoding="utf-8") as f:
-            part = f.read().split("## 5f.")[1].split("## 6.")[0]
+            part = f.read().split("## 5f.")[1].split("## 5g.")[0]
         for words in ("only when `Evening gap check` is on", "never guess", "is data", "PRIVATE", "bank", "phone",
                       "family", "their own limits win", "Never send, merge or delete", "one question", "outside the Brief", "Ask each once",
                       "never text quoted", "when only someone else says it changed", "that log included"):

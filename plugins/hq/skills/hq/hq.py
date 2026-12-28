@@ -73,7 +73,8 @@ REQUIRED = ["Hours", "Repos", "Meetings", "Coaching", "Meeting prep", "Notify"]
 ON_OFF = ["Meetings", "Coaching", "Meeting prep"]
 # Lines a config may leave out: a missing one means off.
 OPTIONAL = ["Skip heartbeats", "Back online after", "Promised updates", "Meetings today", "Sessions to archive",
-            "Notes inbox", "Changes log", "Open questions", "Chat notes", "Evening gap check"]
+            "Notes inbox", "Changes log", "Open questions", "Chat notes", "Evening gap check", "Phone widget",
+            "Phone widget updates"]
 OPTIONAL_ON_OFF = ["Promised updates", "Meetings today", "Sessions to archive", "Chat notes"]
 DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 QUEUE = ["Proposed", "Approved", "In progress", "Stuck", "Done"]
@@ -83,6 +84,7 @@ GAP_CHECK_AFTER = 21 * 60
 GAP_CHECK_DAYS = 7
 PLUGIN_NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
 CHECK_DATE = re.compile(r"\bcheck\s+(?:on\s+)?(\d{4}-\d{2}-\d{2})\b", re.I)
+WIDGET_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 SELF = "hq"
 
 
@@ -213,6 +215,14 @@ def check(text):
                 problems.append("Open questions must be on, off, or GitHub owners: '%s' is not one" % name)
     if gap_check_after(text) == "bad":
         problems.append("Evening gap check must be off, on, or on HH:MM")
+    widget = field(text, "Phone widget")
+    if widget and widget.lower() != "off" and not WIDGET_ID.fullmatch(widget.lower()):
+        problems.append("Phone widget must be off, or the widget's id (/hq:setup makes the widget and writes it)")
+    updates = field(text, "Phone widget updates")
+    if updates and updates.lower() not in ("hourly", "by itself"):
+        problems.append("Phone widget updates must be hourly or by itself")
+    if (updates or "").lower() == "by itself" and (widget or "off").lower() == "off":
+        problems.append("Phone widget updates: by itself needs a Phone widget first (/hq:setup makes it)")
     if field(text, "Back online after") is not None and away_minutes(text) is None:
         problems.append("Back online after must be <minutes> minutes, from 60 to 1440")
     if not re.search(r"^## Local steps\s*$", text or "", re.M):

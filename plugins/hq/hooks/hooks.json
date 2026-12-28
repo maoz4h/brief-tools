@@ -1,0 +1,3 @@
+{
+  "modules": ["./phone-list.ts"]
+}

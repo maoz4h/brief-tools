@@ -830,5 +830,21 @@ class OpenQuestionsLine(unittest.TestCase):
         bad = hq.check(base + "\n- Open questions: dana;rm\n")
         self.assertTrue(any("Open questions" in p for p in bad))
 
+    def test_phone_widget_is_off_or_an_id(self):
+        base = read("format-1.md").replace("## Local steps", "%s\n\n## Local steps", 1)
+        for good in ("off", "0a1b2c3d-1111-2222-3333-0123456789ab"):
+            self.assertEqual([p for p in hq.check(base % ("- Phone widget: " + good)) if "Phone" in p], [], good)
+        for bad in ("on", "0a1b2c3d", "https://claude.ai/x", "0a1b2c3d-1111-2222-3333-0123456789ab; rm"):
+            self.assertTrue(any("Phone widget" in p for p in hq.check(base % ("- Phone widget: " + bad))), bad)
+
+    def test_phone_widget_updates(self):
+        base = read("format-1.md").replace("## Local steps", "%s\n\n## Local steps", 1)
+        widget = "- Phone widget: 0a1b2c3d-1111-2222-3333-0123456789ab\n"
+        for good in ("hourly", "by itself", "By itself"):
+            self.assertEqual([p for p in hq.check(base % (widget + "- Phone widget updates: " + good)) if "Phone" in p], [], good)
+        self.assertTrue(any("updates" in p for p in hq.check(base % (widget + "- Phone widget updates: always"))))
+        self.assertTrue(any("needs a Phone widget" in p for p in hq.check(base % "- Phone widget updates: by itself")))
+
+
 if __name__ == "__main__":
     unittest.main()
