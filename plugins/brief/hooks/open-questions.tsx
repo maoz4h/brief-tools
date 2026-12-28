@@ -292,6 +292,19 @@ export function typedAnswers(items: Question[], text: string, asked: Question | 
   })
 }
 
+/**
+ * The day whose Morning cards a message answers, or null. Known by its form (a line that ends with the day, then
+ * numbered cards), since the words are in the person's own language: "Morning answers 2026-12-28:", "1. [Inbox] ... — Got it".
+ */
+export function cardsAnswered(text: string): string | null {
+  return /(?:^|\n)[^\n]*(\d{4}-\d{2}-\d{2}):[ \t]*\r?\n1\. \[[^\]\n]+\] [^\n]* — [^\n]*\S/.exec(text)?.[1] ?? null
+}
+
+/** The address of the pull request a question came from, or null. Only a plain GitHub one is ever given to `gh`. */
+export function pullOf(src: string | undefined): string | null {
+  return /^pr:(https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+)(?:#look)?$/.exec(src ?? '')?.[1] ?? null
+}
+
 /** An answer that leaves the source open, so the hourly sync would list it again: hidden for a day instead. */
 export function isLater(answer: string): boolean {
   return /^(not yet|later|skip|look at it)$/i.test(answer.trim())
@@ -481,12 +494,58 @@ async function onReply($: EngineInterface, message: string) {
   const text = message.split('\n').filter(l => !passedOver.includes(l.trimEnd())).join('\n')
   const items = await current($)
   if (!items) return
+  const day = cardsAnswered(message)
+  if (day) await morningDone($, day)
   const session = await $.session.id()
   for (const x of items) {
     const a = answerTo(x.q, text)
     if (a !== null && x.src && x.src !== 'chat' && isLater(a)) await dismiss($, x.src)
   }
   await change($, cur => afterReply(cur, text, session))
+}
+
+/**
+ * Morning's cards were answered: its question leaves the strip, and an empty file next to the list tells hq's hourly
+ * sync not to add it again (the same file its `cards-answered` makes).
+ */
+async function morningDone($: EngineInterface, day: string) {
+  const f = await files($)
+  if (f) await put($, f.file, `${f.file.replace(/\.json$/, '')}-morning-${day}`, '')
+  await change($, items => items.filter(x => x.src !== `morning:${day}`))
+}
+
+// The desktop app's PATH can be shorter than the terminal's, so gh is also looked for where installers put it.
+const GH = ['gh', '/opt/homebrew/bin/gh', '/usr/local/bin/gh']
+const CHECK_EVERY = 5 * 60000
+let checkedAt = 0
+
+/** Whether GitHub says this pull request is merged or closed. No answer means no. */
+async function isClosed($: EngineInterface, url: string): Promise<boolean> {
+  for (const gh of GH) {
+    try {
+      const r = await $.process.run([gh, 'pr', 'view', url, '--json', 'state'], { timeoutMs: 10000 })
+      if (r.exitCode !== 0) return false
+      return /^(MERGED|CLOSED)$/.test(String((JSON.parse(r.stdout) as { state?: unknown }).state))
+    } catch {
+      // not here: try the next place
+    }
+  }
+  return false
+}
+
+/** Questions about pull requests that were merged or closed meanwhile, here or anywhere, leave the list. */
+async function dropClosed($: EngineInterface) {
+  checkedAt = await $.clock.now()
+  const urls = [...new Set(((await current($)) ?? []).flatMap(x => pullOf(x.src) ?? []))].slice(0, 20)
+  const closed: string[] = []
+  await Promise.all(urls.map(async u => { if (await isClosed($, u)) closed.push(u) }))
+  if (closed.length > 0) await change($, items => items.filter(x => !closed.includes(pullOf(x.src) ?? '')))
+}
+
+/** The timer's round: the list, and every few minutes, where the strip is drawn, its pull requests. */
+async function tick($: EngineInterface) {
+  await refresh($)
+  if ((await read($, isShown)) && (await $.clock.now()) - checkedAt >= CHECK_EVERY) await dropClosed($)
 }
 
 /** A typed message as the reply lines it stands for: only an answer's words, to a question this chat asked. */
@@ -532,7 +591,7 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     found = null
     await refresh($)
-    $.clock.every(20000, () => refresh($))
+    $.clock.every(20000, () => tick($))
     try {
       const f = await files($)
       if (f) {
@@ -667,6 +726,17 @@ export const register: Register = on => {
     if (lines) await onReply($, lines)
     return r
   }).catch(($, e, next) => next(e))
+
+  // A pull request merged or closed in this chat leaves the strip at once, not at the next round.
+  on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
+    const r = await next(e)
+    try {
+      if (/\bgh\s+pr\s+(?:merge|close)\b/.test(e.command)) await dropClosed($)
+    } catch {
+      // never past here: a hook that fails after `next` could run the command twice
+    }
+    return r
+  })
 
   on('turn.complete', async ($, e, next) => {
     const r = await next(e)
