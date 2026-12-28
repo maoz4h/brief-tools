@@ -55,6 +55,8 @@ OPTIONAL = {
     "Open questions": (r"on|off", "off"),
     # Where that strip is drawn: only in sessions in the Brief folder, or in every session (hooks/place.ts reads it).
     "Open questions strip": (r"brief|everywhere", "brief"),
+    # A small time under each chat message (scripts/message_times.py turns it on and off).
+    "Message times": (r"on|off", "off"),
 }
 FREE_TEXT = ("Brief inbox", "Inbox folder", "Outbox folder", "Learn log", "Learn signals only", "Learn skip", "Push log")  # kept as written, not lowercased
 HEADER = """# brief config
