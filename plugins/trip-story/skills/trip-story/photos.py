@@ -1,4 +1,5 @@
 """Bring the trip's photos in: clean copies in the trip folder, matched to the stops by the time they were taken."""
+import json
 import os
 import shutil
 import subprocess
@@ -11,6 +12,7 @@ from timeline import HOME_M, TripError, local, meters, window
 KINDS = (".jpg", ".jpeg", ".heic", ".heif", ".png", ".webp", ".tif", ".tiff")
 MAX = 1000
 EARLY = timedelta(minutes=10)  # a photo this long before or after a stop still belongs to it
+NEAR = timedelta(minutes=45)   # further than EARLY and up to this, it joins that stop and makes it a guess
 GAP = timedelta(minutes=60)    # with photos only: a longer pause, or a bigger distance, starts a new stop
 FAR_M = 300
 
@@ -62,7 +64,8 @@ def add(trip, folder, into, on_the_way=False, home=None, no_home=False):
     if not by_time and not home and not no_home:
         raise TripError("with photos only, say where home is with --home LAT,LNG so photos taken there stay out, "
                         "or --no-home if none were")
-    start, end = window(*trip["dates"])
+    start, end = window(*(trip.get("window") or trip["dates"]))
+    times = _times(folder)
     away = [(local(a + ":00"), local(b + ":00")) for a, b in trip.get("away") or []]
     names = sorted(os.path.join(d, f) for d, _, fs in os.walk(folder) for f in fs
                    if f.lower().endswith(KINDS) and not f.startswith("."))
@@ -82,7 +85,7 @@ def add(trip, folder, into, on_the_way=False, home=None, no_home=False):
             if not raw or not x["w"]:
                 left["unreadable"] += 1
                 continue
-            t = x["taken"]
+            t = x["taken"] or times.get(was)
             if not t:
                 left["no_time"] += 1
                 continue
@@ -113,6 +116,16 @@ def add(trip, folder, into, on_the_way=False, home=None, no_home=False):
     return len(new), left
 
 
+def _times(folder):
+    """times.json next to the photos ({"name.jpg": "2030-05-10T10:30:00"}), for photos whose own time was removed."""
+    try:
+        with open(os.path.join(folder, "times.json"), encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return {k: local(v) for k, v in data.items() if local(v)} if isinstance(data, dict) else {}
+
+
 def _match(trip, new):
     for p, _ in new:
         t = local(p["taken"])
@@ -120,10 +133,13 @@ def _match(trip, new):
         for s in trip["stops"]:
             a, b = local(s["from"] + ":00"), local(s["to"] + ":00")
             off = max(a - t, t - b, timedelta(0))
-            if off <= EARLY and (best is None or off < best[0]):
+            if off <= NEAR and (best is None or off < best[0]):
                 best = (off, s)
         if best:
             best[1]["photos"].append(p["id"])
+            if best[0] > EARLY:
+                best[1]["level"] = "guess"
+                best[1]["why"] = "photos were taken %d minutes before or after it" % (best[0].seconds // 60)
 
 
 def _stops(trip, new):

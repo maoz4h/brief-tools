@@ -47,16 +47,23 @@ def day(raw):
     try:
         return date.fromisoformat(str(raw))
     except ValueError:
-        raise TripError("dates are written like 2030-05-14")
+        raise TripError("dates are written like 2030-05-14, or 2030-05-14T09:00 with a time")
 
 
 def window(first, last):
-    a, b = day(first), day(last)
-    if b < a:
-        raise TripError("the last day is before the first")
-    if (b - a).days > 60:
+    """(start, end) from two days, or days with a time (2030-05-14T09:00), so a morning at home can stay out."""
+    def one(raw, whole_day):
+        t = local(str(raw) + ":00") if "T" in str(raw) else None
+        if t:
+            return t
+        d = day(raw)
+        return datetime(d.year, d.month, d.day) + timedelta(days=whole_day)
+    a, b = one(first, 0), one(last, 1)
+    if b <= a:
+        raise TripError("the end is before the start")
+    if (b - a).days > 61:
         raise TripError("that is more than 60 days; pick one trip")
-    return datetime(a.year, a.month, a.day), datetime(b.year, b.month, b.day) + timedelta(days=1)
+    return a, b
 
 
 def _read(path):
@@ -147,7 +154,7 @@ def cut(path, first, last, home=None, no_home=False):
         return any(meters(h, p) <= HOME_M for h in homes)
 
     left = {"home": 0, "legs": 0}
-    kept, chain, prev = [], [], None  # chain = the current unbroken run of stops away from home
+    kept, chain, prev = [], [], None  # chain = the current unbroken run of stops away from home; prev = (stop id, visit)
     route, away = [], []
     for v in visits:
         if near(v["at"]) or (v["type"] == "HOME"):
@@ -155,17 +162,18 @@ def cut(path, first, last, home=None, no_home=False):
             prev, chain = None, []
             continue
         if prev:
-            leg = [(t, p) for t, p in points if prev["to"] < t < v["from"]]
+            leg = [(t, p) for t, p in points if prev[1]["to"] < t < v["from"]]
             if any(near(p) for _, p in leg):
                 left["legs"] += 1
                 chain = []
             else:
-                line = [prev["at"]]
+                line = [prev[1]["at"]]
                 for _, p in leg:
                     if meters(line[-1], p) >= THIN_M:
                         line.append(p)
                 line.append(v["at"])
-                route.append({"day": v["from"].date().isoformat(), "points": [_pt(p) for p in line]})
+                route.append({"day": v["from"].date().isoformat(), "ends": [prev[0], "s%d" % (len(kept) + 1)],
+                              "points": [_pt(p) for p in line]})
         if chain:
             away[-1][1] = _iso(v["to"])
         else:
@@ -183,7 +191,7 @@ def cut(path, first, last, home=None, no_home=False):
             stop["spots"] = [{"lat": _pt(s["at"])[0], "lng": _pt(s["at"])[1], "from": _iso(s["from"]),
                               "to": _iso(s["to"])} for s in found]
         kept.append(stop)
-        prev = v
+        prev = (stop["id"], v)
     if not kept:
         raise TripError("on these dates the Timeline has no stop away from home")
     return {"stops": kept, "route": route, "away": away}, left

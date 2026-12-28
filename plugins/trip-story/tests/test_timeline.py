@@ -71,6 +71,10 @@ class Cut(Case):
             with self.assertRaisesRegex(TripError, words):
                 timeline.cut(str(f), "2030-05-10", "2030-05-11")
 
+    def test_a_start_time_keeps_the_morning_out(self):
+        trip, _ = self.cut(first="2030-05-10T11:15", last="2030-05-10T14:30")
+        self.assertEqual([s["place_id"] for s in trip["stops"]], ["PLACE_lake_lake"])
+
     def test_dates(self):
         for a, b in (("10.5.2030", "2030-05-11"), ("2030-05-12", "2030-05-11"), ("2030-01-01", "2030-12-01"),
                      ("2031-01-01", "2031-01-02")):

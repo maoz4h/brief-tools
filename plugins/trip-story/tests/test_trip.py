@@ -70,6 +70,49 @@ class File(Trip):
         self.assertEqual(self.trip()["stops"][-1]["id"], "s5")
 
 
+    def test_a_dropped_stop_takes_its_road_along(self):
+        self.edit({"drop": "s3"})
+        self.assertEqual([r["ends"] for r in self.trip()["route"]], [["s1", "s2"]])
+        self.assertNotIn("10.6", json.dumps(self.trip()["route"]))
+
+    def test_a_stop_dropped_in_the_middle_leaves_one_road(self):
+        self.edit({"drop": "s2"})
+        self.assertEqual([r["ends"] for r in self.trip()["route"]], [["s1", "s3"]])
+
+    def test_the_map_shows_only_roads_between_checked_stops(self):
+        import page
+        self.edit({"stop": "s1", "set": {"name": "A", "level": "sure", "source": "x"}},
+                  {"stop": "s2", "set": {"name": "B", "level": "sure", "source": "x"}})
+        self.assertEqual(page.route_svg(self.trip()).count("<polyline"), 1)
+
+
+class Shared(unittest.TestCase):
+    PAGE = ('x["AF1QipMadeUp1",["https://lh3.googleusercontent.com/pw/AAA",3000,4000,null,[3000,4000,1]],1904639400000,'
+            '"k",7200000,1,["z"]],["AF1QipMadeUp2",["https://lh3.googleusercontent.com/pw/BBB=s",3000,4000],1904725800000,'
+            '"k",7200000],["AF1QipMadeUp1",["https://lh3.googleusercontent.com/pw/AAA",3000,4000],1904639400000,"k",0]')
+
+    def test_reads_each_photo_once_with_its_local_time(self):
+        import shared
+        got = shared.items(self.PAGE)
+        self.assertEqual([(p, str(t)) for p, _, t in got],
+                         [("AF1QipMadeUp1", "2030-05-10 12:30:00"), ("AF1QipMadeUp2", "2030-05-11 12:30:00")])
+
+    def test_only_these_dates_and_only_googles_addresses(self):
+        import shared
+        import tempfile
+        asked = []
+        real, shared._get = shared._get, lambda u, n: asked.append(u) or (
+            self.PAGE.encode() if "goo.gl" in u else b"\xff\xd8\xff")
+        self.addCleanup(setattr, shared, "_get", real)
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(shared.fetch("https://%s/abc" % shared.SHORT, ["2030-05-10", "2030-05-10"], d)[:2], (1, 1))
+        self.assertEqual(len(asked), 2)
+        for bad in ("http://%s/abc" % shared.SHORT, "https://evil.example.com/a", "file:///etc/hosts",
+                    "https://%s@evil.example.com/a" % shared.SHORT, ""):
+            with self.assertRaises(TripError):
+                shared.fetch(bad, ["2030-05-10", "2030-05-10"], "/nowhere")
+
+
 class Cards(Trip):
     def test_every_open_stop_needs_a_card(self):
         self.edit({"stop": "s1", "set": {"name": "Paper Fox Cafe", "level": "sure", "source": "its own site"}})

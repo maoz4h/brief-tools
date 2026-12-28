@@ -65,6 +65,16 @@ class Draft(unittest.TestCase):
         self.assertTrue(all(u["heading"] and u["text"] == "10.5.2030" for u in kinds["order"]))
         self.assertFalse(any(u["heading"] or u["text"] for u in kinds["photos"]))
 
+    def test_a_tall_photo_alone_is_not_cut(self):
+        t = made(20)
+        for p in t["photos"]:
+            p.update(w=4500, h=6000)
+        t["stops"][0]["photos"], t["stops"][1]["photos"] = ["p001"], [p["id"] for p in t["photos"][1:13]]
+        album.draft(t, "story", "20x20", "layflat")
+        got = {u["layout"] for u in t["album"]["units"] if len(u["photos"]) == 1}
+        self.assertTrue(got <= {"tall", "whole"} and "tall" in got, got)
+        self.assertEqual(album.boxes("tall", 4792, 2431, 1)[0][0][2] / 2431, 0.75)
+
     def test_guesses_and_hidden_photos_stay_out(self):
         t = made()
         t["stops"][0]["level"] = "guess"

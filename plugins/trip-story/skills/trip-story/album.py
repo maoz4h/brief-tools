@@ -19,7 +19,8 @@ from timeline import TripError
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STYLES = ("story", "order", "photos")
-LAYOUTS = {"map": (0, 0), "full": (1, 1), "row": (1, 4), "framed": (1, 4), "story": (1, 4)}  # photos: fewest, most
+LAYOUTS = {"map": (0, 0), "full": (1, 1), "row": (1, 4), "framed": (1, 4), "story": (1, 4),
+           "whole": (1, 1), "tall": (1, 1)}  # photos: fewest, most
 HEADING, TEXT_ONE, TEXT = 60, 600, 320  # how much fits, in characters
 FONTS = "https://fonts.googleapis.com/css2?family=Assistant:wght@400;600&family=Rubik:wght@700&display=block"
 _POS = re.compile(r"\d{1,3}% \d{1,3}%\Z")
@@ -84,6 +85,10 @@ def draft(trip, style, size, book, pages=24, per=4):
             groups.append([s, ids])
     if not groups:
         raise TripError("no checked stop has photos, so there is no album")
+    upright = {p for p, x in ok.items() if x["h"] > x["w"]}
+
+    def one(pid):  # a tall photo alone on a wide spread would lose most of itself
+        return "whole" if kind == "spread" and pid in upright else "full"
     units = []
     if style == "story" and page.route_svg(trip):
         units.append({"layout": "map", "photos": [], "heading": trip.get("title") or "", "text": trip.get("intro") or "",
@@ -97,9 +102,10 @@ def draft(trip, style, size, book, pages=24, per=4):
         count[max(room, key=lambda i: len(groups[i][1]) / count[i])] += 1
     for (s, ids), n in zip(groups, count):
         for k, part in enumerate(_chunks(ids, n)):
-            u = {"layout": "full" if len(part) == 1 else "row", "photos": part, "heading": "", "text": "", "stop": s["id"]}
+            u = {"layout": one(part[0]) if len(part) == 1 else "row", "photos": part, "heading": "", "text": "", "stop": s["id"]}
             if style == "story" and k == 0:
-                u.update(layout="story", heading=s["name"], text=s.get("text") or "")
+                tall = len(part) == 1 and one(part[0]) == "whole"
+                u.update(layout="tall" if tall else "story", heading=s["name"], text=s.get("text") or "")
             elif style == "order":
                 u.update(layout="framed", heading=s["name"], text=_day(trip, s))
             units.append(u)
@@ -226,6 +232,11 @@ def boxes(layout, w, h, n, rtl=False):
     pics, text = [], None
     if layout == "full":
         pics = [(0, 0, w, h)]
+    elif layout == "whole":  # shown whole, with white around it
+        pics = [(m, m, w - 2 * m, h - 2 * m)]
+    elif layout == "tall" and wide:
+        pics = [(w - h * 0.75, 0, h * 0.75, h)]
+        text = (m, m, w / 2 - 2 * m, h - 2 * m)
     elif layout == "row":
         if wide or n == 1:
             pics = [(i * w / n, 0, w / n, h) for i in range(n)]
@@ -305,12 +316,12 @@ def check(trip):
     ok = _photos(trip)
     rtl = trip.get("dir") == "rtl"
 
-    def sharp(pid, box, where):
+    def sharp(pid, box, where, whole=False):
         p = ok.get(pid)
         if not p:
             bad.append("%s: photo %s isn't in the trip any more, or it's hidden" % (where, pid))
             return
-        dpi = 300 * min(p["w"] / box[2], p["h"] / box[3])
+        dpi = 300 * (max if whole else min)(p["w"] / box[2], p["h"] / box[3])
         if dpi < 150:
             bad.append("%s: %s is too small for its place (%d DPI, needs 150 or more)" % (where, pid, dpi))
         elif dpi < 200:
@@ -320,12 +331,12 @@ def check(trip):
         where = "%d (%s)" % (i, u["id"])
         pics, text = boxes(u["layout"], w, h, len(u["photos"]), rtl)
         for pid, box in zip(u["photos"], pics):
-            sharp(pid, box, where)
+            sharp(pid, box, where, u["layout"] == "whole")
             used.setdefault(pid, []).append(str(i))
-        if u["layout"] in ("full", "row") and (u["heading"] or u["text"]):
+        if u["layout"] in ("full", "row", "whole") and (u["heading"] or u["text"]):
             notes.append(where + ": this layout shows no words, so its words won't print")
         elif text:
-            room = TEXT_ONE if u["layout"] in ("story", "map") and len(u["photos"]) <= 1 and kind == "spread" else (
+            room = TEXT_ONE if u["layout"] in ("story", "map", "tall") and len(u["photos"]) <= 1 and kind == "spread" else (
                 40 if u["layout"] == "framed" else TEXT)
             if len(u["heading"]) > HEADING or len(u["text"]) > room:
                 bad.append("%s: too many words (heading up to %d characters, text up to %d here)" % (where, HEADING, room))
@@ -347,7 +358,7 @@ def _doc(trip, w, h, body):
             'body{position:relative;color:#26302b;font:400 %.1fpx/1.5 Assistant,"Arial Hebrew",Arial,sans-serif}'
             'img,.t,.m{position:absolute}img{object-fit:cover}.t{overflow:hidden;display:flex;flex-direction:column}'
             'h1{font:700 %.1fpx/1.12 Rubik,"Arial Hebrew",Arial,sans-serif;margin-bottom:.3em}.t p{white-space:pre-line}'
-            '.end{justify-content:flex-end}.mid{justify-content:center}.m{display:flex;align-items:center;justify-content:center}'
+            '.mid{justify-content:center}.m{display:flex;align-items:center;justify-content:center}'
             '.m svg{width:100%%;height:100%%}.shade{position:absolute;inset:0;background:linear-gradient(#0009,#0000 60%%)}'
             '.cover{color:#fff}.cover h1{font-size:2.2em}</style></head><body>%s</body></html>'
             % (e(trip.get("lang")), e(trip.get("dir")), e(page.CSP), e(FONTS), w, h, h * 0.0265, h * 0.062, body))
@@ -366,10 +377,14 @@ def unit_html(trip, u, w, h, folder):
     for pid, b in zip(u["photos"], pics):
         # half a pixel over, so no white line shows between two photos
         grow = (b[0], b[1], b[2] + 0.5, b[3] + 0.5)
-        out.append('<img src="%s" %s;object-position:%s">' % (e(_src(folder, pid)), _at(grow),
-                                                               e((u.get("pos") or {}).get(pid, "50% 40%"))))
+        p = next((p for p in trip["photos"] if p["id"] == pid), {"w": 1, "h": 1})
+        pos = (u.get("pos") or {}).get(pid) or ("50% 25%" if p["h"] > p["w"] else "50% 40%")  # faces are high up
+        fit = ";object-fit:contain" if u["layout"] == "whole" else ""
+        out.append('<img src="%s" %s;object-position:%s%s">' % (e(_src(folder, pid)), _at(grow),
+                                                                 e("50% 50%" if fit else pos), fit))
     if text and (u["heading"] or u["text"]):
-        cls = "mid" if u["layout"] == "map" or (u["layout"] == "story" and len(u["photos"]) == 1 and w / h > 1.5) else ""
+        beside = w / h > 1.5 and u["layout"] in ("map", "tall", "story") and len(u["photos"]) <= 1
+        cls = "mid" if beside else ""
         out.append('<div class="t %s" %s">%s%s</div>' % (cls, _at(text),
                                                          "<h1>%s</h1>" % e(u["heading"]) if u["heading"] else "",
                                                          "<p>%s</p>" % e(u["text"]) if u["text"] else ""))

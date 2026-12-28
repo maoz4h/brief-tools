@@ -2,6 +2,7 @@
 """trip-story's helper. Everything lives in one private trip folder: trip.json, cards.json, photos/ and out/.
 
   trip.py new FOLDER --from DAY --to DAY [--timeline FILE] [--lang en] [--home LAT,LNG | --no-home]
+  trip.py fetch FOLDER --link ALBUM    a shared Google Photos album's photos of these dates, into FOLDER/in
   trip.py photos FOLDER --in PHOTOS [--on-the-way] [--home LAT,LNG | --no-home]
   trip.py show FOLDER            the stops, what is known about each and from where
   trip.py edit FOLDER            changes as JSON on standard input (see SKILL.md)
@@ -129,6 +130,7 @@ def edit(trip, changes):
             _set(p, c.get("set"), PHOTO, where)
         elif "drop" in c:
             trip["stops"].remove(stop)
+            _unroute(trip, stop["id"])
         elif "split" in c:
             at = c.get("at")
             if not isinstance(at, str) or not _TIME.match(at) or not stop["from"] < at < stop["to"]:
@@ -139,6 +141,9 @@ def edit(trip, changes):
             for s in (stop, new):
                 s.pop("spots", None)
             stop.update(to=at, level="guess", photos=[p for p in stop["photos"] if p not in new["photos"]])
+            for r in trip["route"]:
+                if r["ends"][0] == stop["id"]:
+                    r["ends"][0] = new["id"]
             trip["stops"].insert(trip["stops"].index(stop) + 1, new)
         elif "add" in c:
             new = {"id": _next(trip), "name": None, "lat": None, "lng": None, "place_id": None, "score": 0,
@@ -163,6 +168,17 @@ def edit(trip, changes):
             if not set(stop["photos"] + (stop.get("page_photos") or [])) <= known:
                 raise TripError(where + ": no such photo")
     trip["stops"].sort(key=lambda s: s["from"])
+
+
+def _unroute(trip, sid):
+    """A dropped stop takes its road with it. Between two stops that stay, the two pieces become one."""
+    before = next((r for r in trip["route"] if r["ends"][1] == sid), None)
+    after = next((r for r in trip["route"] if r["ends"][0] == sid), None)
+    trip["route"] = [r for r in trip["route"] if sid not in r["ends"]]
+    if before and after:
+        trip["route"].append({"day": after["day"], "ends": [before["ends"][0], after["ends"][1]],
+                              "points": before["points"] + after["points"]})
+        trip["route"].sort(key=lambda r: int(r["ends"][0][1:]))
 
 
 def _next(trip):
@@ -216,11 +232,16 @@ def show(trip):
             " · source: " + s["source"] if s.get("source") else ""))
         for x in s.get("spots") or []:
             out.append("   spot %s,%s from %s to %s" % (x["lat"], x["lng"], x["from"][11:], x["to"][11:]))
+    placed = {p for s in trip["stops"] for p in s["photos"]}
+    loose = [p for p in trip["photos"] if p["id"] not in placed]
+    if loose:
+        out.append("Photos at no stop: " + ", ".join("%s (%s)" % (p["id"], p["taken"][:16].replace("T", " "))
+                                                     for p in loose[:30]) + (" ..." if len(loose) > 30 else ""))
     return "\n".join(out)
 
 
 VALUED = {"--from", "--to", "--timeline", "--lang", "--home", "--in", "--only", "--style", "--size", "--book",
-          "--pages", "--per"}
+          "--pages", "--per", "--link"}
 FLAGS = {"--no-home", "--on-the-way", "--widget", "--fresh"}
 
 
@@ -270,7 +291,8 @@ def main(argv):
             raise TripError("give --from and --to")
         timeline.window(opts["from"], opts["to"])
         lang = opts.get("lang", "en")
-        trip = {"format": FORMAT, "dates": [opts["from"], opts["to"]], "title": "", "lang": lang,
+        trip = {"format": FORMAT, "dates": [opts["from"][:10], opts["to"][:10]],
+                "window": [opts["from"], opts["to"]], "title": "", "lang": lang,
                 "dir": "rtl" if lang in ("he", "ar", "fa", "ur", "yi") else "ltr", "stops": [], "route": [],
                 "away": [], "photos": []}
         if not TRIP["lang"](lang):
@@ -286,7 +308,14 @@ def main(argv):
         print(show(trip) + "\n" + said)
         return 0
     trip = load(folder)
-    if cmd == "photos":
+    if cmd == "fetch":
+        import shared
+        n, other, where = shared.fetch(opts.get("link", ""), trip.get("window") or trip["dates"], os.path.join(folder, "in"))
+        print("%d photos downloaded to %s; %d more in the album are from other dates or couldn't be downloaded"
+              % (n, where, other))
+        if n + other >= 300:
+            print("NOTE: a long album may show only its first photos this way; compare the number with the album")
+    elif cmd == "photos":
         if "in" not in opts:
             raise TripError("give the folder of photos with --in")
         n, left = photos.add(trip, os.path.expanduser(opts["in"]), folder, opts.get("on-the-way", False),

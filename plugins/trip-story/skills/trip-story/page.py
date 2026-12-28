@@ -6,6 +6,7 @@ from urllib.parse import quote
 
 import jpeg
 import photos
+from timeline import meters
 
 WORDS = {
     "en": {"map": "Map", "site": "Website", "all": "All the stops in Google Maps", "route": "The route"},
@@ -39,14 +40,15 @@ def days(trip):
     return sorted({s["from"][:10] for s in shown(trip)})
 
 
-def route_svg(trip, width=640, ink="#26302b", paper="#ffffff", labels=True):
+def route_svg(trip, width=640, ink="#26302b", paper="#ffffff"):
     """The route as a drawing: one colour a day, a dot and a name for every stop. None when there is no place at all."""
     import math
     stops = [s for s in shown(trip) if s.get("lat") is not None]
     if not stops:
         return None
     order = days(trip)
-    lines = [r for r in trip.get("route") or [] if r["day"] in order]
+    named = {s["id"] for s in stops}
+    lines = [r for r in trip.get("route") or [] if r["day"] in order and set(r["ends"]) <= named]
     pts = [p for r in lines for p in r["points"]] + [[s["lat"], s["lng"]] for s in stops]
     k = math.cos(math.radians(sum(p[0] for p in pts) / len(pts)))
     x0, x1 = min(p[1] for p in pts) * k, max(p[1] for p in pts) * k
@@ -58,6 +60,10 @@ def route_svg(trip, width=640, ink="#26302b", paper="#ffffff", labels=True):
     def xy(la, lo):
         return (pad + (lo * k - x0) / span * size + (size - (x1 - x0) / span * size) / 2,
                 pad + (y1 - la) / span * size)
+    dots = []  # stops at the same place share one dot and the first one's name
+    for s in stops:
+        if not any(meters((s["lat"], s["lng"]), (d["lat"], d["lng"])) < 300 for d in dots):
+            dots.append(s)
     out = ['<svg viewBox="0 0 %d %d" role="img" aria-label="%s" xmlns="http://www.w3.org/2000/svg">'
            % (width, height, e(trip.get("title") or "route"))]
     for r in lines:
@@ -65,11 +71,11 @@ def route_svg(trip, width=640, ink="#26302b", paper="#ffffff", labels=True):
                    'points="%s"/>' % (COLORS[order.index(r["day"]) % len(COLORS)],
                                       " ".join("%.1f,%.1f" % xy(*p) for p in r["points"])))
     used = []
-    for s in stops:
+    for s in dots:
         x, y = xy(s["lat"], s["lng"])
         out.append('<circle cx="%.1f" cy="%.1f" r="7" fill="%s" stroke="%s" stroke-width="3"/>' % (x, y, paper, ink))
         used.append((x - 10, y - 10, x + 10, y + 10))
-    for s in stops if labels else []:
+    for s in dots:
         x, y = xy(s["lat"], s["lng"])
         w = min(len(s["name"]), 26) * 9 + 6
         spots = [(x, y + 28), (x, y - 16), (x + 14 + w / 2, y + 6), (x - 14 - w / 2, y + 6), (x, y + 46), (x, y - 34)]
@@ -129,7 +135,7 @@ def build(trip, folder, all_link=None):
     heads = trip.get("days") or {}
     for d in days(trip):
         h = heads.get(d) or {}
-        body.append("<h2>%s</h2>" % e(h.get("heading") or d))
+        body.append("<h2>%s</h2>" % e(h.get("heading") or "%d.%d.%s" % (int(d[8:]), int(d[5:7]), d[:4])))
         if h.get("text"):
             body.append("<p>%s</p>" % e(h["text"]))
         for s in shown(trip):

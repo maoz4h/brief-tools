@@ -576,3 +576,12 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: one look inside the page instead of a shorter wait, so there is no gap to fall into. A click on Close that fails is judged by whether the viewer is gone: gone is fine, still open is `ViewerStuck`, which stops the night as before.
 - Why WhatsApp closed it isn't known.
 - Four tests in test_wa_run.py failed on main too: their messages had a fixed date that fell out of the reading window. They now use yesterday.
+
+## 2026-12-28: trip-story 0.1.0, a new tool (branch trip-story)
+- Why: the owner made a trip page and an album by hand once, and asked for a tool, public from the start.
+- Decision: the home is removed by the first script, not at each output. When the export doesn't say where home is, nothing is written. A leg that passes near home is dropped whole, and a dropped stop takes its road along (the first try on a real file still drew the road of an errand near home).
+- Decision: a stop is `sure` only with a source, and every stop that isn't needs a card. Two spots inside one stay, or photos taken well after a stop ended, make it a guess: both happened on the first real file.
+- Decision: Lupa publishes full-spread sizes only for the layflat book, and framed single pages for the others. So layflat is exported by spread, the rest by page.
+- Decision: the cards can't show pictures, so the album is reviewed on one numbered picture. A photo's exact place on a page is a rule in `album.boxes`, tested for every size.
+- `cards.py` is Morning's engine, copied, because plugins install one by one. A test compares the two.
+- Not tried: uploading to Lupa (is a spread cut, is the order kept, which way round is the 20x20 cover: their table gives the millimetres and the pixels in opposite order), the Maps link on a phone, an iPhone's Timeline export, a shared album of more than a few hundred photos.

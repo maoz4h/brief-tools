@@ -69,6 +69,21 @@ class Photos(Case):
         self.assertEqual((n, left["at_home"]), (3, 1))
         self.assertEqual([(s["level"], len(s["photos"])) for s in t["stops"]], [("guess", 2), ("guess", 1)])
 
+    def test_photos_just_outside_a_stop_make_it_a_guess(self):
+        self.photo("1.jpg", "2030:05:10 09:35:00")
+        t = self.with_timeline()
+        photos.add(t, str(self.dir / "in"), str(self.dir / "out"), on_the_way=True)
+        self.assertEqual((t["stops"][0]["photos"], t["stops"][0]["level"]), (["p001"], "guess"))
+
+    def test_times_beside_the_photos(self):
+        raw = jpeg.clean(self.photo("1.jpg").read_bytes())
+        (self.dir / "in" / "1.jpg").write_bytes(raw)
+        t = self.with_timeline()
+        self.assertEqual(photos.add(t, str(self.dir / "in"), str(self.dir / "out"))[1]["no_time"], 1)
+        (self.dir / "in" / "times.json").write_text('{"1.jpg": "2030-05-10T10:30:00", "x": 5}')
+        self.assertEqual(photos.add(t, str(self.dir / "in"), str(self.dir / "out"))[0], 1)
+        self.assertEqual(t["stops"][0]["photos"], ["p001"])
+
     def test_a_broken_file_is_counted_not_fatal(self):
         self.photo("1.jpg")
         (self.dir / "in" / "2.jpg").write_bytes(b"\xff\xd8\xff\xe1\x00")

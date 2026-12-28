@@ -170,5 +170,17 @@ window.TOOLS = [
    "קבוצות הוואטסאפ של הילדים, בתקציר",
    "תאריכים, מה להביא, תשלומים, בכמה שורות, ותזכורות נכנסות ליומן כשאתה מאשר. התמונות של הילדים שלך נמצאות על המחשב שלך, כך שההודעות והפנים לא יוצאות ממנו."
   ]
+ },
+ {
+  "plugin": "trip-story",
+  "icon": "🧭",
+  "en": [
+   "Your trip, as a story",
+   "From your Google Timeline and photos: a page to share, a map link for friends, and an album ready to print. Your home stays out of it."
+  ],
+  "he": [
+   "הטיול שלך, כסיפור",
+   "מהטיימליין והתמונות שלך: עמוד לשתף, קישור למפה לחברים ואלבום מוכן להדפסה. הבית שלך נשאר בחוץ."
+  ]
  }
 ];
