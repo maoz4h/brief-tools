@@ -1,0 +1,18 @@
+{
+  "checked": "2026-12-28",
+  "from": [
+    "https://help.lupa.co.il/hc/he/articles/12580284864786",
+    "https://www.lupa.co.il/tariff/books"
+  ],
+  "note": "Sizes are pixels, width then height, at 300 DPI. spread = a picture over a full spread; page = one page with the book's own frame around it; cover = the full front cover.",
+  "min_pages": 24,
+  "max_pages": {"layflat": 100, "hard": 144, "soft": 144},
+  "max_mb": 15,
+  "sizes": {
+    "20x20": {"spread": [4792, 2431], "page": [1889, 1889], "cover": [2803, 2752], "books": ["layflat", "hard", "soft"]},
+    "30x30": {"spread": [6920, 3496], "page": [2949, 2949], "cover": [3636, 3755], "books": ["layflat", "hard"]},
+    "22.5x29": {"spread": [5199, 3378], "page": [1958, 2648], "cover": [2781, 3638], "books": ["layflat", "hard"]},
+    "30x22": {"spread": [7086, 2550], "page": [3107, 2080], "cover": [3721, 2811], "books": ["layflat", "hard"]},
+    "15x15": {"spread": null, "page": [1339, 1339], "cover": [1859, 1985], "books": ["hard", "soft"]}
+  }
+}

@@ -1,0 +1,164 @@
+import json
+import re
+import unittest
+
+from made_up import CAFE, HOME, MAC, SKILL, Case
+import cards
+import trip as t
+from timeline import TripError
+
+MORNING = SKILL.parents[2] / "morning" / "skills" / "morning" / "morning.py"
+
+
+class Trip(Case):
+    def setUp(self):
+        super().setUp()
+        self.f = self.dir / "trip"
+        self.run_cli("new", self.f, "--from", "2030-05-10", "--to", "2030-05-11", "--timeline", self.timeline())
+
+    def edit(self, *changes, ok=True):
+        return self.run_cli("edit", self.f, stdin=json.dumps(changes), ok=ok)
+
+    def trip(self):
+        return json.loads((self.f / "trip.json").read_text())
+
+    def all_sure(self):
+        self.edit(*[{"stop": s, "set": {"name": n, "level": "sure", "source": "the person"}}
+                    for s, n in (("s1", "Paper Fox Cafe"), ("s2", "Kestrel Lake"), ("s3", "The Inn"))])
+
+    def cards(self, *items):
+        (self.f / "cards.json").write_text(json.dumps({"cards": list(items)}))
+
+    def card(self, stop=None, **k):
+        return dict({"tag": "Stop", "title": "Were you here?", "kind": "ask", "answers": ["Yes", "No"], "stop": stop}, **k)
+
+
+class File(Trip):
+    def test_private_and_with_no_home(self):
+        self.assertEqual((self.f / "trip.json").stat().st_mode & 0o077, 0)
+        self.assertEqual(self.f.stat().st_mode & 0o077, 0)
+        text = (self.f / "trip.json").read_text()
+        self.assertNotIn("10.123", text)
+        self.assertNotIn("PLACE_home", text)
+
+    def test_never_inside_a_repository(self):
+        (self.dir / "repo" / ".git").mkdir(parents=True)
+        out = self.run_cli("new", self.dir / "repo" / "trips" / "a", "--from", "2030-05-10", "--to", "2030-05-11", ok=False)
+        self.assertIn("inside a git repository", out)
+        self.assertFalse((self.dir / "repo" / "trips").exists())
+
+    def test_never_over_an_existing_trip(self):
+        self.assertIn("already a trip", self.run_cli("new", self.f, "--from", "2030-05-10", "--to", "2030-05-11", ok=False))
+
+    def test_a_bad_change_changes_nothing(self):
+        before = self.trip()
+        for bad in ({"stop": "s1", "set": {"level": "sure", "name": "X"}},
+                    {"stop": "s1", "set": {"level": "sure", "source": "a link"}},
+                    {"stop": "s1", "set": {"url": "javascript:alert(1)"}},
+                    {"stop": "s1", "set": {"place_id": "a,b&c=1"}},
+                    {"stop": "s9", "set": {"name": "X"}}, {"stop": "s1", "set": {"photos": ["p009"]}},
+                    {"stop": "s1", "set": {"home": "x"}}, {"trip": {"dir": "up"}}, {"what": 1}):
+            out = self.edit({"trip": {"title": "New"}}, bad, ok=False)
+            self.assertIn("PROBLEM", out, bad)
+            self.assertEqual(self.trip(), before)
+
+    def test_split_and_drop_never_reuse_an_id(self):
+        self.edit({"split": "s3", "at": "2030-05-10T17:00"}, {"drop": "s1"})
+        ids = [(s["id"], s["from"][11:], s["level"]) for s in self.trip()["stops"]]
+        self.assertEqual(ids, [("s2", "11:30", "guess"), ("s3", "15:00", "guess"), ("s4", "17:00", "guess")])
+        self.edit({"drop": "s4"}, {"add": {"name": "Bakery", "from": "2030-05-11T09:00"}})
+        self.assertEqual(self.trip()["stops"][-1]["id"], "s5")
+
+
+class Cards(Trip):
+    def test_every_open_stop_needs_a_card(self):
+        self.edit({"stop": "s1", "set": {"name": "Paper Fox Cafe", "level": "sure", "source": "its own site"}})
+        self.cards(self.card("s2"))
+        out = self.run_cli("cards", self.f, ok=False)
+        self.assertIn("s3 is guess and has no card", out)
+        self.assertNotIn("s2 is", out)
+        self.cards(self.card("s2"), self.card("s3"))
+        self.assertEqual(len(json.loads(self.run_cli("cards", self.f))["cards"]), 2)
+        self.assertIn("waiting for the answer", self.run_cli("check", self.f, ok=False))
+
+    def test_an_unchecked_stop_is_a_problem_too(self):
+        self.cards(self.card("s2"), self.card("s3"))
+        self.assertIn("s1 is unchecked", self.run_cli("cards", self.f, ok=False))
+
+    def test_never_more_than_twelve(self):
+        self.all_sure()
+        self.cards(*[self.card() for _ in range(13)])
+        self.assertIn("more than 12", self.run_cli("cards", self.f, ok=False))
+
+    def test_text_never_becomes_code(self):
+        self.all_sure()
+        self.cards(self.card(title="</script><img src=x onerror=alert(1)>"))
+        out = self.run_cli("cards", self.f, "--widget")
+        self.assertNotIn("<img", out)
+        self.assertEqual(out.count("</script>"), 1)
+        self.assertIn("Your trip, one card at a time", out)
+
+    @unittest.skipUnless(MORNING.is_file(), "only in the repo, next to Morning")
+    def test_the_engine_is_still_mornings(self):
+        ours = (SKILL / "cards.py").read_text()
+        theirs = MORNING.read_text()
+        ours = ours[ours.index("# --- copied"):ours.index("# --- end of the copy")]
+        parts = re.split(r"\n(?=def |WIDGET = |LABELS = |# No )", ours)[1:]
+        self.assertGreater(len(parts), 6)
+        for p in parts:
+            self.assertIn(p.strip(), theirs, "copy it again from morning.py: " + p[:40])
+
+
+class Out(Trip):
+    def test_the_link_holds_twenty(self):
+        trip = {"stops": [{"id": "s%d" % i, "name": "x", "level": "sure", "place_id": "PLACE_number_%d" % i}
+                          for i in range(45)]}
+        links, left = t.maps(trip)
+        self.assertEqual([x.split("place_ids=")[1].count(",") + 1 for x in links], [20, 20, 5])
+        self.assertEqual(left, [])
+
+    def test_the_link_leaves_out_guesses_and_says_so(self):
+        self.edit({"stop": "s1", "set": {"name": "Paper Fox Cafe", "level": "sure", "source": "its site"}})
+        out = self.run_cli("maps", self.f)
+        self.assertIn("place_ids=PLACE_cafe_cafe\n", out)
+        self.assertIn("Left out, with no exact place: s2, s3", out)
+
+    def test_the_message_ends_with_the_link(self):
+        self.all_sure()
+        self.edit({"trip": {"message": "Two days by the lake."}}, {"stop": "s3", "set": {"save": False}})
+        out = self.run_cli("message", self.f).strip()
+        self.assertTrue(out.startswith("Two days by the lake."))
+        self.assertTrue(out.endswith("place_ids=PLACE_cafe_cafe,PLACE_lake_lake"))
+
+    @unittest.skipUnless(MAC, "needs a Mac's sips")
+    def test_the_page(self):
+        import jpeg
+        self.photo("a.jpg")
+        self.photo("b.jpg", "2030:05:10 12:00:00")
+        self.run_cli("photos", self.f, "--in", self.dir / "in")
+        self.all_sure()
+        self.edit({"trip": {"title": "<b>Lake</b> weekend", "days": {"2030-05-10": {"heading": "Friday"}}}},
+                  {"stop": "s1", "set": {"text": "Coffee & \"cake\" <script>x</script>", "url": "https://fox.example.com/"}},
+                  {"photo": "p002", "set": {"hide": True}})
+        self.run_cli("page", self.f)
+        out = self.f / "out" / "page"
+        text = (out / "index.html").read_text()
+        self.assertNotIn("<script", text)
+        self.assertNotIn("<b>Lake", text)
+        self.assertIn("&lt;b&gt;Lake", text)
+        self.assertIn("https://fox.example.com/", text)
+        self.assertEqual(sorted(p.name for p in out.glob("*.jpg")), ["p001.jpg"], "a hidden photo stays out")
+        for word in ("10.123", "20.543", "PLACE_home", "other_week"):
+            self.assertNotIn(word, text)
+        self.assertIsNone(jpeg.info((out / "p001.jpg").read_bytes())["at"])
+
+    def test_a_guess_is_not_on_the_page(self):
+        self.edit({"stop": "s1", "set": {"name": "Paper Fox Cafe", "level": "sure", "source": "its site"}},
+                  {"stop": "s2", "set": {"name": "Wrong Lake"}})
+        out = self.run_cli("page", self.f)
+        self.assertIn("still open: s2, s3", out)
+        self.assertNotIn("Wrong Lake", (self.f / "out" / "page" / "index.html").read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()
