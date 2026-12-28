@@ -208,13 +208,13 @@ class Widget(unittest.TestCase):
 class ClickThrough(unittest.TestCase):
     """Runs the widget's own script in node with a small stand-in DOM (tests/cards/widget_check.js)."""
 
-    def clicks(self, actions, doc=None, nosend=False):
+    def clicks(self, actions, doc=None, nosend=False, store="none"):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "w.html")
             with open(p, "w", encoding="utf-8") as f:
                 f.write(m.cards_widget(doc or m.load_cards(DANA)[0]))
             args = ["node", os.path.join(HERE, "cards", "widget_check.js"), p, json.dumps(actions)]
-            out = subprocess.run(args + (["nosend"] if nosend else []),
+            out = subprocess.run(args + ["nosend" if nosend else "send", store],
                                  capture_output=True, text=True, check=True).stdout
         return json.loads(out)
 
@@ -365,6 +365,61 @@ class ClickThrough(unittest.TestCase):
         self.assertIsNone(self.clicks(["Approve", "Undo it", "None", "Got it"])["sent"])
         sent = self.clicks(["Approve", "Undo it", "None", "Got it", "Send"])["sent"]
         self.assertIn("3. [Events Scout] Which events go to the calendar? \u2014 None", sent)
+
+    def test_answers_are_kept_when_the_app_draws_the_cards_again(self):
+        # The bug: a message in the chat made the app draw the cards again, and every answer was gone.
+        with tempfile.TemporaryDirectory() as d:
+            store = os.path.join(d, "s.json")
+            self.clicks(["<type>call first", "Approve", "<skip>", "Robot"], store=store)
+            again = self.clicks(["Add selected", "Got it", "Send"], store=store)
+            self.assertEqual(again["log"][0]["title"], "3. Which events go to the calendar?")
+            self.assertEqual(again["log"][0]["progress"], "1 of 4 answered")
+            self.assertIn("are kept", again["log"][0]["kept"])
+            lines = again["sent"].splitlines()
+            self.assertTrue(lines[1].endswith("\u2014 Approve \u00b7 note: call first"))
+            self.assertTrue(lines[2].endswith("\u2014 skipped"))
+            self.assertTrue(lines[3].endswith("\u2014 Robot workshop, Saturday 09:00"))
+
+    def test_a_typed_reply_is_kept(self):
+        with tempfile.TemporaryDirectory() as d:
+            store = os.path.join(d, "s.json")
+            self.clicks(["<type>on Sunday", "Reply", "<type>half a tho"], store=store)
+            again = self.clicks(["<back>"], store=store)["log"]
+            self.assertEqual([again[0]["box"], again[1]["box"]], ["half a tho", "on Sunday"])
+            self.assertEqual(again[0]["progress"], "1 of 4 answered")
+
+    def test_other_cards_start_empty_and_the_old_answers_are_removed(self):
+        with tempfile.TemporaryDirectory() as d:
+            store = os.path.join(d, "s.json")
+            self.clicks(["Approve"], store=store)
+            other = self.clicks([], doc=load([card(title="Another day")], date="2026-12-17")[0], store=store)
+            self.assertEqual(other["log"][0]["progress"], "0 of 1 answered")
+            with open(store, encoding="utf-8") as f:
+                kept = json.load(f)
+            self.assertEqual(len(kept), 1)
+            self.assertNotIn("Another day", json.dumps(kept))
+
+    def test_kept_answers_that_are_not_on_the_card_are_dropped(self):
+        with tempfile.TemporaryDirectory() as d:
+            store = os.path.join(d, "s.json")
+            self.clicks(["Approve"], store=store)
+            with open(store, encoding="utf-8") as f:
+                text = f.read()
+            for bad in (text.replace("Approve", "Send money"), text.replace("{", "[", 2)):
+                with open(store, "w", encoding="utf-8") as f:
+                    f.write(bad)
+                self.assertEqual(self.clicks([], store=store)["log"][0]["progress"], "0 of 4 answered")
+
+    def test_without_storage_it_says_so_and_still_works(self):
+        log = self.clicks(["Approve"])["log"]
+        self.assertIn("lost", log[0]["kept"])
+        self.assertEqual(log[1]["progress"], "1 of 4 answered")
+
+    def test_send_so_far_sends_only_what_was_answered(self):
+        r = self.clicks(["Approve", "<skip>", "<far>"])
+        self.assertEqual([s["far"] for s in r["log"][:2]], [False, True])
+        self.assertEqual(r["sent"].splitlines(), ["Morning answers 2026-12-16:",
+                                                  "1. [Inbox] Approve the Q1 roadmap draft \u2014 Approve"])
 
 
 class CommandLine(unittest.TestCase):

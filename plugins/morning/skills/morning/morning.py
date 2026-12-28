@@ -584,6 +584,8 @@ LABELS = {
     "skipped": "skipped", "header": "Morning answers", "no_date": "no date",
     "copy": "Copy these answers into the chat and send them:",
     "type": "Or type your own answer", "reply": "Reply", "note": "note", "empty": "Type something first",
+    "send_far": "Send so far", "kept": "Your answers are kept if you write in the chat",
+    "not_kept": "Press Send so far before you write in the chat, or your answers are lost",
 }
 NOTE_MAX = 300  # a typed reply: one line, cut at this length
 _URL = re.compile(r"https?://[^\s\"'<>`\\]+\Z")
@@ -715,7 +717,7 @@ def load_cards(raw):
     for k, v in extra.items():
         if k not in LABELS:
             problems.append("unknown label '%s'" % k)
-        elif not _text(v, 60):
+        elif not _text(v, 120 if k in ("kept", "not_kept") else 60):
             problems.append("label '%s' must be short text" % k)
         else:
             labels[k] = v
@@ -761,6 +763,9 @@ def cards_widget(doc):
 
 
 # No \u escape may reach the printed code (see _script_json): the ones below are Python's, printed as characters.
+# The app draws the cards again from the start when the chat moves on (a message from the person is enough), so each
+# answer is kept in the browser's own storage: answers only, under a key made of these exact cards, checked again when
+# read back. Where the app gives no storage, the line under the card says so, and "Send so far" sends what there is.
 WIDGET = """<h2 class="sr-only">Morning, one card at a time, with a Send answers button at the end.</h2>
 <style>
 #mc{padding:1rem 0}#mc .bar{height:6px;border-radius:3px;background:var(--bg-neutral);overflow:hidden}
@@ -776,11 +781,22 @@ WIDGET = """<h2 class="sr-only">Morning, one card at a time, with a Send answers
 #mc .note{display:flex;gap:8px;margin-top:12px}#mc .note input{flex:1;min-width:0}#mc .err{font-size:13px;color:var(--text-danger);margin-top:4px}
 #mc .sum div{padding:6px 0;border-bottom:0.5px solid var(--border);font-size:14px;cursor:pointer}
 </style>
-<div id="mc" dir="__DIR__"><div class="top"><span id="mc-p"></span><span class="row" style="margin:0"><button type="button" id="mc-back"></button><button type="button" id="mc-skip"></button></span></div>
-<div class="bar"><div class="fill" id="mc-f"></div></div><div id="mc-body"></div></div>
+<div id="mc" dir="__DIR__"><div class="top"><span id="mc-p"></span><span class="row" style="margin:0"><button type="button" id="mc-far"></button><button type="button" id="mc-back"></button><button type="button" id="mc-skip"></button></span></div>
+<div class="bar"><div class="fill" id="mc-f"></div></div><div id="mc-body"></div><div id="mc-keep" style="font-size:12px;color:var(--text-secondary);margin-top:8px"></div></div>
 <script>
 (function(){
 var D=__DATA__,L=D.labels,C=D.cards,SKIP={},A=C.map(function(){return null}),T=C.map(function(){return []}),N=C.map(function(){return ""}),NOTE={},i=0;
+var ST=null,KEY=(function(){var h=5381,t=JSON.stringify(D),k;for(k=0;k<t.length;k++)h=(h*33^t.charCodeAt(k))>>>0;return "morning-cards:"+D.date+":"+h})();
+try{ST=window.localStorage;ST.setItem("morning-cards-test","1");if(ST.getItem("morning-cards-test")!=="1")ST=null;else ST.removeItem("morning-cards-test")}catch(e){ST=null}
+function keep(){if(!ST)return;try{ST.setItem(KEY,JSON.stringify({i:i,n:N,t:T,a:A.map(function(a){return a===null?0:a===SKIP?1:a===NOTE?2:[a]})}))}catch(e){ST=null}}
+function restore(){if(!ST)return;try{
+ for(var k=ST.length-1;k>=0;k--){var q=ST.key(k);if(q&&q.indexOf("morning-cards:")===0&&q!==KEY)ST.removeItem(q)}
+ var o=JSON.parse(ST.getItem(KEY)||"null");if(!o)return;
+ C.forEach(function(c,k){var a=o.a[k],opts=c.options||[],real=function(x){return opts.indexOf(x)>=0};
+  N[k]=typeof o.n[k]==="string"?o.n[k]:"";T[k]=Array.isArray(o.t[k])?o.t[k].filter(real):[];
+  if(a===1)A[k]=SKIP;else if(a===2&&clean(N[k]))A[k]=NOTE;
+  else if(Array.isArray(a)){if(c.kind==="pick"){if(Array.isArray(a[0]))A[k]=a[0].filter(real)}else if((c.answers||[]).indexOf(a[0])>=0)A[k]=a[0]}});
+ i=o.i>=0&&o.i<=C.length?Math.floor(o.i):0;if(i>=C.length)i=nextOpen(0)}catch(e){}}
 var $=function(id){return document.getElementById(id)};
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 function paint(b,on){b.setAttribute("aria-pressed",on?"true":"false");b.style.background=on?"var(--bg-accent)":"";
@@ -793,7 +809,11 @@ function answer(v){A[i]=v;i=nextOpen(i+1);draw()}
 function clean(t){return String(t).replace(/[\\x00-\\x1f\\x7f\\s]+/g," ").trim().slice(0,__NOTEMAX__)}
 function shown(k){var a=A[k],t=clean(N[k]);if(a===null||a===SKIP)return L.skipped;var b=Array.isArray(a)?(a.length?a.join(" | "):L.none):a;
  if(a===NOTE)return L.note+": "+t;return t?b+" \u00b7 "+L.note+": "+t:b}
+function top(){var n=done();$("mc-far").textContent=L.send_far+" \u2197";$("mc-far").style.display=n&&i<C.length?"":"none";
+ $("mc-keep").textContent=ST?L.kept:L.not_kept;$("mc-keep").style.color=ST?"var(--text-secondary)":"var(--text-danger)";
+ $("mc-keep").style.display=i<C.length?"":"none"}
 function draw(){
+ keep();top();
  var n=done();$("mc-p").textContent=L.progress.replace("{done}",n).replace("{total}",C.length);
  $("mc-f").style.width=Math.round(100*n/C.length)+"%";
  $("mc-back").textContent=L.back;$("mc-skip").textContent=L.skip;
@@ -810,7 +830,7 @@ function draw(){
  if(c.kind==="pick"){var sel=T[i],add=btn(L.add,function(){answer(c.options.filter(function(o){return sel.indexOf(o)>=0}))}),
   none=btn(L.none,function(){sel.length=0;answer([])},Array.isArray(A[i])&&!A[i].length);
   function count(){add.textContent=sel.length?L.add+" ("+sel.length+")":L.add}
-  c.options.forEach(function(o){var b=btn(o,function(){var k=sel.indexOf(o);if(k<0)sel.push(o);else sel.splice(k,1);tick(b,o,k<0);
+  c.options.forEach(function(o){var b=btn(o,function(){var k=sel.indexOf(o);if(k<0)sel.push(o);else sel.splice(k,1);tick(b,o,k<0);keep();
    paint(none,false);count()});tick(b,o,sel.indexOf(o)>=0);row.appendChild(b)});
   count();card.appendChild(row);row=el("div","row");row.appendChild(add);row.appendChild(none)}
  else c.answers.forEach(function(a){row.appendChild(btn(a,function(){answer(a)},A[i]===a?true:null))});
@@ -818,16 +838,17 @@ function draw(){
  inp.setAttribute("placeholder",L.type);inp.setAttribute("aria-label",L.type);inp.setAttribute("maxlength",String(__NOTEMAX__));
  function reply(){N[k]=inp.value;if(!clean(N[k])){err.textContent=L.empty;return}answer(NOTE)}
  inp.addEventListener("input",function(){N[k]=inp.value;err.textContent="";if(A[k]===NOTE&&!clean(N[k])){A[k]=null;
-  var n=done();$("mc-p").textContent=L.progress.replace("{done}",n).replace("{total}",C.length);$("mc-f").style.width=Math.round(100*n/C.length)+"%"}});
+  var n=done();$("mc-p").textContent=L.progress.replace("{done}",n).replace("{total}",C.length);$("mc-f").style.width=Math.round(100*n/C.length)+"%";top()}keep()});
  inp.addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.isComposing){e.preventDefault();reply()}});
  nr.appendChild(inp);nr.appendChild(btn(L.reply,reply,A[k]===NOTE?true:null));card.appendChild(nr);card.appendChild(err)}
-function send(){var out=[L.header+(D.date?" "+D.date:"")+":"];
- C.forEach(function(c,k){out.push(c.n+". ["+c.tag+"] "+(c.title.length>70?c.title.slice(0,69)+"\u2026":c.title)+" \u2014 "+shown(k))});
+function send(far){var out=[L.header+(D.date?" "+D.date:"")+":"];
+ C.forEach(function(c,k){if(far===true&&(A[k]===null||A[k]===SKIP))return;out.push(c.n+". ["+c.tag+"] "+(c.title.length>70?c.title.slice(0,69)+"\u2026":c.title)+" \u2014 "+shown(k))});
  var text=out.join("\\n");if(typeof sendPrompt==="function"){sendPrompt(text);return}
  var card=$("mc-body").firstChild;card.appendChild(el("p",null,L.copy));var pre=el("pre",null,text);pre.style.whiteSpace="pre-wrap";card.appendChild(pre)}
+$("mc-far").addEventListener("click",function(){send(true)});
 $("mc-back").addEventListener("click",function(){if(i>0){i--;draw()}});
 $("mc-skip").addEventListener("click",function(){if(i<C.length){if(A[i]===null)A[i]=SKIP;i=nextOpen(i+1);if(i>=C.length&&A.indexOf(null)>=0)i=A.indexOf(null);draw()}});
-draw()})();
+restore();draw()})();
 </script>"""
 
 
