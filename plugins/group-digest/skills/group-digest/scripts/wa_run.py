@@ -196,7 +196,12 @@ class NotTheSameGroup(Exception):
 
 
 class NotLoaded(Exception):
-    """The chat opened but showed no message at all: nothing is known about which group it is."""
+    """The chat opened but showed no message at all: nothing is known about which group it is.
+    `state` is what the page showed instead, when it was not "ready"."""
+
+    def __init__(self, text: str, state: str = ""):
+        super().__init__(text)
+        self.state = state
 
 
 LOAD_TRIES = 3  # a chat that shows no messages: the first look, then the page is loaded again
@@ -209,18 +214,32 @@ def load_rows(wa, title: str, since: datetime) -> list[dict] | None:
     known = bool(load_json(PINS, {}).get(title))
     for n in range(1, LOAD_TRIES + 1):
         if n > 1:
-            wa.goto()
-            s = wa.wait_ready()
-            if s != "ready":  # a warning, a QR or a page still loading: the run looks at it next
-                raise NotLoaded(f"no messages showed, and the page did not come back ({s})")
-        if not wa.open_group(title):
+            s = wa.ready_state()  # before the page is loaded again: that could clear a warning nobody has seen
+            if s in ("ready", "loading"):
+                try:
+                    wa.goto()
+                    s = wa.wait_ready()
+                except Exception as e:  # noqa: BLE001  (the page is slow: that is why we are here)
+                    raise NotLoaded(f"no messages showed, and the page failed to load again ({type(e).__name__})")
+            if s != "ready":  # a warning, a QR or a page still loading: the run stops on it
+                raise NotLoaded(f"no messages showed; the page shows: {s}", s)
+        try:
+            opened = wa.open_group(title)
+        except Exception:  # noqa: BLE001
+            if n == 1:
+                raise
+            continue
+        if not opened:
             if n == 1:
                 return None
             continue
         rows = wa.load_since(since, _dates_of)
-        if rows or not known:
+        if rows:
             return rows
-    raise NotLoaded(f"no messages showed in {LOAD_TRIES} tries")
+        if not known:
+            log(f"WA {slug(title)}: no messages showed; never read before, so it may be empty")
+            return rows
+    raise NotLoaded(f"its messages did not show in {LOAD_TRIES} tries")
 
 
 def read_group(wa, title: str, since: datetime, media_dir: Path, mode: str = "photos") -> list[dict] | None:
@@ -345,7 +364,9 @@ def stop(wa, state: str, step: str) -> int:
                            "to resume.")
     else:
         log(f"whatsapp not read: {state} at {step}: {text}")
-        notices.add_status(f"WhatsApp was not read tonight: something unexpected showed ({text[:80] or state}).")
+        notices.add_status("WhatsApp was not read to the end: WhatsApp Web did not finish loading. The next read "
+                           "starts from the same place." if state == "loading" else
+                           f"WhatsApp was not read tonight: something unexpected showed ({text[:80] or state}).")
     return 1
 
 
@@ -387,7 +408,8 @@ def nightly(wa, cfg: dict, dry: bool = False, evening: bool = False) -> int:
             if dry:
                 log(f"WA {slug(group)}: DRY {len(rows)} messages, {sum(len(r['media']) for r in rows)} media")
                 continue
-            r = process(group, rows, media_dir, tmp, cfg, mode)
+            # nothing to hand on: digest.py takes an empty chat for a wrong file and fails
+            r = process(group, rows, media_dir, tmp, cfg, mode) if rows else {"messages": 0, "uploaded": 0}
             log(f"WA {slug(group)}: {r['messages']} new messages, {r['uploaded']} photos uploaded"
                 + (f", {r['pdfs']} PDFs for Morning" if r.get("pdfs") else "") + (" (evening)" if evening else ""))
             if evening and r["messages"]:
@@ -409,7 +431,7 @@ def nightly(wa, cfg: dict, dry: bool = False, evening: bool = False) -> int:
         except NotLoaded as e:
             failed += 1
             log(f"WA {slug(group)}: not loaded: {e}")
-            s = wa.ready_state()
+            s = e.state or wa.ready_state()
             if s != "ready":
                 if fresh:
                     notify(evening_note(fresh))

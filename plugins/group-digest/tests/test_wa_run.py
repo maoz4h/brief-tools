@@ -211,11 +211,62 @@ class TestNightly(unittest.TestCase):
         self.assertEqual((wa.opened, wa.went), (["Pine"], 2))
         self.assertTrue(wa_run.PAUSED.exists())
 
+    def test_a_warning_over_an_empty_chat_is_seen_before_the_page_is_loaded_again(self):
+        wa = self._anchored([[], ROWS])
+        # fine before the group; a warning while its chat is open; gone once the page is loaded again
+        looks = iter(["ready"])
+        wa.ready_state = lambda: next(looks, "account") if wa.went < 2 else "ready"
+        wa.screen_text = lambda: "Unusual activity"
+        self.assertEqual(wa_run.nightly(wa, {"wa_groups": {"Pine": "Pine"}}), 1)
+        self.assertEqual(wa.went, 1)
+        self.assertTrue(wa_run.PAUSED.exists())
+
+    def test_a_warning_seen_while_loading_again_counts_even_if_it_is_gone_a_moment_later(self):
+        wa = self._anchored([[]] * 20)
+        ready = iter(["ready"])
+        wa.wait_ready = lambda: next(ready, "account")
+        wa.ready_state = lambda: "ready"
+        self.assertEqual(wa_run.nightly(wa, {"wa_groups": {"Pine": "Pine"}}), 1)
+        self.assertTrue(wa_run.PAUSED.exists())
+
     def test_a_new_group_with_no_messages_is_not_loaded_again(self):
         wa = FakeWA(groups={"Pine": []})
-        self.out["prepare"] = "MESSAGES: 0 new of 0\nATTACHMENTS: none\n"
         self.assertEqual(wa_run.nightly(wa, {"wa_groups": {"Pine": "Pine"}}), 0)
-        self.assertEqual(wa.opened, ["Pine"])
+        self.assertEqual((wa.opened, wa.went), (["Pine"], 1))
+        self.assertEqual(self.calls, [])   # the real prepare refuses an empty chat with an error
+        self.assertTrue(any("no messages showed" in l for l in self.logged), self.logged)
+
+    def test_a_page_that_fails_to_load_again_is_reported_as_not_loaded(self):
+        wa = self._anchored([[]] * 20)
+        def goto():
+            wa.went += 1
+            if wa.went > 1:
+                raise RuntimeError("Page.goto: Timeout 120000ms exceeded")
+        wa.goto = goto
+        self.assertEqual(wa_run.nightly(wa, {"wa_groups": {"Pine": "Pine"}}), 1)
+        self.assertTrue(any(l.startswith("WA Pine: not loaded") for l in self.logged), self.logged)
+        self.assertEqual(len(self._status()), 1)
+
+    def test_a_chat_that_cannot_be_opened_again_is_reported_as_not_loaded(self):
+        wa = self._anchored([[]] * 20)
+        first = wa.open_group
+        def open_group(title):
+            if wa.went > 1:
+                raise RuntimeError("Page.wait_for_selector: Timeout 30000ms exceeded")
+            return first(title)
+        wa.open_group = open_group
+        self.assertEqual(wa_run.nightly(wa, {"wa_groups": {"Pine": "Pine"}}), 1)
+        self.assertEqual(wa.went, wa_run.LOAD_TRIES)
+        self.assertTrue(any(l.startswith("WA Pine: not loaded") for l in self.logged), self.logged)
+
+    def test_a_page_still_loading_says_slow_not_something_unexpected(self):
+        wa = self._anchored([[]] * 20)
+        ready = iter(["ready"])
+        wa.wait_ready = lambda: next(ready, "loading")
+        self.assertEqual(wa_run.nightly(wa, {"wa_groups": {"Pine": "Pine"}}), 1)
+        self.assertFalse(wa_run.PAUSED.exists())
+        self.assertEqual(len(self._status()), 1)
+        self.assertIn("did not finish loading", self._status()[0])
 
     def _pdf_prepare(self):
         """prepare as the real one does it for PDFs: the zip's files land in work/export."""

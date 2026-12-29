@@ -655,4 +655,7 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - A timeout the evening before was something else: the PDF viewer, fixed in 1.6.2.
 - Decision: only a chat with no messages at all is tried again (`LOAD_TRIES`, `MESSAGES_WAIT`). One message with an unknown id is enough to refuse at once, so a retry can never turn a mismatch into a match. The saved ids never change on a failed read.
 - Decision: a group never read before may really be empty, so it gets the wait but no reload and no error.
+- Review found, fixed: the page's state is looked at before every reload, since a reload could clear an account warning nobody had seen; a state seen while loading again counts even if it is gone a moment later.
+- Review found, fixed: `digest.py prepare` fails on an empty chat, so nothing read means nothing is handed to it.
+- Known limit: a chat of which only part had loaded, with none of the saved ids, is still refused as another group.
 - After merge: the installed `app/` copy needs "refresh the night jobs".
