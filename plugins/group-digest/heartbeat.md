@@ -7,6 +7,8 @@ Run by the hq heartbeat when it is installed. Interface v2, part 5. Mac only: in
 - **Broken,** once a day, one line each, with its fix:
   - `WHATSAPP WARNING` or the pause file: "WhatsApp showed a warning and the night read is paused." The person looks at WhatsApp on their phone first; only on their word, `wa_run.py resume`. Never relink or resume on your own.
   - `whatsapp not read`, a QR, `NOT_LINKED`: the WhatsApp Web link expired. The person relinks with `/group-digest:setup` (the WhatsApp step).
+  - `not loaded` for a group: WhatsApp Web was slow and showed no messages; the next read starts from the same place. Say it only when that group's next read also failed: "WhatsApp didn't load the messages of one group, twice in a row." The person opens WhatsApp Web once to see that it loads.
+  - `refused` for a group: the chat with that name holds other messages than the ones read before, maybe a copy. The person checks it in WhatsApp. Never clear the saved message ids from here.
   - `ERROR` in the album run, or an upload failure: the Google Photos sign-in may have expired: `/group-digest:setup` (the Photos step).
   - No line at all from last night while the jobs are installed: the Mac was asleep. Suggest the wake time step of `/group-digest:setup`.
 - **Size** (once a day, at the same time): run `size_check.py` (in the skill's `scripts/`, with the venv python from `settings.py where`). It reads only the `SIZE:` line the cleanup writes to that log after every night job. `OK` or `OFF`: say nothing. Broken, one line each:

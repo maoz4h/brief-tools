@@ -195,14 +195,43 @@ class NotTheSameGroup(Exception):
     pass
 
 
+class NotLoaded(Exception):
+    """The chat opened but showed no message at all: nothing is known about which group it is."""
+
+
+LOAD_TRIES = 3  # a chat that shows no messages: the first look, then the page is loaded again
+
+
+def load_rows(wa, title: str, since: datetime) -> list[dict] | None:
+    """The open chat's messages. A group read before has messages, so an empty chat means the page didn't
+    load them: WhatsApp Web is loaded again and the chat opened again, LOAD_TRIES times in all.
+    Only an empty chat is tried again. One with messages is returned as it is, and the caller checks them."""
+    known = bool(load_json(PINS, {}).get(title))
+    for n in range(1, LOAD_TRIES + 1):
+        if n > 1:
+            wa.goto()
+            s = wa.wait_ready()
+            if s != "ready":  # a warning, a QR or a page still loading: the run looks at it next
+                raise NotLoaded(f"no messages showed, and the page did not come back ({s})")
+        if not wa.open_group(title):
+            if n == 1:
+                return None
+            continue
+        rows = wa.load_since(since, _dates_of)
+        if rows or not known:
+            return rows
+    raise NotLoaded(f"no messages showed in {LOAD_TRIES} tries")
+
+
 def read_group(wa, title: str, since: datetime, media_dir: Path, mode: str = "photos") -> list[dict] | None:
-    if not wa.open_group(title):
+    rows = load_rows(wa, title, since)
+    if rows is None:
         return None
-    rows = _date_rows(wa.load_since(since, _dates_of))
+    rows = _date_rows(rows)
     pins = load_json(PINS, {})
     ids = [r.get("id") for r in rows if r.get("id")]
     if pins.get(title) and not set(pins[title]) & set(ids):
-        raise NotTheSameGroup("none of the messages read last time are in this chat; "
+        raise NotTheSameGroup(f"none of the messages read last time are in this chat ({len(ids)} messages seen); "
                               "it may be another group with the same name")
     if ids:
         pins[title] = ids[-ANCHORS:]
@@ -377,6 +406,16 @@ def nightly(wa, cfg: dict, dry: bool = False, evening: bool = False) -> int:
             if fresh:
                 notify(evening_note(fresh))
             return stop(wa, "viewer", f"in {slug(group)}")
+        except NotLoaded as e:
+            failed += 1
+            log(f"WA {slug(group)}: not loaded: {e}")
+            s = wa.ready_state()
+            if s != "ready":
+                if fresh:
+                    notify(evening_note(fresh))
+                return stop(wa, s, f"loading {slug(group)}")
+            notices.add_status(f"WhatsApp group '{group}' was not read: its messages did not load. "
+                               "The next read starts from the same place.")
         except NotTheSameGroup as e:
             failed += 1
             log(f"WA {slug(group)}: refused: {e}")
