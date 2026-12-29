@@ -647,3 +647,15 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Seen working in a terminal chat. Not seen in the desktop app yet, nor on the phone.
 - 2026-12-24, first try in the desktop app: a `session.append` hook of a plugin is skipped there (the app's own security plugin runs first and passes the event on), so new messages got no time. Now `moreTimes()` reads the lines added to the chat's file, from the strip's `refresh` (every 20 seconds and at each turn's end). A new message's time can be up to 20 seconds late.
 - Stacked on the 0.17.0 branch (strip only in the Brief): the times don't depend on where the session works, only the strip does.
+
+## 2026-12-29: group-digest 1.6.3, a chat that loads slowly (branch group-digest-not-loaded)
+- Symptom: an evening read refused a group ("none of the messages read last time are in this chat"); the night read of the same group four hours later passed the same check, with no new messages in between.
+- Cause in the code, reproduced in a real Chrome on a made-up page: after the chat's header showed, `load_since` scrolled once and gave up when nothing moved, a few seconds in. Messages drawn later were never seen, and an empty read failed the anchors check like another group does.
+- What is not proven: that the live chat was empty that evening. The log didn't say how many messages were seen. It does now ("N messages seen"), so a next refusal tells an empty read from a partly loaded one.
+- A timeout the evening before was something else: the PDF viewer, fixed in 1.6.2.
+- Decision: only a chat with no messages at all is tried again (`LOAD_TRIES`, `MESSAGES_WAIT`). One message with an unknown id is enough to refuse at once, so a retry can never turn a mismatch into a match. The saved ids never change on a failed read.
+- Decision: a group never read before may really be empty, so it gets the wait but no reload and no error.
+- Review found, fixed: the page's state is looked at before every reload, since a reload could clear an account warning nobody had seen; a state seen while loading again counts even if it is gone a moment later.
+- Review found, fixed: `digest.py prepare` fails on an empty chat, so nothing read means nothing is handed to it.
+- Known limit: a chat of which only part had loaded, with none of the saved ids, is still refused as another group.
+- After merge: the installed `app/` copy needs "refresh the night jobs".

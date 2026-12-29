@@ -2,6 +2,11 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-29 (1.6.3)
+A WhatsApp chat that shows no messages yet is no longer mistaken for another group with the same name.
+- The reader now waits up to 30 seconds for a chat's messages to show. If none do, it loads WhatsApp Web again, at most twice, and then says "its messages did not load". The next read starts from the same place, so nothing is skipped.
+- A chat that does show messages, but none of the ones read last time, is still refused at once, also when only part of it had loaded: the reader never guesses which chat is open. A new group with no messages yet no longer ends the run with an error. The night jobs run a copy of the scripts: say "refresh the night jobs" in `/group-digest:setup` to get this fix there.
+
 ## 2026-12-27 (1.6.2)
 A PDF that WhatsApp closes by itself no longer stops the reading of that group.
 - WhatsApp's document viewer sometimes closes on its own just after the download. The reader then waited 30 seconds for it and dropped the group's new messages until the next run. A viewer that really stays open still stops the night. The night jobs run a copy of the scripts: say "refresh the night jobs" in `/group-digest:setup` to get this fix there.

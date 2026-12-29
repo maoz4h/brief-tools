@@ -483,12 +483,27 @@ class WA:
         return self.page.evaluate("""(() => { const s = [...document.querySelectorAll('#main div')]
             .find(d => d.scrollHeight > d.clientHeight + 50); return s ? s.scrollTop : -1; })()""")
 
+    MESSAGES_WAIT = 30.0  # seconds for an open chat to draw its first message
+
+    def wait_messages(self) -> bool:
+        """Wait until the open chat shows a message. Its header is there before its messages are, and a
+        slow load looked like an empty chat (2026-12-28)."""
+        end = time.time() + self.MESSAGES_WAIT
+        while not any(r.get("id") for r in self.rows()):
+            if time.time() >= end:
+                return False
+            self.page.wait_for_timeout(500)
+        return True
+
     def load_since(self, since: datetime, dates_of, max_scrolls: int = 60) -> list[dict]:
         """Read the chat from its newest message back to `since`. WhatsApp may open
         a chat at the first unread message and draws only the messages on screen,
         so it scrolls down to the end first, then up step by step, keeping every
         message it has seen (by id) with the day label above it.
-        dates_of(rows) gives the rows' dates (it knows the date order)."""
+        dates_of(rows) gives the rows' dates (it knows the date order).
+        An empty list means no message showed at all, however long it waited."""
+        if not self.wait_messages():
+            return []
         self.page.locator("#main [role='application'], #main").first.hover()
         for _ in range(20):  # to the newest message
             before = self._scroll_top()

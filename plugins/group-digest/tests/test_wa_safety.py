@@ -461,6 +461,37 @@ class TestInBrowser(unittest.TestCase):
             wa_browser.pause = old
         self.assertEqual([r["text"] for r in rows], ["short", "part0 part1"])
 
+    def late_page(self, ms):
+        """An open chat whose messages are drawn only after `ms` milliseconds (None: never)."""
+        self.load('<div id="main"><header><span data-testid="conversation-info-header-chat-title">Pine class</span></header>'
+                  '<div id="rows"></div></div><script>const show=()=>{document.getElementById("rows").innerHTML='
+                  '\'<div role="row"><div data-id="a1"><span class="selectable-text copyable-text">bring a hat</span></div></div>\'};'
+                  + (f'setTimeout(show,{ms})' if ms is not None else '') + '</script>')
+        wa = wa_browser.WA(["Pine class"])
+        wa.page = self.page
+        return wa
+
+    def load_since(self, wa):
+        from datetime import datetime
+        old = wa_browser.pause
+        wa_browser.pause = lambda *a: None
+        try:
+            return wa.load_since(datetime(2026, 12, 18), lambda rows: [])
+        finally:
+            wa_browser.pause = old
+
+    def test_load_since_waits_for_messages_that_come_late(self):
+        # 2026-12-28: the chat was open but its messages were not drawn yet, and it was read as empty
+        self.assertEqual([r["text"] for r in self.load_since(self.late_page(1500))], ["bring a hat"])
+
+    def test_load_since_gives_up_on_a_chat_that_stays_empty(self):
+        import time
+        wa = self.late_page(None)
+        wa.MESSAGES_WAIT = 0.5
+        start = time.monotonic()
+        self.assertEqual(self.load_since(wa), [])
+        self.assertLess(time.monotonic() - start, 5)
+
     def test_rows(self):
         self.load('<div id="main"><div role="row"><div data-id="a1"><div data-pre-plain-text="[20:15, 13/12/2026] g: ">'
                   '<span class="selectable-text copyable-text">מחר כובע</span></div></div></div></div>')
