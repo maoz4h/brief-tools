@@ -14,8 +14,10 @@ $BRIEF_OPEN_QUESTIONS. The Brief plugin owns it: its scripts/open_questions.py c
           session:<id>    sessions waiting on the person: a JSON file [{"id", "q", "context"?}] (a file, so a
                           question's words never pass through a shell); an empty list clears them
         An item whose source closed is removed. One the person answered "Not yet" on stays hidden for 24 hours.
+        So does any question they answered (the strip writes those down), unless its words changed: then it's new.
         Prints one line when something changed, nothing otherwise.
-  open_questions_sync.py add --file <json>     add {"q", "answers"?, "src"?, "context"?} (a file, so no words pass a shell)
+  open_questions_sync.py add --file <json>     add {"q", "answers"?, "src"?, "context"?} (a file, so no words pass a shell);
+                                               one they answered in the last 24 hours isn't added again
   open_questions_sync.py remove --src <src>    remove the item with that source
   open_questions_sync.py cards-answered        today's Morning cards were answered
 """
@@ -31,6 +33,10 @@ BOTS = ("dependabot", "renovate", "renovate-bot", "github-actions")
 # Double-quote lookalikes, and letters that draw as nothing.
 QUOTES = "\"\u00ab\u00bb\u201c\u201d\u201e\u201f\u2033\u2036\u02ba\u05f4\u275d\u275e\u301d\u301e\u301f\uff02"
 BLANKS = "\u115f\u1160\u3164\uffa0\u2800"
+# How long an answered question stays off the list. Long enough for what the answer started (a merge, a session's next
+# step) to close the source itself; short enough that one which never closed is asked again the next day, not lost.
+# The same day "Not yet" gets.
+ANSWERED_FOR = datetime.timedelta(hours=24)
 OWNER = re.compile(r"^[A-Za-z0-9-]{1,39}$")
 
 
@@ -46,6 +52,11 @@ def paths():
 
 def answered_mark(state, file, day):
     return os.path.join(state, os.path.basename(file[:-5] if file.endswith(".json") else file) + f"-morning-{day}")
+
+
+def answered_file(file):
+    """The questions the person answered, written by the brief plugin's strip: [{"src"?, "q", "at"}]. Only read here."""
+    return (file[:-5] if file.endswith(".json") else file) + "-answered.json"
 
 
 def now():
@@ -64,6 +75,27 @@ def save(path, data):
     with open(path + ".tmp", "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
     os.replace(path + ".tmp", path)
+
+
+def answered_lately(file, at):
+    """{(source, words)} of the questions answered in the last ANSWERED_FOR. A strip too old to write them, or a file
+    that can't be read, hides nothing: a question asked twice is better than one lost."""
+    out = set()
+    records = load(answered_file(file), [])
+    for r in records if isinstance(records, list) else []:
+        if not isinstance(r, dict) or not isinstance(r.get("q"), str) or not isinstance(r.get("src"), (str, type(None))):
+            continue
+        try:
+            age = at - datetime.datetime.fromisoformat(str(r.get("at")).replace("Z", "+00:00"))
+        except (ValueError, TypeError):  # no time, or one without a zone
+            continue
+        if abs(age) < ANSWERED_FOR:  # a clock that was ahead can't hide a question for years
+            out.add(key_of(r))
+    return out
+
+
+def key_of(item):
+    return item.get("src") or "", item["q"].strip()
 
 
 def gh(args):
@@ -159,15 +191,15 @@ def session_items(specs):
     return items
 
 
-def merge(old, fresh, kinds, dismissed, at):
+def merge(old, fresh, kinds, dismissed, answered, at):
     """Replace the items of the source kinds rebuilt now; keep everything else, and each item's first time.
-    An unanswered Morning goes first."""
+    An unanswered Morning goes first. Morning has its own mark for "answered" (answered_mark)."""
     keep = [x for x in old if (x.get("src") or "").split(":")[0] not in kinds]
     known = {x.get("src"): x for x in old if x.get("src")}
     cutoff = (at - datetime.timedelta(hours=24)).isoformat()
     out = list(keep)
     for x in fresh:
-        if str(dismissed.get(x["src"], "")) > cutoff:
+        if str(dismissed.get(x["src"], "")) > cutoff or key_of(x) in answered:
             continue
         prev = known.get(x["src"])
         x["since"] = prev.get("since") if prev and prev.get("since") else at.isoformat(timespec="seconds")
@@ -226,6 +258,9 @@ def main(argv):
             new["src"] = item["src"].strip()
         if context_of(item.get("context")):
             new["context"] = context_of(item["context"])
+        if key_of(new) in answered_lately(file, at):
+            print("open questions: answered in the last 24 hours, not added again")
+            return 0
         same = [x for x in old if (new.get("src") and x.get("src") == new.get("src")) or x.get("q") == new["q"]]
         new["since"] = same[0].get("since") if same and same[0].get("since") else at.isoformat(timespec="seconds")
         save(file, [x for x in old if x not in same] + [new])
@@ -252,12 +287,16 @@ def main(argv):
             return 2
         fresh += session_items(specs)
         kinds.add("session")
+    # Asking GitHub takes a while: read the list again, so an answer given meanwhile isn't undone by the older copy.
+    old = load(file, None)
+    if not isinstance(old, list):
+        return 0 if not os.path.exists(file) else 1  # turned off meanwhile, or half written: leave it
     d = load(dismissed, {})
     d = d if isinstance(d, dict) else {}
     cutoff = (at - datetime.timedelta(hours=24)).isoformat()
     if any(str(v) <= cutoff for v in d.values()) and "--dry-run" not in argv:
         save(dismissed, {k: v for k, v in d.items() if str(v) > cutoff})
-    new = merge(old, fresh, kinds, d, at)
+    new = merge(old, fresh, kinds, d, answered_lately(file, at), at)
     before = {x.get("src") or x.get("q") for x in old}
     after = {x.get("src") or x.get("q") for x in new}
     added, removed = len(after - before), len(before - after)

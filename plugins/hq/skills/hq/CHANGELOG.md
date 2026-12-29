@@ -2,6 +2,10 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-29 (1.9.1)
+A question you answered on the strip stays off it for a day, instead of coming back with the next hourly run.
+- hq 1.9.1, with the Brief plugin 0.18.1 (which writes your answers down; with an older one nothing changes). The same question from the same source isn't added again for 24 hours. New words make it a new question. The run also reads the list again after asking GitHub, so an answer you gave meanwhile isn't undone.
+
 ## 2026-12-28 (1.9.0)
 A new option, off until you turn it on: the phone widget's list updates by itself, about a minute after it changes.
 - hq 1.9.0. `Phone widget updates: by itself` (`/hq:setup`; the default stays `hourly`). A small part of the plugin sends the list from a chat open in your Brief folder, with no model involved; with none open, the list goes when HQ's hourly run opens one. It never sends when your Claude settings name another server like the app's own page server. Before each upload it checks that the page is private to you, and stops when it isn't. Only one chat sends at a time, a burst of changes goes up once, and an unchanged list is sent again after 6 hours. If it keeps failing for two hours, HQ's hourly run tells you why, once a day.

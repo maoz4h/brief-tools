@@ -75,8 +75,8 @@ def main(argv):
         if os.path.isdir(state):
             for f in os.listdir(state):
                 if f == os.path.basename(file) or f == os.path.basename(dismissed) or \
-                        f in (name + "-cards.json", name + "-empty.json") or \
-                        (f.startswith(name + "-empty.json.") and f.endswith(".tmp")) or \
+                        f in (name + "-cards.json", name + "-empty.json", name + "-answered.json") or \
+                        (f.startswith((name + "-empty.json.", name + "-answered.json.")) and f.endswith(".tmp")) or \
                         f.startswith(name + "-morning-") or (f.startswith(os.path.basename(file) + ".") and f.endswith(".tmp")):
                     os.remove(os.path.join(state, f))
         print("open questions: off")
