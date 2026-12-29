@@ -36,7 +36,7 @@
   "needs": [],
   "secrets": [],
   "local_data": [
-    "the open-questions list (~/.local/state/brief/open-questions.json, or $BRIEF_OPEN_QUESTIONS), the questions you put off, the line an empty strip shows, and Morning's cards on their way to the panel (removed once read), only while Open questions is on",
+    "the open-questions list (~/.local/state/brief/open-questions.json, or $BRIEF_OPEN_QUESTIONS), the questions you put off, the ones you answered in the last day (their words and source, so they are not asked again), the line an empty strip shows, and Morning's cards on their way to the panel (removed once read), only while Open questions is on",
     "one empty file, ~/.local/state/brief/message-times, only while Message times is on; it then reads the times in this chat's own file on your computer, and keeps and sends nothing"
   ],
   "config_format": 2,

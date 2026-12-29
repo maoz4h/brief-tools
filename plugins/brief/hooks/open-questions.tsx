@@ -39,6 +39,11 @@ export function emptyFile(list: string): string {
   return list.replace(/\.json$/, '') + '-empty.json'
 }
 
+/** The questions answered lately, for hq's hourly sync: it doesn't add one again while its record is fresh. */
+export function answeredFile(list: string): string {
+  return list.replace(/\.json$/, '') + '-answered.json'
+}
+
 const list = atom({ plugin: 'brief', key: 'list' } as const, [] as Question[])
 const open = atom({ plugin: 'brief', key: 'open' } as const, '')
 const all = atom({ plugin: 'brief', key: 'all' } as const, false)
@@ -489,7 +494,33 @@ async function dismiss($: EngineInterface, src: string) {
   await put($, f.file, f.dismissed, JSON.stringify(map, null, 1))
 }
 
-/** A reply: drop what it answers and this session's chat question; a "Not yet" on a listed source hides it a day. */
+type Answered = { src?: string; q: string; at: string }
+
+// As long as "Not yet" hides a source, and as hq's sync looks back (ANSWERED_FOR there).
+const DAY_MS = 24 * 60 * 60000
+
+/** Write down answered questions (source, words, time) next to the list. Records older than a day go. */
+async function recordAnswered($: EngineInterface, items: Question[]) {
+  const f = await files($)
+  if (!f || items.length === 0) return
+  let old: Answered[] = []
+  try {
+    const data: unknown = JSON.parse(await $.fs.read(answeredFile(f.file)))
+    if (Array.isArray(data)) old = data.filter((r): r is Answered => typeof r?.q === 'string' && typeof r.at === 'string')
+  } catch {
+    // none yet, or not readable: start again
+  }
+  const at = await $.clock.now()
+  const kept = old.filter(r => Math.abs(at - Date.parse(r.at)) < DAY_MS && !items.some(x => x.q === r.q && x.src === r.src))
+  const added = items.map(x => ({ src: x.src, q: x.q, at: new Date(at).toISOString() }))
+  await put($, f.file, answeredFile(f.file), JSON.stringify([...kept, ...added], null, 1))
+}
+
+/**
+ * A reply: drop what it answers and this session's chat question; a "Not yet" on a listed source hides it a day.
+ * What it answers is written down first, so a sync that runs in between can't add it back. Not Morning's question: it
+ * has its own mark (morningDone), and should come back when its cards were opened and never answered.
+ */
 async function onReply($: EngineInterface, message: string) {
   const text = message.split('\n').filter(l => !passedOver.includes(l.trimEnd())).join('\n')
   const items = await current($)
@@ -497,6 +528,11 @@ async function onReply($: EngineInterface, message: string) {
   const day = cardsAnswered(message)
   if (day) await morningDone($, day)
   const session = await $.session.id()
+  try {
+    await recordAnswered($, items.filter(x => answerTo(x.q, text) !== null && !x.src?.startsWith('morning:')))
+  } catch {
+    // the answer still takes its question off the list
+  }
   for (const x of items) {
     const a = answerTo(x.q, text)
     if (a !== null && x.src && x.src !== 'chat' && isLater(a)) await dismiss($, x.src)

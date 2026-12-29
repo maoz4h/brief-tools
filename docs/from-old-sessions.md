@@ -659,3 +659,12 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Review found, fixed: `digest.py prepare` fails on an empty chat, so nothing read means nothing is handed to it.
 - Known limit: a chat of which only part had loaded, with none of the saved ids, is still refused as another group.
 - After merge: the installed `app/` copy needs "refresh the night jobs".
+
+## 2026-12-29: answered questions stay off the strip (brief 0.18.1, hq 1.9.1, branch strip-answered-stays)
+- Ask: an answer should update the strip, on the desktop and in the phone's list, before anything else.
+- Two causes. The hourly sync added a question again while its source was open (only "Not yet" and "Look at it" were remembered). And the sync wrote back the list it had read before asking GitHub, so an answer given meanwhile was undone.
+- The strip writes `open-questions-answered.json` next to the list (`[{"src"?, "q", "at"}]`), before it takes the question off. hq only reads it, so the two never write over each other there.
+- Decision: 24 hours, the same as "Not yet". Shorter, and a merge or a session's next step may not be done; longer, and a question whose source never closed is lost.
+- Decision: a record matches by source and words together. Two sessions may both ask "Shall I go on?", and an answer to one is no answer to the other.
+- Decision: Morning's question is never recorded. "Answer as cards" only opens the cards; it has its own mark once they are answered.
+- Known limits: a session that asks the same generic words twice in a day has the second one left out by the sync (the strip still lists a chat's own closing question). A session question HQ words differently the next hour counts as new. Brief's own `open_questions.py add` doesn't look at the records. Two chats that record an answer in the same instant can lose one record, and then that question may come back once.

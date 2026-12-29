@@ -234,6 +234,94 @@ class OpenQuestions(unittest.TestCase):
         with open(os.path.join(self.dir, "open-questions-dismissed.json")) as f:
             self.assertEqual(json.load(f), {})
 
+    MERGE = "Merge tools#3: Add a page?"
+
+    def answered(self, *records):
+        """What the brief plugin's strip writes when the person answers: hours ago, words, source."""
+        at = dt.datetime.now(dt.timezone.utc)
+        with open(os.path.join(self.dir, "open-questions-answered.json"), "w") as f:
+            json.dump([{"src": src, "q": q, "at": (at - dt.timedelta(hours=h)).isoformat().replace("+00:00", "Z")}
+                       for h, q, src in records], f)
+
+    def add(self, item):
+        q = os.path.join(self.dir, "q.json")
+        with open(q, "w") as f:
+            json.dump(item, f)
+        return self.run_oq("add", "--file", q)
+
+    def test_an_answered_question_does_not_come_back_with_the_sync(self):
+        self.run_oq("on")
+        self.answered((1, self.MERGE, "pr:" + PR), (1, "Shall I go on?", "session:s1"))
+        f = os.path.join(self.dir, "s.json")
+        with open(f, "w") as fh:
+            json.dump([{"id": "s1", "q": "Shall I go on?"}, {"id": "s2", "q": "Shall I go on?"}], fh)
+        self.run_oq("sync", "--owners", "dana-example", "--sessions", f)
+        self.assertEqual([x["src"] for x in self.items()], ["session:s2"])  # another session's own question stays
+
+    def test_an_answered_question_with_new_words_is_a_new_question(self):
+        self.run_oq("on")
+        self.answered((1, self.MERGE, "pr:" + PR), (1, "Send the draft?", "hq:draft"))
+        self.prs[0]["title"] = "Add two pages"
+        self.run_oq("sync", "--owners", "dana-example")
+        self.add({"q": "Send the second draft?", "src": "hq:draft"})
+        self.assertEqual([x["q"] for x in self.items()], ["Merge tools#3: Add two pages?", "Send the second draft?"])
+
+    def test_an_answered_question_is_not_added_again(self):
+        self.run_oq("on")
+        self.answered((1, "Send the draft?", "hq:draft"), (1, "Book the room?", None))
+        self.assertEqual(self.add({"q": " Send the draft? ", "src": "hq:draft"})[0], 0)
+        self.add({"q": "Book the room?"})
+        self.assertEqual(self.items(), [])
+        self.add({"q": "Send the draft?", "src": "hq:other"})
+        self.assertEqual([x["src"] for x in self.items()], ["hq:other"])
+
+    def test_a_record_expires_after_a_day(self):
+        self.run_oq("on")
+        self.answered((23, self.MERGE, "pr:" + PR))
+        self.run_oq("sync", "--owners", "dana-example")
+        self.assertEqual(self.items(), [])
+        self.answered((25, self.MERGE, "pr:" + PR), (25, "Send the draft?", "hq:draft"))
+        self.run_oq("sync", "--owners", "dana-example")
+        self.add({"q": "Send the draft?", "src": "hq:draft"})
+        self.assertEqual([x["q"] for x in self.items()], [self.MERGE, "Send the draft?"])
+
+    def test_a_missing_or_broken_record_file_hides_nothing(self):
+        path = os.path.join(self.dir, "open-questions-answered.json")
+        now = dt.datetime.now(dt.timezone.utc).isoformat()
+        for text in (None, "", "[{", "{}", "5", '[null, 3, {"q": 5}]',
+                     json.dumps([{"src": "pr:" + PR, "q": self.MERGE}]),
+                     json.dumps([{"src": "pr:" + PR, "q": self.MERGE, "at": "soon"}]),
+                     json.dumps([{"src": "pr:" + PR, "q": self.MERGE, "at": "2999-01-01T00:00:00Z"}]),
+                     json.dumps([{"src": ["x"], "q": self.MERGE, "at": now}])):
+            with self.subTest(text=text):
+                self.run_oq("on")
+                if text is not None:
+                    with open(path, "w") as f:
+                        f.write(text)
+                self.assertEqual(self.run_oq("sync", "--owners", "dana-example")[0], 0)
+                self.assertEqual([x["q"] for x in self.items()], [self.MERGE])
+
+    def test_an_older_strip_that_keeps_no_records_works_as_before(self):
+        self.run_oq("on")
+        self.run_oq("sync", "--owners", "dana-example")
+        with open(os.path.join(self.dir, "open-questions.json"), "w") as f:
+            json.dump([], f)  # it only takes the question off the list
+        self.assertEqual(self.run_oq("sync", "--owners", "dana-example")[0], 0)
+        self.assertEqual([x["q"] for x in self.items()], [self.MERGE])
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "open-questions-answered.json")))
+
+    def test_an_answer_given_while_the_sync_asks_github_is_kept(self):
+        self.run_oq("on")
+        self.add({"q": "Send the draft?", "src": "hq:draft"})
+
+        def slow(args):
+            with open(os.path.join(self.dir, "open-questions.json"), "w") as f:
+                json.dump([], f)  # answered on the strip meanwhile
+            return self.fake_gh(args)
+        oq.gh = slow
+        self.run_oq("sync", "--owners", "dana-example")
+        self.assertEqual([x["q"] for x in self.items()], [self.MERGE])
+
 
 if __name__ == "__main__":
     unittest.main()
