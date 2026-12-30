@@ -679,4 +679,5 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Not known: why it was slower. The job's launchd type is Background, which macOS slows down while someone works at the Mac; not changed, not measured.
 - Decision: the new tries live in `wa_run.py` (`evening_run`), not in launchd: one process can't overlap itself, it closes Chrome and lets go of the lock while it waits, and the launchd file stays the same. The cost: `caffeinate` keeps the Mac from idle sleep up to about 45 minutes on a slow evening.
 - Only a page still loading, a chat with no messages and a Playwright timeout are tried again. A warning, a QR, an unknown dialog and a refused group are not.
+- Review found, fixed: after a timeout the page's state is looked at before the next try, so an account warning is never cleared unseen.
 - After merge: the installed `app/` copy needs "refresh the night jobs".

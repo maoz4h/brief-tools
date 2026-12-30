@@ -129,6 +129,19 @@ class TestRetry(unittest.TestCase):
             self.assertEqual(self.go(FakeWA(state=state), self.good()), 1)
             self.assertEqual((self.waits, len(self.used), len(self.status())), ([], 1, 1), state)
 
+    def test_a_warning_behind_a_timeout_is_seen_before_the_page_is_loaded_again(self):
+        def timeout(*a):
+            raise PlaywrightTimeout("30000ms")
+        for step in ("goto", "load_since"):
+            self.setUp()
+            wa = FakeWA(groups={"Pine": ROWS, "Oak": ROWS})
+            setattr(wa, step, timeout)
+            wa.ready_state = lambda wa=wa, step=step: "account" if step == "goto" or wa.opened else "ready"
+            wa.screen_text = lambda: "Your account is temporarily banned"
+            self.assertEqual(self.go(wa, self.good()), 1)
+            self.assertEqual((self.waits, len(self.used)), ([], 1), step)
+            self.assertTrue(wa_run.PAUSED.exists(), step)
+
     def test_a_refused_group_is_told_once_and_not_tried_again(self):
         wa_run.save_json(wa_run.PINS, {"Pine": ["Z1"]}) if wa_run.PINS.parent.is_dir() else (
             wa_run.PINS.parent.mkdir(parents=True), wa_run.save_json(wa_run.PINS, {"Pine": ["Z1"]}))

@@ -356,6 +356,15 @@ def too_slow(e: Exception) -> bool:
     return type(e).__name__ == "TimeoutError" and type(e).__module__.startswith("playwright")
 
 
+def state_after_timeout(wa) -> str:
+    """What the page shows after a timeout. A warning may be what blocked it, and must be seen before the page
+    is loaded again. A page that can't answer is still loading."""
+    try:
+        return wa.ready_state()
+    except Exception:  # noqa: BLE001
+        return "loading"
+
+
 def stop(wa, state: str, step: str, again: bool = False) -> int:
     """Stop the run. Log what was on screen (text only, 200 characters) and where.
     A warning about the account pauses every later run until the user resumes.
@@ -410,9 +419,11 @@ def nightly(wa, cfg: dict, dry: bool = False, evening: bool = False, only: list[
     except Exception as e:  # noqa: BLE001
         if not (again and too_slow(e)):
             raise
-        log("whatsapp not read: loading at start: the page timed out")
-        slow += titles
-        return 0
+        log("WA: the page timed out at the start")
+        s = state_after_timeout(wa)
+        if s in ("ready", "loading"):
+            slow += titles
+            return 0
     if s != "ready":
         if again and s == "loading":
             slow += titles
@@ -490,6 +501,11 @@ def nightly(wa, cfg: dict, dry: bool = False, evening: bool = False, only: list[
         except Exception as e:  # noqa: BLE001
             if again and too_slow(e):
                 log(f"WA {slug(group)}: not loaded: the page timed out")
+                s = state_after_timeout(wa)
+                if s != "ready":
+                    if fresh:
+                        notify(evening_note(fresh))
+                    return halt(s, f"loading {slug(group)}", titles[n:])
                 slow.append(title)
                 continue
             failed += 1
