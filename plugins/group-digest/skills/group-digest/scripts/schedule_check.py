@@ -4,6 +4,8 @@ A weekly timetable is easy to read across columns, so one day's reminder can end
 things. This compares each reminder with that day's column (timetable.py's day file):
   wrong    an item of the reminder that no single lesson of that day mentions
   missing  a notebook, folder and so on that the day's column names and the reminder doesn't
+A plan that only names activities gives no details about what to bring. A reminder may then say that
+("אין פרטים בתכנון"), and may say that nothing is needed only when the plan itself does.
 Used by digest.py: schedule-check (before adding), schedule-done (reads the calendar back) and
 schedule-tomorrow (each evening).
 """
@@ -13,7 +15,7 @@ import re
 from collections import Counter
 from datetime import date, timedelta
 
-from calendar_rule import EN_DAYS, HE_DAYS
+from calendar_rule import EN_DAYS, HE_DAYS, nothing_claims, says_no_details, says_nothing_needed
 
 HEAD = re.compile(r"^=====\s*(.*?)\s*$")
 DAY_DATE = re.compile(r"\b(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?\b")
@@ -29,6 +31,11 @@ PLURAL = {"חוברות": "חוברת", "מחברות": "מחברת", "תיקי�
 NOT_A_THING = {("לוח", "הכפל"), ("לוח", "השנה")}   # a multiplication table, a calendar
 VERBS = {"להביא", "ללבוש", "לבוא", "יש", "bring", "wear"}
 NOT_A_NAME = {"מס", "מספר", "עם", "של", "את", "או", "וגם", "עמ", "עמוד"}
+BRING = re.compile(r"(?<!\w)(?:[ושל]?להביא|[ול]?הביאו|תביאו|מביאים|ללבוש|לבשו|ציוד|bring|wear|equipment)(?!\w)", re.I)
+# "no equipment", "no need to bring": here these words ask for nothing
+NOT_ASKED = re.compile(r"(?<!\w)(?:(?:אין|ללא|בלי)\s+(?:שום\s+)?ציוד|(?:אין\s+צורך|לא\s+צריך|לא\s+צריכים|לא\s+נדרש|אין\s+מה)"
+                       r"\s+(?:להביא(?:\s+(?:שום\s+)?ציוד)?|ציוד)"
+                       r"|no\s+(?:\w+\s+)?equipment|no\s+need\s+to\s+bring(?:\s+(?:any\s+)?equipment)?|nothing\s+to\s+bring)(?!\w)", re.I)
 EN_SKIP = {"the", "a", "an", "and", "or", "your", "bring", "with", "in", "to", "of"}
 
 
@@ -146,6 +153,37 @@ def things(lesson: str) -> list[tuple[str, str, bool]]:
     return list(dict.fromkeys(out))
 
 
+def day_kind(week: dict[str, str], day: str) -> str:
+    """"things": the day names something to bring. "nothing": every lesson says that nothing is needed.
+    "no_details": neither, so nobody can tell from the plan. An empty day is "no_details" too."""
+    sep = _separator(week)
+    lessons = _lessons(week[day], sep)
+    if any(things(x) or BRING.search(NOT_ASKED.sub(" ", x)) for x in lessons):
+        return "things"
+    if not sep and len([ln for ln in week[day].splitlines() if ln.strip()]) > 2:
+        return "no_details"   # maybe several lessons, and nothing shows where one ends: whose claim is it?
+    return "nothing" if lessons and all(says_nothing_needed(x) for x in lessons) else "no_details"
+
+
+def activities(week: dict[str, str], day: str) -> list[str]:
+    """What the day's plan names: the first line of each lesson, without the class number after the dash."""
+    sep = _separator(week)
+    lines = [x.strip().splitlines()[0] for x in _lessons(week[day], sep)] if sep else week[day].splitlines()
+    names = (re.split(r"\s[-–]\s", " ".join(ln.split()))[0][:60] for ln in lines)
+    return list(dict.fromkeys(n for n in names if _words(n)))[:12]
+
+
+def no_details_line(week: dict[str, str], day: str) -> str:
+    """One line for a day that names nothing to bring, or "" for a day that does."""
+    kind, names = day_kind(week, day), ", ".join(activities(week, day))
+    if kind == "things":
+        return ""
+    if kind == "nothing":
+        return f"NOTHING_NEEDED {day}: the plan itself says so. It names: {names}"
+    return (f"NO_DETAILS {day}: the plan doesn't say what to bring; say that, never that nothing is needed. "
+            + (f"It names: {names}" if names else "It names no activity"))
+
+
 def _covered(thing: str, name: str, sure: bool, title_items: list[str]) -> bool:
     """One item of the title names this thing: its name next to the same thing word ("מחברת ירוקה"), or its
     name with no thing word ("ארנב וחברים 2")."""
@@ -179,16 +217,29 @@ def check_day(week: dict[str, str], day: str, title: str, description: str = "",
     return check_events(week, day, [{"summary": title, "description": description}], not_needed)
 
 
+_WHY = {"things": "the plan names things to bring that day",
+        "nothing": "the plan itself says that nothing is needed",
+        "no_details": "the plan doesn't say that; it gives no details about what to bring"}
+
+
 def check_events(week: dict[str, str], day: str, events: list[dict], not_needed: list[str] | tuple = ()) -> dict:
     """All of one day's reminders together. In a reminder that a newer message changed, an item the timetable
     doesn't know is fine, and one left out is only a note: the message may have cancelled it."""
     sep = _separator(week)
     lessons = _lessons(week[day], sep)
     wrong, have, updated = [], [], False
+    kind = day_kind(week, day)
     for ev in events:
         stamped = bool(STAMP.search(ev.get("description") or ""))
         updated = updated or stamped
+        for claim in nothing_claims(ev.get("description") or ""):   # there, only in the plan's own words
+            if not stamped and kind != "nothing" and not _in_day(claim, lessons):
+                wrong.append({"item": claim, "other_days": [], "why": _WHY[kind]})
         for it in items(ev.get("summary") or ev.get("title") or ""):
+            if says_no_details(it) or says_nothing_needed(it):
+                if not stamped and kind != ("no_details" if says_no_details(it) else "nothing"):
+                    wrong.append({"item": it, "other_days": [], "why": _WHY[kind]})
+                continue
             have.append(it)
             if _in_day(it, lessons):
                 continue
@@ -207,6 +258,9 @@ def check_events(week: dict[str, str], day: str, events: list[dict], not_needed:
 def describe(day: str, r: dict) -> list[str]:
     out = []
     for w in r["wrong"]:
+        if w.get("why"):
+            out.append(f"WRONG {day}: \"{w['item']}\": {w['why']}")
+            continue
         where = f" (it is in {', '.join(w['other_days'])})" if w["other_days"] else ""
         out.append(f"WRONG {day}: \"{w['item']}\" is not in that day's plan{where}")
     out += [f"MISSING {day}: \"{m}\" is in that day's plan, not in the reminder" for m in r["missing"]]

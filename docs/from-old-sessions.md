@@ -668,3 +668,15 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Decision: a record matches by source and words together. Two sessions may both ask "Shall I go on?", and an answer to one is no answer to the other.
 - Decision: Morning's question is never recorded. "Answer as cards" only opens the cards; it has its own mark once they are answered.
 - Known limits: a session that asks the same generic words twice in a day has the second one left out by the sync (the strip still lists a chat's own closing question). A session question HQ words differently the next hour counts as new. Brief's own `open_questions.py add` doesn't look at the records. Two chats that record an answer in the same instant can lose one record, and then that question may come back once.
+
+## 2026-12-30: group-digest 1.6.4, no details in the plan, and a slow evening read (branch digest-reminder-wording)
+- Ask (owner): both fixes. A reminder said that no special equipment was needed; the plan only named the activity, and something was needed.
+- No script or template held those words: a model wrote them, because nothing told it otherwise and `schedule-tomorrow` answered `NO_PLAN` for a day whose plan was kept but had no reminder. Now the instructions give the words, `check_events` refuses a false claim in a title or a description, and `NO_DETAILS` / `NOTHING_NEEDED` lines say which case a day is.
+- Decision: "nothing is needed" passes only when every lesson of the day says so. One lesson without equipment says nothing about the others.
+- Decision: `NO_DETAILS` in Morning is silent on its own; it only fixes what is said when the day comes up. A line every day would be noise.
+- Known limits: the check knows Hebrew and English wording; a scan has no day columns, so there only the instructions hold. An unusual way of saying "nothing needed" in a plan reads as "no details", which is the safe side.
+- Evening read, what the log showed: three evenings failed in a row, for three different reasons. The PDF viewer (fixed in 1.6.2), an empty or part-loaded chat (1.6.3), and on 2026-12-29 WhatsApp Web still showing "Your messages are downloading" when the 90 seconds of `wait_ready` were over. Only the last one is fixed here. The next night read needed about 90 seconds to its first group, against about 40 a few days before, so the limit was close there too.
+- Not known: why it was slower. The job's launchd type is Background, which macOS slows down while someone works at the Mac; not changed, not measured.
+- Decision: the new tries live in `wa_run.py` (`evening_run`), not in launchd: one process can't overlap itself, it closes Chrome and lets go of the lock while it waits, and the launchd file stays the same. The cost: `caffeinate` keeps the Mac from idle sleep up to about 45 minutes on a slow evening.
+- Only a page still loading, a chat with no messages and a Playwright timeout are tried again. A warning, a QR, an unknown dialog and a refused group are not.
+- After merge: the installed `app/` copy needs "refresh the night jobs".

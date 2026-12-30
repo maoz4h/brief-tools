@@ -1,7 +1,8 @@
 #!/bin/zsh
 # launchd entry for the evening WhatsApp read (optional, "Evening read" in the config): reads only the
 # groups marked "evening: yes", at the set time with no random wait, with no browser window, keeping the
-# Mac awake while it runs. Same lock as the night read, so the two never overlap. A notification on error.
+# Mac awake while it runs. When WhatsApp Web is too slow, wa_run.py itself waits (10, then 20 minutes) and tries
+# again, so this stays one job and one notification. Same lock as the night read, so the two never overlap. A notification on error.
 APP="${0:A:h:h}"
 DATA="${APP:h}"
 export GROUP_DIGEST_DATA="$DATA"

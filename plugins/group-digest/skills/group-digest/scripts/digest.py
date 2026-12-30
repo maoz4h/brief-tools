@@ -813,6 +813,9 @@ def cmd_schedule_check(a):
                 day, schedule_check.check_day(week, day, str(title), not_needed=skip.get(day, ())))
     if problems:
         _stop(problems, "BLOCKED: add nothing until this passes")
+    for day in week:
+        if day not in plan and (line := schedule_check.no_details_line(week, day)):
+            print(line)
     print(f"OK: {len(plan)} checked")
 
 
@@ -861,8 +864,15 @@ def cmd_schedule_auto(a):
     if r["ask"]:
         _stop(r["ask"], "ASK: add nothing; show the week and these reasons, and ask")
     print(json.dumps({"calendarId": cfg.get("calendar_id", "primary"), "add": r["add"], "check": r["check"], "already_there": r["same"],
-                      "evening_over": r["passed"]}, ensure_ascii=False, indent=1))
+                      "evening_over": r["passed"], "no_reminder": _no_details(a, columns, _reminders(a.reminders))}, ensure_ascii=False, indent=1))
     print(f"ADD: {len(r['add'])}")
+
+
+def _no_details(a, columns: str, titles: dict) -> list[str]:
+    """A line for each day of the plan with no title that names nothing to bring."""
+    import schedule_check
+    week = schedule_check.parse_days(columns, a.week)
+    return [line for day in week if day not in titles and (line := schedule_check.no_details_line(week, day))]
 
 
 def cmd_schedule_done(a):
@@ -923,9 +933,12 @@ def cmd_schedule_tomorrow(a):
     import calendar_rule
     import schedule_check
     day = a.day or (datetime.now().date() + timedelta(days=1)).isoformat()
-    events, problems, notes, n = _events(a.events), [], [], 0
+    events, problems, notes, quiet, n = _events(a.events), [], [], [], 0
     for w in _weeks():
         info = w["days"].get(day)
+        if info and not info.get("reminder"):   # no reminder is not "nothing to bring"
+            line = schedule_check.no_details_line({d: x["text"] for d, x in w["days"].items()}, day)
+            quiet += [f"{line} ({w['child']})"] if line else []
         if not info or not info.get("reminder"):
             continue
         n += 1
@@ -942,7 +955,10 @@ def cmd_schedule_tomorrow(a):
         print("\n".join(notes))
     if problems:
         _stop(problems, "MISMATCH")
-    print(f"OK: {n} checked" if n else f"NO_PLAN: no timetable kept for {day}")
+    if quiet:
+        print("\n".join(quiet))
+    if n or not quiet:
+        print(f"OK: {n} checked" if n else f"NO_PLAN: no timetable kept for {day}")
 
 
 def cmd_finish(a):

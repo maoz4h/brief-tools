@@ -4,7 +4,8 @@
   wa_run.py [--dry]     read the listed groups since the last run and feed group-digest
   wa_run.py --evening   the evening read (optional, "Evening read" in the config): only the groups marked
                         "evening: yes", with no browser window, and a notification when one has new messages,
-                        so a change for tomorrow is seen before the evening reminder
+                        so a change for tomorrow is seen before the evening reminder. When WhatsApp Web is
+                        too slow, what was not read is tried again after 10 and after 20 more minutes
 
 Only the groups in config "wa_groups" (exact WhatsApp title -> group name and
 mode, at most 10) are opened. "notices" groups (town, events) are read as text
@@ -15,6 +16,7 @@ Logs counts only.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import fcntl
 import hashlib
 import shutil
@@ -345,9 +347,19 @@ def notify(text: str) -> None:
                     "-e", "end run", text[:200]], capture_output=True, timeout=30)
 
 
-def stop(wa, state: str, step: str) -> int:
+RETRY_AFTER = (10, 20)   # evening read: minutes to wait before the second and the third try
+RETRY_WITHIN = 90        # minutes from the first try; later than this (the Mac slept) it is left to the night read
+
+
+def too_slow(e: Exception) -> bool:
+    """A timeout of the browser: the page was slow, nothing else is known to be wrong."""
+    return type(e).__name__ == "TimeoutError" and type(e).__module__.startswith("playwright")
+
+
+def stop(wa, state: str, step: str, again: bool = False) -> int:
     """Stop the run. Log what was on screen (text only, 200 characters) and where.
-    A warning about the account pauses every later run until the user resumes."""
+    A warning about the account pauses every later run until the user resumes.
+    again: this run tries again later, so a page still loading is logged and nobody is told yet."""
     text = wa.screen_text() if hasattr(wa, "screen_text") else ""
     try:
         import settings
@@ -364,6 +376,8 @@ def stop(wa, state: str, step: str) -> int:
                            "to resume.")
     else:
         log(f"whatsapp not read: {state} at {step}: {text}")
+        if again and state == "loading":
+            return 0
         notices.add_status("WhatsApp was not read to the end: WhatsApp Web did not finish loading. The next read "
                            "starts from the same place." if state == "loading" else
                            f"WhatsApp was not read tonight: something unexpected showed ({text[:80] or state}).")
@@ -373,28 +387,53 @@ def stop(wa, state: str, step: str) -> int:
 LOCK = Path(tempfile.gettempdir()) / "group-digest-wa.lock"  # one read at a time, night or evening
 
 
-def nightly(wa, cfg: dict, dry: bool = False, evening: bool = False) -> int:
+def nightly(wa, cfg: dict, dry: bool = False, evening: bool = False, only: list[str] | None = None,
+            slow: list[str] | None = None) -> int:
+    """Read the groups once. `only`: just these titles (what an earlier try left).
+    `slow`: a list to fill with the titles not read because WhatsApp Web was too slow. With it, those are logged
+    but not told to the person and not counted as failed: the caller tries them again. None: this is the last try."""
+    again = slow is not None
     groups = group_list(cfg, evening)
     if not groups:
         log("ERROR: no evening groups in config" if evening else "ERROR: no wa_groups in config")
         return 1
+    if only is not None:
+        groups = [g for g in groups if g[0] in only]
     fresh: list[tuple[str, int]] = []  # evening: (group, new messages), for one notification at the end
     if PAUSED.exists():
         log(f"WA: paused after a WhatsApp warning ({PAUSED}); nothing read. Remove it to resume: wa_run.py resume")
         return 0
-    wa.goto()
-    s = wa.wait_ready()
+    titles = [g[0] for g in groups]
+    try:
+        wa.goto()
+        s = wa.wait_ready()
+    except Exception as e:  # noqa: BLE001
+        if not (again and too_slow(e)):
+            raise
+        log("whatsapp not read: loading at start: the page timed out")
+        slow += titles
+        return 0
     if s != "ready":
-        return stop(wa, s, "start")
+        if again and s == "loading":
+            slow += titles
+        return stop(wa, s, "start", again)
     failed = 0
+
+    def halt(state: str, step: str, left: list[str]) -> int:
+        """stop() in the middle: the groups in `left` were not read."""
+        if again and state == "loading":
+            slow.extend(left)
+        return max(stop(wa, state, step, again), 1 if failed else 0)
     start = time.monotonic()
-    for title, group, mode in groups:
+    for n, (title, group, mode) in enumerate(groups):
         if time.monotonic() - start > TIME_LIMIT:
             log(f"WA: time limit reached; {slug(group)} and the rest are read next run")
             break
         s = wa.ready_state()
         if s != "ready":
-            return stop(wa, s, f"before {slug(group)}")
+            if fresh:
+                notify(evening_note(fresh))
+            return halt(s, f"before {slug(group)}", titles[n:])
         tmp = Path(tempfile.mkdtemp(prefix="gd-wa-"))
         try:
             media_dir = tmp / "media"
@@ -418,7 +457,7 @@ def nightly(wa, cfg: dict, dry: bool = False, evening: bool = False) -> int:
             if s != "ready":
                 if fresh:  # what was already read still gets its notification
                     notify(evening_note(fresh))
-                return stop(wa, s, f"after {slug(group)}")
+                return halt(s, f"after {slug(group)}", titles[n + 1:])
         except DatesUnclear as e:
             failed += 1
             log(f"WA {slug(group)}: not read, dates unclear: {e}")
@@ -429,13 +468,18 @@ def nightly(wa, cfg: dict, dry: bool = False, evening: bool = False) -> int:
                 notify(evening_note(fresh))
             return stop(wa, "viewer", f"in {slug(group)}")
         except NotLoaded as e:
-            failed += 1
             log(f"WA {slug(group)}: not loaded: {e}")
             s = e.state or wa.ready_state()
             if s != "ready":
                 if fresh:
                     notify(evening_note(fresh))
-                return stop(wa, s, f"loading {slug(group)}")
+                if not (again and s == "loading"):
+                    failed += 1
+                return halt(s, f"loading {slug(group)}", titles[n:])
+            if again:
+                slow.append(title)
+                continue
+            failed += 1
             notices.add_status(f"WhatsApp group '{group}' was not read: its messages did not load. "
                                "The next read starts from the same place.")
         except NotTheSameGroup as e:
@@ -444,6 +488,10 @@ def nightly(wa, cfg: dict, dry: bool = False, evening: bool = False) -> int:
             notices.add_status(f"WhatsApp group '{group}' was not read: the chat with that name does not hold the "
                                "messages read last time (maybe a copy). Check it in WhatsApp.")
         except Exception as e:  # noqa: BLE001
+            if again and too_slow(e):
+                log(f"WA {slug(group)}: not loaded: the page timed out")
+                slow.append(title)
+                continue
             failed += 1
             log(f"ERROR WA {slug(group)}: {e}")
         finally:
@@ -484,6 +532,97 @@ def check_titles(wa, cfg: dict) -> int:
     return 1 if bad else 0
 
 
+@contextlib.contextmanager
+def one_read():
+    """One read at a time, night or evening: True while this run holds the lock, False when another one does."""
+    with open(LOCK, "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            log("WA: another run is going; skipped")
+            yield False
+            return
+        yield True   # closing the file lets go of the lock
+
+
+def link(cfg: dict) -> int:
+    from wa_browser import WA
+    wa = WA([g[0] for g in group_list(cfg)], headless=False)
+    wa.launch()
+    try:
+        wa.goto()
+        end, s = time.time() + 300, "loading"
+        while time.time() < end and s in ("loading", "qr"):  # the user scans the QR on their phone
+            time.sleep(3)
+            s = wa.state()
+        print("LINKED" if s == "ready" else f"NOT_LINKED: {s}")
+        return 0 if s == "ready" else 1
+    finally:
+        wa.close()
+
+
+def one_run(cmd: str, cfg: dict, dry: bool = False, evening: bool = False, only: list[str] | None = None,
+            slow: list[str] | None = None) -> int:
+    """Open WhatsApp Web once, do `cmd`, close it and clean up. The caller holds the lock."""
+    if cmd == "link":
+        return link(cfg)
+    from wa_browser import WA
+    titles = [g[0] for g in group_list(cfg, evening)]
+    # the evening read never opens a window: it runs while the person may be working at the Mac
+    wa = WA(titles, headless=evening or cfg.get("wa_headless") == "yes")
+    opened = False
+    try:
+        wa.launch()
+        opened = True
+        if cmd == "check-titles":
+            return check_titles(wa, cfg)
+        return nightly(wa, cfg, dry, evening, only, slow)
+    except Exception as e:  # noqa: BLE001
+        if slow is not None and not opened and too_slow(e):
+            log("whatsapp not read: loading at start: Chrome was slow to open")
+            slow.extend(titles if only is None else only)
+            return 0
+        log(f"ERROR WA: {e}")
+        return 1
+    finally:
+        wa.close()
+        time.sleep(3)  # let Chrome exit before its caches are cleared
+        import housekeeping
+        housekeeping.run(log)
+
+
+def evening_run(cfg: dict) -> int:
+    """The evening read, and up to two more tries the same evening for what WhatsApp Web was too slow to show.
+    One process does them one after the other, and lets go of the lock while it waits. A warning, a QR or a
+    refused group is never tried again. The person is told about a slow page once, when no try is left."""
+    began = datetime.now()
+    only: list[str] | None = None
+    rc = 0
+    tries = len(RETRY_AFTER) + 1
+    for n in range(1, tries + 1):
+        if n > 1:
+            wait = RETRY_AFTER[n - 2]
+            log(f"WA: too slow; the evening read tries again in {wait} minutes ({n} of {tries})")
+            time.sleep(wait * 60)
+            now = datetime.now()   # the wall clock: sleep() stands still while the Mac sleeps
+            if now.date() != began.date() or now - began > timedelta(minutes=RETRY_WITHIN):
+                log("WA: too late for another evening try; left to the next read")
+                break
+        with one_read() as mine:
+            if not mine:
+                if only is None:
+                    return 0
+                continue
+            slow: list[str] | None = [] if n < tries else None
+            rc = max(rc, one_run("run", cfg, evening=True, only=only, slow=slow))
+        if not slow:
+            return rc
+        only = slow
+    notices.add_status("WhatsApp was not read to the end this evening: WhatsApp Web did not finish loading. "
+                       "The next read starts from the same place.")
+    return 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="read the listed WhatsApp groups in WhatsApp Web")
     ap.add_argument("cmd", nargs="?", default="run", choices=["run", "link", "check-titles", "resume"])
@@ -505,42 +644,10 @@ def main() -> int:
     if a.evening and (cfg.get("evening_read") or "off") == "off":
         log("WA: evening read is off in the config; nothing read")
         return 0
-    from wa_browser import WA
-    lock = open(LOCK, "w")
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        log("WA: another run is going; skipped")
-        return 0
-    if a.cmd == "link":
-        wa = WA([g[0] for g in group_list(cfg)], headless=False)
-        wa.launch()
-        try:
-            wa.goto()
-            end, s = time.time() + 300, "loading"
-            while time.time() < end and s in ("loading", "qr"):  # the user scans the QR on their phone
-                time.sleep(3)
-                s = wa.state()
-            print("LINKED" if s == "ready" else f"NOT_LINKED: {s}")
-            return 0 if s == "ready" else 1
-        finally:
-            wa.close()
-    # the evening read never opens a window: it runs while the person may be working at the Mac
-    wa = WA([g[0] for g in group_list(cfg, a.evening)],
-            headless=a.evening or cfg.get("wa_headless") == "yes")
-    try:
-        wa.launch()
-        if a.cmd == "check-titles":
-            return check_titles(wa, cfg)
-        return nightly(wa, cfg, a.dry, a.evening)
-    except Exception as e:  # noqa: BLE001
-        log(f"ERROR WA: {e}")
-        return 1
-    finally:
-        wa.close()
-        time.sleep(3)  # let Chrome exit before its caches are cleared
-        import housekeeping
-        housekeeping.run(log)
+    if a.cmd == "run" and a.evening and not a.dry:
+        return evening_run(cfg)
+    with one_read() as mine:
+        return one_run(a.cmd, cfg, a.dry, a.evening) if mine else 0
 
 
 if __name__ == "__main__":

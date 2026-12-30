@@ -47,6 +47,37 @@ HE_DAYS = ("שני", "שלישי", "רביעי", "חמישי", "שישי", "שב
 EN_DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
 
+# A plan that names no things to bring gives no details; that is not the same as "nothing is needed".
+_TAIL = r"(?:\s+(?:מיוחד|מיוחדים|נוסף|נוספים|כלשהו|להביא|מהבית|מחר|היום|needed|required|necessary|is needed|to bring|today|tomorrow))*" \
+        r"\s*(?=$|[.,;:!?()<\-–])"
+_NO_NEED = r"(?:אין\s+צורך|לא\s+צריך|לא\s+צריכים|לא\s+נדרש)"
+_WHAT = r"(?:שום\s+)?(?:ציוד|דברים|דבר|משהו|כלום)"
+_NOTHING = re.compile(
+    r"(?<!\w)(?:(?:אין|ללא|בלי)\s+" + _WHAT + "|" + _NO_NEED + r"\s+(?:ב|להביא\s+)?" + _WHAT
+    + "|(?:" + _NO_NEED + r"|אין\s+מה)\s+להביא"
+    r"|no\s+(?:special\s+|extra\s+|particular\s+)?(?:equipment|gear|items?|things?|supplies)"
+    r"|nothing(?:\s+(?:special|extra|is|else))*\s+(?:to\s+bring|needed|required|special)|nothing\s+special"
+    r"|(?:no\s+need|(?:don['’]t|do\s+not|not)\s+need)\s+(?:to\s+bring\s+)?(?:anything|equipment|any\s+equipment))"
+    + _TAIL, re.I)
+_NO_DETAILS = re.compile(r"\s*(?:אין\s+פרטים\s+בתכנון|(?:the\s+plan\s+gives\s+)?no\s+details(?:\s+in\s+the\s+plan)?)\s*\.?\s*", re.I)
+
+
+def says_nothing_needed(text: str) -> bool:
+    """The text claims that nothing has to be brought ("no special equipment"). "No need to bring a notebook"
+    is about the notebook only, so it doesn't count."""
+    return bool(nothing_claims(" ".join(text.split())))
+
+
+def nothing_claims(text: str) -> list[str]:
+    """The claims themselves, line by line."""
+    return [m.group().strip() for ln in text.splitlines() for m in _NOTHING.finditer(ln.strip())]
+
+
+def says_no_details(item: str) -> bool:
+    """The item is "אין פרטים בתכנון" / "no details in the plan"."""
+    return bool(_NO_DETAILS.fullmatch(item))
+
+
 def _start_time(ev: dict) -> str:
     """HH:MM of a timed event in its own zone, "" for an all-day event."""
     s = ev.get("start") or {}
@@ -90,9 +121,12 @@ def same_day(events: list[dict], day: str, child: str, notice_title: str = "",
 
 
 def merge(old_items: list[str], new_items: list[str], drop: list[str] | None = None) -> list[str]:
-    """Old items the newer notice doesn't drop, then the newer notice's items, each once."""
+    """Old items the newer notice doesn't drop, then the newer notice's items, each once. Once a newer notice
+    names something, "no details in the plan" or "nothing to bring" is no longer true and goes."""
     drop = {d.strip() for d in (drop or [])}
-    out = [x for x in old_items if x not in drop]
+    empty = lambda x: says_no_details(x) or says_nothing_needed(x)  # noqa: E731
+    named = any(not empty(x) for x in new_items)
+    out = [x for x in old_items if x not in drop and not (named and empty(x))]
     for x in new_items:
         if x not in out:
             out.append(x)
