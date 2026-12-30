@@ -2,6 +2,12 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2026-12-30 (1.6.4)
+A school day whose weekly plan doesn't say what to bring is no longer called a day with nothing to bring.
+- It now says "no details in the plan" (in Hebrew "אין פרטים בתכנון") and names the activities. It says that nothing is needed only when the plan itself does. The check before and after adding a reminder refuses the wrong words, and the first newer message that names a thing replaces "no details".
+- The evening read no longer gives up when WhatsApp Web is still downloading messages. It waits up to 5 minutes instead of 90 seconds, and if that isn't enough it tries again 10 and then 20 minutes later. You hear about it once, only if all three tries were too slow. The night read waits longer too.
+- The night jobs run a copy of the scripts: say "refresh the night jobs" in `/group-digest:setup` to get the longer wait and the new tries. Times and settings don't change.
+
 ## 2026-12-29 (1.6.3)
 A WhatsApp chat that shows no messages yet is no longer mistaken for another group with the same name.
 - The reader now waits up to 30 seconds for a chat's messages to show. If none do, it loads WhatsApp Web again, at most twice, and then says "its messages did not load". The next read starts from the same place, so nothing is skipped.

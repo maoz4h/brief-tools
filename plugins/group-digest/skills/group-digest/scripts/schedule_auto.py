@@ -14,7 +14,7 @@ import calendar_rule
 import schedule_check as sc
 
 MAX_AHEAD = 14          # a timetable that starts later than this is probably read with the wrong date
-BRING = re.compile(r"(?<!\w)(?:[ושל]?להביא|[ול]?הביאו|תביאו|מביאים|ללבוש|לבשו|ציוד|bring|wear|equipment)(?!\w)", re.I)
+BRING = sc.BRING
 # words that say nothing about which thing it is
 FILLER = sc.VERBS | sc.NOT_A_NAME | sc.EN_SKIP | {
     "נא", "לשיעור", "לכיתה", "בבקשה", "גם", "כל", "אחד", "אחת", "לבית", "הספר", "please", "for", "class", "lesson"}
@@ -178,7 +178,9 @@ def strict(week: dict[str, str], day: str, title: str) -> list[str]:
     sep = sc._separator(week)
     lessons = sc._lessons(week[day], sep)
     texts = [sc._words(x) for x in lessons]
-    have = [[w for w in sc._words(it) if w not in sc.VERBS] for it in sc.items(title)]
+    # "no details in the plan" and "nothing to bring" are about the plan, not words of it: check_events judges them
+    have = [[w for w in sc._words(it) if w not in sc.VERBS] for it in sc.items(title)
+            if not calendar_rule.says_no_details(it) and not calendar_rule.says_nothing_needed(it)]
     known = {(thing[:4], name) for t in week.values() for x in sc._lessons(t, sep)
              for thing, name, sure in _mentions(x) if sure}
     out = [f"\"{' '.join(it)}\" does not stand together in that day's plan"

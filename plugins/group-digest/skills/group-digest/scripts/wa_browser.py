@@ -310,8 +310,12 @@ class WA:
     def state(self) -> str:
         return self.page.evaluate(STATE_JS)
 
-    def wait_ready(self, seconds: int = 90) -> str:
-        end = time.time() + seconds
+    READY_WAIT = 300  # seconds for WhatsApp Web to load. After a day away it first shows "Your messages are
+    # downloading", and 90 seconds were not enough for that (2026-12-29). It only waits: nothing is clicked.
+
+    def wait_ready(self, seconds: int | None = None) -> str:
+        """Wait for the chat list, a warning or a QR, at most `seconds`. "loading" when none showed."""
+        end = time.time() + (self.READY_WAIT if seconds is None else seconds)
         s = "loading"
         while time.time() < end:
             s = self.ready_state()
