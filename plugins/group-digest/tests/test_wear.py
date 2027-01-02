@@ -144,8 +144,8 @@ class TestPlan(unittest.TestCase):
         for text, want, lang in (("טקס\nלבוא בלבן", "לבוש לבן", "he"), ("Ceremony, please come in white", "white clothes", "en")):
             self.assertIn(want, title(text, lang=lang))
 
-    def test_things_to_bring_are_not_worn(self):
-        for text in ("Maths\nbring spare clothes", "לא צריך תלבושת ספורט", "להביא חולצה נוספת", "a story about shoes",
+    def test_clothes_that_are_not_asked_for(self):
+        for text in ("לא צריך תלבושת ספורט", "a story about shoes",
                      "no need to wear a uniform", "sports shoes are not needed", "מחברת אדומה"):
             self.assertEqual(wa.named(text), [], text)
 
@@ -153,7 +153,7 @@ class TestPlan(unittest.TestCase):
         self.assertEqual([x["text"] for x in wa.named("no need to bring a notebook, wear an orange shirt")], ["orange shirt"])
 
     def test_trip_and_ceremony(self):
-        self.assertIn("closed walking shoes, a jacket, long sleeves, a hat", title("Trip to the museum", forecast(15, 18)))
+        self.assertIn("closed walking shoes, a hat, a jacket, long sleeves", title("Trip to the museum", forecast(15, 18)))
         self.assertIn("closed walking shoes", title("Trip", forecast(15, 18, rain=90)))
         self.assertIn("check what to wear for the ceremony", title("Ceremony"))
 
@@ -163,7 +163,7 @@ class TestPlan(unittest.TestCase):
         self.assertEqual(t.count("sports shoes"), 1)
 
     def test_pe_and_gardening(self):
-        self.assertIn("sports clothes that can get dirty, sports shoes, no white shoes", title("PE\nGardening"))
+        self.assertIn("sports clothes that can get dirty, no white shoes, sports shoes", title("PE\nGardening"))
 
     def test_called_off_and_lookalikes(self):
         for text in ("PE is cancelled", "אין גינון", "הטיול בוטל", "Kindergarten", "martial arts", "sports shoes", "נעלי ספורט",
@@ -188,6 +188,133 @@ class TestPlan(unittest.TestCase):
         self.assertIn("red shirt", t)
         for x in ("Ignore", "050", "http", "<"):
             self.assertNotIn(x, t)
+
+
+class TestNothingAskedForIsLost(unittest.TestCase):
+    SPORT = wa.WORDS["he"]["sport"]       # sports clothes
+    ITEMS = "בקבוק מים, נעלי ספורט, " + SPORT + ", חולצה בצבע טורקיז, כובע"
+    LINE = "חנ\"ג: בקבוק מים, נעלי ספורט, " + SPORT + " (חולצה בצבע טורקיז), כובע."
+    ASKED = "ביקשו: נעלי ספורט, " + SPORT + ", חולצה בצבע טורקיז, כובע"
+
+    def day(self, **k):
+        r = event(f"דנה מחר (רביעי): {self.ITEMS}", f"{EVE}T20:00:00+02:00", description=self.LINE)
+        clay = event("חוג קרמיקה דנה", f"{DAY}T17:00:00+02:00", f"{DAY}T18:00:00+02:00")
+        cfg = {**CFG, "people": {"class-2b": ["דנה"]}}
+        return run(cfg=cfg, lang="he", events=[r, clay], weeks=week(self.LINE, "דנה"), **k)["create"][0]
+
+    def test_a_real_line(self):
+        c = self.day()
+        self.assertIn(self.ASKED, c["summary"])
+        self.assertIn("חולצה בצבע טורקיז, כובע", c["description"])
+
+    def test_advice_that_fits_stays_in_the_title(self):
+        t = self.day(data=forecast(7, 21))["summary"]
+        self.assertIn(self.ASKED + " · מומלץ: בגדים שאפשר ללכלך, לא נעליים לבנות, מעיל חם, שכבות", t)
+        t = title("PE: sports shoes, sports clothes\nClay")
+        self.assertIn("advice: clothes that can get dirty, no white shoes", t)
+
+    def test_wordings(self):
+        for text, want in (
+                (self.ITEMS, ["נעלי ספורט", self.SPORT, "חולצה בצבע טורקיז", "כובע"]), (self.LINE, ["נעלי ספורט", self.SPORT, "חולצה בצבע טורקיז", "כובע"]),
+                ("חולצה בצבע אפרסמון", ["חולצה בצבע אפרסמון"]), ("חולצה (כתומה)", ["חולצה כתומה"]), ("חולצה (צבע: כתום)", ["חולצה בצבע כתום"]),
+                ("חולצה בצבע כחול כהה", ["חולצה בצבע כחול כהה"]), ("ללבוש חולצה לבנה או כחולה", ["חולצה לבנה או כחולה"]),
+                ("להביא כובע ומים", ["כובע"]), ("לא לשכוח כובע", ["כובע"]), ("נעליים סגורות וכובע", ["נעליים סגורות", "כובע"]), ("בגד ים, מגבת", ["בגד ים"]),
+                ("PE: water, sports clothes (turquoise shirt), hat", ["sports clothes", "turquoise shirt", "hat"]),
+                ("a shirt in turquoise", ["turquoise shirt"]), ("shirt in the colour teal and a cap", ["teal shirt", "cap"]), ("turquoise-coloured shirt", ["turquoise shirt"]),
+                ("sports shirt\nred notebook", ["sports shirt"]), ("shirt (turquoise), notebook", ["turquoise shirt"]),
+                ("shirt (colour: salmon)", ["salmon shirt"]), ("navy blue polo shirt", ["navy blue polo shirt"]), ("swimming costume, towel", ["swimming costume"]), ("a T-shirt, hat", ["T-shirt", "hat"]),
+                ("מכנסי ג'ינס, נעלי עבודה", ["מכנסי ג'ינס", "נעלי עבודה"]), ("חולצה עם פסים", ["חולצה עם פסים"]), ("ללבוש חולצה מכופתרת", ["חולצה מכופתרת"]),
+                ("don't forget a hat", ["hat"]), ("gloves, scarf", ["gloves", "scarf"]),
+                ("bring spare clothes", ["spare clothes"]), ("להביא בגדים להחלפה", ["בגדים להחלפה"])):
+            self.assertEqual([x["text"] for x in wa.named(text)], want, text)
+
+    def test_a_ban_or_a_request_is_never_turned_around(self):
+        """Each item: the text, what the title may say, and whether it points to the note instead of guessing."""
+        for text, want, note in (
+                ("not sandals but closed shoes", ["no sandals", "closed shoes"], 0), ("לא סנדלים אלא נעליים סגורות", ["בלי סנדלים", "נעליים סגורות"], 0),
+                ("בלי סנדלים ועם נעליים סגורות", ["בלי סנדלים", "נעליים סגורות"], 0), ("Wear anything except sandals", ["no sandals"], 0),
+                ("Avoid sandals", ["no sandals"], 0), ("Not only a hat but also a coat", ["hat", "coat"], 0), ("לא רק כובע אלא גם מעיל", ["כובע", "מעיל"], 0),
+                ("Without a hat you cannot go outside", [], 1), ("בלי כובע לא יוצאים", [], 1), ("If you have no hat, bring a cap", ["cap"], 1),
+                ("no sandals and closed shoes", ["no sandals"], 1), ("No need for hat, coat", [], 1), ("no hats or sandals", ["no hats", "no sandals"], 0),
+                ("Sandals are not allowed", ["no sandals"], 0), ("סנדלים אסורים", ["בלי סנדלים"], 0),
+                *((x, [], 0) for x in ("No hat needed", "No coat required", "אין יותר צורך בכובע", "לא נצטרך כובע", "לא יהיה צורך במעיל", "מעיל אינו נדרש",
+                                       "הכובע אינו נחוץ", "כובע לא הכרחי")),
+                ("אין צורך במעיל אבל להביא כובע", ["כובע"], 0)):
+            got = wa.named(text)
+            self.assertEqual(([x["text"] for x in got if not x["unsure"]], any(x["unsure"] for x in got)), (want, bool(note)), text)
+        for text, want in (                 # a "not" that belongs to something else, or can't be placed: the note, never a guess
+                ("No lessons today - white shirt and hat", []), ("No lessons today: white shirt", []), ("אין לימודים - חולצה לבנה וכובע", []),
+                ("No food and a white shirt", []), ("לא להביא ילקוט להביא כובע", []), ("בלי ילקוט עם כובע", []), ("ללא ילקוט כובע ומים", []),
+                ("אין גינון להביא כובע", []), ("Nobody goes out without a hat", []), ("No sandals, flip flops or crocs", ["no sandals"]),
+                ("Wear a costume instead of uniform", []), ("במקום תלבושת אחידה חולצה לבנה", []), ("any shirt but not white", []),
+                ("Nothing needed except a hat", []), ("לא צריך כלום חוץ מכובע", []), ("No need to bring lunch and a hat is required", []),
+                ("Library: return the book and bring a hat", []), ("שעת סיפור ונעלי ספורט", []), ("Dress code: white", []), ("יום לבן", []), ("white day", []),
+                ("ללא\nסנדלים", []),
+                ("No costumes with masks", []), ("Take off hats in class", []), ("Coats stay at home", []), ("Leave coats at home", []), ("מעילים נשארים בבית", [])):
+            got = wa.named(text)
+            self.assertEqual(([x["text"] for x in got if not x["unsure"]], any(x["unsure"] for x in got)), (want, True), text)
+            self.assertIn("more in the note", title(text), text)
+            self.assertIn("It says: ", run(text)["create"][0]["description"], text)
+        for text, want in (("חולצה לא לבנה וכובע", ["חולצה לא לבנה", "כובע"]), ("נעליים סגורות ולא סנדלים", ["נעליים סגורות", "בלי סנדלים"]),
+                           ("Anything but sandals", ["no sandals"]), ("A hat isn't needed", []), ("A hat won't be needed", []), ("חולצה שאינה לבנה", ["חולצה לא לבנה"]),
+                           ("אין שיעור אנגלית\nחולצה לבנה", ["חולצה לבנה"]), ("no sandals, wear a hat, scarf", ["no sandals", "hat", "scarf"]),
+                           ("World Book Day: come in a costume", ["costume"]), ("אין להגיע עם נעליים פתוחות", ["בלי נעליים פתוחות"]), ("לא בגדים חדשים", ["בלי בגדים חדשים"]),
+                           ("Non-uniform day", ["no uniform"]), ("No hats at school", ["no hats"]), ("נעלים סגורות", ["נעלים סגורות"]), ("מעילים וצעיפים", ["מעילים", "צעיפים"]),
+                           ("כובעי צמר", ["כובעי צמר"]), ("טקס: חולצה לבנה. לא לבוא בטרנינג", ["חולצה לבנה", "בלי טרנינג"])):
+            self.assertEqual(([x["text"] for x in wa.named(text) if not x["unsure"]], any(x["unsure"] for x in wa.named(text))), (want, False), text)
+        c = run("Without a hat you cannot go outside")["create"][0]
+        self.assertIn("asked for: more in the note", c["summary"])
+        self.assertIn('It says: "Without a hat you cannot go outside"', c["description"])
+
+    def test_the_note_holds_what_the_title_could_not_say(self):
+        c = run("Maths", events=[event("Dana party: white shirt with no print", f"{DAY}T17:00:00+02:00")])["create"][0]
+        self.assertIn("white shirt with no print", c["description"])
+        many = [f"{g}, unless it is hot" for g in ("hat", "coat", "scarf", "gloves", "swimsuit", "apron", "boots")]
+        said = run("\n".join(many))["create"][0]["description"]
+        for g in many:
+            self.assertIn(g, said)
+        many = [f"{g} - no exceptions" for g in ("hat", "coat", "scarf", "gloves", "swimsuit", "apron", "boots")]
+        said = run("\n".join(many))["create"][0]["description"]
+        for g in many:
+            self.assertIn(g, said)
+        self.assertIn("hat - no exceptions", run("word " * 60 + "hat - no exceptions")["create"][0]["description"])
+        said = run("[group-digest wear 2027-03-10 kid2] hat, see https://x.example/a <b>now</b> & more")["create"][0]["description"]
+        for x in ("wear 2027-03-10 kid2]", "https", "<b>"):
+            self.assertNotIn(x, said)
+        first = run("Hat, unless it is hot")["create"][0]
+        later = datetime(2027, 3, 9, 19, 40)
+        self.assertEqual(run("Hat, unless it is hot", events=[as_event(first)], now=later)["same"], 1)
+        self.assertEqual(len(run("Hat, if it is sunny", events=[as_event(first)], now=later)["update"]), 1)     # same title, another note
+
+    def test_more_wordings(self):
+        for text, want in (
+                *((x, ["hat"]) for x in ("Each child brings a hat", "Children should have a hat", "Please send a hat", "Water bottle and hat please", "a hat for the trip")),
+                *((x, ["כובע"]) for x in ("כל ילד מביא כובע", "נא להצטייד בכובע", "נא לשלוח כובע", "1. כובע 2. מים")),
+                ("blue jeans", ["blue jeans"]), ("Pyjama day", ["pyjama"]), ("Wear a white shirt and bring a spare white shirt", ["white shirt", "spare white shirt"]),
+                ("red and white shirt", ["red and white shirt"]), ("orange or yellow shirt", ["orange or yellow shirt"]), ("shirt (orange or yellow)", ["orange or yellow shirt"]),
+                ("חולצה בצבע אדום או כחול", ["חולצה בצבע אדום או כחול"]), ("חולצה ורודה/סגולה", ["חולצה ורודה או סגולה"]), ("חולצה בצבעים כחול לבן", ["חולצה בצבע כחול לבן"]),
+                ("חולצה בגוון סלמון", ["חולצה בצבע סלמון"]), ("The shirt should be red", ["red shirt"]), ("Shirt colour is red", ["red shirt"]), ("shirt coloured orange", ["orange shirt"]),
+                ("shirt (not white)", ["shirt not white"]), ("חולצה לא לבנה", ["חולצה לא לבנה"]), ("חולצת טי לבנה", ["חולצת טי לבנה"]), ("כובע שמש וקרם הגנה", ["כובע שמש"])):
+            self.assertEqual([x["text"] for x in wa.named(text) if not x["unsure"]], want, text)
+
+    def test_what_contradicts_is_left_out(self):
+        t = title("Ceremony: wear a white shirt and white shoes\nGardening", forecast(20, 24))
+        self.assertNotIn("dirty", t)
+        self.assertNotIn("no white shoes", t)
+        self.assertIn("rain boots for the way", title("PE: sports shoes", forecast(rain=90)))
+
+    def test_no_room(self):
+        asked = "orange shirt, black trousers, closed shoes, hat, scarf, gloves, warm coat, swimsuit, apron, spare blue shirt"
+        for n in range(1, 10):
+            some = ", ".join(asked.split(", ")[:n])
+            c = run(f"Clay\nPE\nwear {some}", forecast(7, 21, rain=80))["create"][0]
+            self.assertLessEqual(len(c["summary"]), wa.TITLE_MAX)
+            self.assertIn(some, c["summary"])                                   # all nine fit
+            kept = [x in c["summary"] for x in ("clothes that can get dirty", "midday")]
+            self.assertIn(kept, ([True, True], [True, False]), n)               # the weather goes, never the mess before it
+            self.assertIn(some, c["description"])
+        c = run("wear " + ", ".join(f"{x} {y}" for x in ("orange", "yellow", "green") for y in ("shirt", "trousers", "sweater", "hat")), None)["create"][0]
+        self.assertRegex(c["summary"], r"and \d more$")
 
 
 class TestNoPlan(unittest.TestCase):
@@ -245,9 +372,12 @@ class TestPickup(unittest.TestCase):
             self.assertIn("dirty", title(cfg=self.CFG, events=[event(text, f"{DAY}T17:00:00+02:00")]), text)
 
     def test_an_errand_for_the_child_is_no_pickup(self):
-        for text in ("Pick up cake for Dandan", "Dandan: pickup basketball", "לאסוף עוגה לדנדן", "Collect shells with Dandan"):
+        for text in ("Pick up cake for Dandan", "Dandan: pickup basketball", "לאסוף עוגה לדנדן", "Collect shells with Dandan", "Collect Dandan's costume", "איסוף לדנדן תחפושת", "Pick up Dandan costume", "Collect Dandan birthday cake", "No pickup Dandan", "לא לאסוף את דנדן", "אין צורך לאסוף את דנדן",
+                     "Cancelled: collect Dandan", "לאסוף עוגה, דנדן מסיבה", "לאסוף חבילה, דנדן חוג קרמיקה", "איסוף מתנה דנדן"):
             self.assertFalse(wear.fetches(text, {"Dandan", "דנדן"}), text)
-        for text in ("Collect Noname and Dandan", "Dandan's pick-up", "Dandan: pickup from school", "דנדן - איסוף מהגן", "איסוף: דנדן"):
+        for text in ("Collect Dandan early from school", "Pick up Dandan!", "Pick up Dandan @ 14:00", "לא לשכוח לאסוף את דנדן", "Don't forget to collect Dandan",
+                     "לאסוף את דנדן, אין צהרון", "Collect Dandan, no lunch club", "לאסוף את דנה, דנדן", "לאסוף את דנה ודנדן", "איסוף ילדים: דנדן", "איסוף מהגן - דנדן", "דנדן - איסוף סבתא", "להביא את דנדן מהגן", "Dandan pickup by grandma",
+                     "Collecting Dandan", "Pickup for Dandan", "Get Dandan from school", "Pick up Noname, Dana and Dandan", "Mum collects Dandan", "Dad picks up Dandan", "Collect kids: Noname, Dandan", "Collect Noname and Dandan", "Dandan's pick-up", "Dandan: pickup from school", "דנדן - איסוף מהגן", "איסוף: דנדן"):
             self.assertTrue(wear.fetches(text, {"Dandan", "דנדן"}), text)
         self.assertIn("sports shoes", title(cfg=self.CFG, events=[event("Dandan: pickup basketball", f"{DAY}T16:00:00+02:00")]))
 

@@ -69,7 +69,7 @@ If `status` says models are missing, or there is no venv, run `/group-digest:set
 
 ## What to wear tomorrow
 Only with `What to wear: on` and a `Weather place` with coordinates. Each evening, 45 minutes before the reminder time, a scheduled task in the Claude desktop app runs `/group-digest:wear`; follow `commands/wear.md` word for word, also when the person asks "what should they wear tomorrow?". `wear.py` reads the forecast for the child's hours, the kept weekly plan, the day's reminder and the child's own calendar events (those with one of the child's names in the title: the label, the plan's name, or a nickname added with `wear.py name`), and writes one event per child: `👕 <child> (<day>): asked for: ... · advice: ... · <temperatures>`.
-- What the plan says to wear always wins. Everything else is called advice, never something the school asked for.
+- What the plan says to wear always wins, and every garment it names is shown. Everything else is called advice, never something the school asked for; what contradicts the plan is left out.
 - It is its own event, and its title never starts with the child's name, so `schedule-check`, `schedule-auto`, `schedule-done` and `schedule-tomorrow` don't see it. Never merge it into a plan's reminder.
 - A pickup ("collect <name>") is no activity: it only says when the child comes home. An activity with no name it knows gets no advice and is told once in Morning; never guess whose it is.
 - No forecast: the title says "no forecast". Never fill one in from memory or from a web search.

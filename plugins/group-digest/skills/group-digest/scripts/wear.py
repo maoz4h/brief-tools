@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import html
 import json
 import math
 import re
@@ -252,13 +253,28 @@ def day_events(events: list[dict], day: str, names: set[str]) -> list[dict]:
 def fetches(title: str, names: set[str]) -> bool:
     """Somebody collects this child: the name comes right after the verb ("pick up Dana", "collect Noname and Dana"),
     inside it ("pick Dana up") or before "pickup". "Pick up cake for Dana" and "Dana: pickup basketball" are not."""
-    who = "(?:" + "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True) if n) + r")(?!\w)"
-    also = r"(?:\w+\s*(?:,|and|&)\s*)?"
-    he = r"(?:לאסוף|איסוף|אוסף|אוספת|אוספים|אוספות)[\s:\-–]+(?:\w+\s+(?=ו))?(?:ו?את\s+|של\s+)?[ול]?"
+    title = wear_advice.FORGET.sub(" ", title)
+    if re.search(r"(?<!\w)(?:cancel\w*|בוטל\w*)|(?<!\w)(?:no|not|don['’]?t|won['’]?t|לא|אין)\s+(?:(?:need|to|longer|more|be|צורך|צריך|צריכים|היום|מחר)\s+)*"
+                 r"(?:collect|fetch|pick|get(?!\w)|take|bring|[לה]?(?:לאסוף|איסוף|אוסף|אוספ)|לקחת|להביא)", title, re.I):
+        return False
+    who = r"(?:" + "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True) if n) + r")(?!\w)"
+    ends = r"\s*(?:$|[,.!@(\-–&+\d]|(?:from|at|and|after|before|for|early|late|today|tomorrow|to|by|with|home|time)(?!\w)|[א-ת])"     # not "pick up Dana costume"
+    gap = r"[\s:\-–]+"
+    also = r"(?:(?:the\s+)?(?:kids|children)[\s:]+)?(?:\w+\s*(?:,|and|&)\s*){0,4}(?:and\s+)?"
+    he_also = (r"(?:מה?(?:גן|בית(?:\s+ה?ספר)?|צהרון|חוג|שיעור|מסיבה)[\s:\-–]+)?"
+               r"(?:(?:את|של|ה?ילדים)[\s:\-–]+(?:\w+,\s*){0,4})?(?:\w+\s+(?=ו))?(?:ואת\s+)?ו?")
+    place = r"\s(?:.*\s)?מ(?:ה)?(?:גן|בית|צהרון|חוג|שיעור|מסיבה)"
     return any(re.search(r"(?<!\w)" + x, title, re.I) for x in (
-        r"(?:collect|fetch|pick(?:ing)?[\s-]?up)[\s:\-–]+" + also + who, r"pick\s+" + who + r"\s+up(?!\w)",
-        "[לה]?" + he + who, r"לקחת\s+(?:את\s+)?" + who + r"\s(?:.*\s)?מ(?:ה)?(?:גן|בית|צהרון|חוג|שיעור|מסיבה)",
-        who + r"(?:['’]s)?[\s:\-–]+(?:pick[\s-]?up|איסוף)\s*(?:$|[,.(\-–\d]|from\b|at\b|time\b|מ)"))
+        r"(?:collect(?:s|ing)?|fetch(?:es|ing)?|pick(?:ing|s)?[\s-]?up)" + gap + also + who + ends,
+        r"pick(?:ing|s)?\s+" + who + r"\s+up(?!\w)", r"(?:get|take|bring)\s+" + who + r"\s+(?:home|from)(?!\w)", r"pick-?up\s+for\s+" + who + ends,
+        "[לה]?(?:לאסוף|איסוף|אוסף|אוספת|אוספים|אוספות)" + gap + he_also + who, r"(?:לקחת|להביא)\s+(?:את\s+)?" + who + place,
+        who + r"(?:['’]s)?" + gap + r"(?:pick[\s-]?up\s*(?:$|[,.(\-–\d]|(?:from|at|time|by)(?!\w))|איסוף)"))
+
+
+def _plain(description: str) -> str:
+    """A description without what changes on every run (the time it was checked) or in the calendar (markup, spaces)."""
+    text = html.unescape(re.sub(r"<[^>]*>", " ", description))
+    return " ".join(re.sub(r"(checked at |נבדקה ב-)\d\d:\d\d", "", text).split())
 
 
 def unnamed(events: list[dict], day: str, everyone: set[str]) -> list[dict]:
@@ -361,7 +377,7 @@ def decide(cfg: dict, events: list[dict], weeks: list[dict], data: dict | None, 
         elif not dry and "] no forecast" not in str(found[0].get("description") or ""):
             out["kept"] += 1      # it holds a real forecast from earlier today; "no forecast" would only lose it
             want["summary"] = _title(found[0])
-        elif _title(found[0]) == r["summary"]:
+        elif _title(found[0]) == r["summary"] and _plain(str(found[0].get("description") or "")) == _plain(r["description"]):
             out["same"] += 1
         else:
             out["update"].append({"eventId": found[0].get("id"), "summary": r["summary"],
