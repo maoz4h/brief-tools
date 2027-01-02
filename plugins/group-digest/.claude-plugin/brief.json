@@ -1,9 +1,9 @@
 {
   "name": "group-digest",
   "interface": 2,
-  "summary": "Reads a parent's kindergarten and school WhatsApp groups (an exported chat, or a nightly read in WhatsApp Web on their Mac) and turns them into a short list of what to know and do, offers calendar reminders (and updates of a reminder already there, never a second one) only on their yes (a class's weekly plan can go in without asking, if they turn that on), and finds their own children's photos by face matching that runs only on their Mac.",
+  "summary": "Reads a parent's kindergarten and school WhatsApp groups (an exported chat, or a nightly read in WhatsApp Web on their Mac) and turns them into a short list of what to know and do, offers calendar reminders (and updates of a reminder already there, never a second one) only on their yes (a class's weekly plan can go in without asking, if they turn that on), can add an evening reminder of what each child should wear tomorrow, and finds their own children's photos by face matching that runs only on their Mac.",
   "runs": "mac",
-  "schedule": "on demand; optional night jobs by launchd at the Album run and Night read times in config/group-digest.md, and an optional daily board check (a Claude desktop app scheduled task) at its Board check time",
+  "schedule": "on demand; optional night jobs by launchd at the Album run and Night read times in config/group-digest.md, and an optional daily board check (a Claude desktop app scheduled task) at its Board check time, and an optional evening what-to-wear task (the same kind) 45 minutes before the Reminder time",
   "reads": [
     "config/brief.md",
     "config/group-digest.md",
@@ -11,6 +11,8 @@
     "WhatsApp chat exports the person drops, inside a scratch folder (never into a repo)",
     "WhatsApp Web, only the groups listed in config/group-digest.md, in the Chrome profile in the data folder (night read)",
     "Google Calendar events on the configured calendar, for the evening before and the day of a notice (connector, read before offering)",
+    "the forecast for the Weather place, from Open-Meteo (with What to wear: on; only the coordinates are sent)",
+    "Google Calendar events for today and tomorrow, each evening (with What to wear: on)",
     "the kindergarten board's text, if one is set (a hidden Chrome, text only)",
     "the person's data folder (default ~/.local/share/brief-group-digest): reference faces, state, notices"
   ],
@@ -18,7 +20,7 @@
     "local only, in the data folder: private/ (config.json synced from the Brief, reference faces, state, notices.json, outbox, wa-inbox), models/, venv/, wa-profile/, app/",
     "~/Library/Logs/brief-group-digest.log (counts only)",
     "~/Library/LaunchAgents/com.brief-tools.group-digest.albums.plist and .whatsapp.plist (setup, after the person's yes)",
-    "Google Calendar events and updates the person approved, one by one (connector); with Weekly plan: add, also the evening reminders of a class's weekly plan, when every check passes",
+    "Google Calendar events and updates the person approved, one by one (connector); with Weekly plan: add, also the evening reminders of a class's weekly plan, when every check passes; with What to wear: on, one what-to-wear reminder per child for the evening before, added or updated",
     "the person's own Google Photos album: sure matches, if they set it up",
     "config/group-digest.md in the Brief (setup only)"
   ],
@@ -146,6 +148,20 @@
       "value": "add",
       "off": "ask",
       "since": "1.6.0"
+    },
+    {
+      "name": "What to wear",
+      "does": "Each evening, a reminder of what each child should wear tomorrow: what the plan asks for, then advice from the day's activities and a fresh forecast.",
+      "fits": "they check the weather or the plan every evening before laying out clothes",
+      "needs": [
+        "mac",
+        "desktop",
+        "calendar"
+      ],
+      "setting": "What to wear",
+      "default": "off",
+      "how": "say \"/group-digest:setup\"; it asks for the town and makes the evening task on your yes.",
+      "since": "1.7.0"
     }
   ],
   "settings": [
@@ -157,6 +173,9 @@
     "Photos",
     "Photos folder",
     "Board",
-    "Board group"
+    "Board group",
+    "Weather place",
+    "School days",
+    "School hours"
   ]
 }
