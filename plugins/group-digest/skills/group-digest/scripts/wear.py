@@ -11,7 +11,9 @@ desktop app runs it (commands/wear.md): a launchd job could read the forecast, b
   wear.py done --events F         read back after writing: WEAR_DONE, or BLOCKED and what is wrong
   wear.py failed --why WHY        calendar or error. Morning gets one line, until it works again
   wear.py weather                 tomorrow's forecast for the place, for setup
-  wear.py name --child LABEL --as NAME   the name a child has in the plan's reminders, when it isn't the label
+  wear.py name --child LABEL --as NAME [--title] [--drop]
+                                  one more name for a child: the plan's, or a nickname the calendar uses. The earlier
+                                  ones stay. --title shows it in the reminder, --drop forgets it
   wear.py health                  OK, OFF, NEVER, LATE or FAILED, for the heartbeat
 
 Only the place's coordinates, rounded to about a kilometre, leave the Mac (Open-Meteo, no key, no account).
@@ -20,6 +22,7 @@ The log gets counts only.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import re
@@ -39,7 +42,7 @@ import schedule_check  # noqa: E402
 import settings  # noqa: E402
 import wear_advice  # noqa: E402
 
-FILE = STATE / "wear.json"       # last_ok, last_fail, why, expect
+FILE = STATE / "wear.json"       # last_ok, last_fail, why, expect, told
 API = "https://api.open-meteo.com/v1/forecast"
 FIELDS = {"temp": "temperature_2m", "feels": "apparent_temperature", "rain": "precipitation_probability",
           "mm": "precipitation", "wind": "wind_speed_10m", "uv": "uv_index"}
@@ -52,6 +55,9 @@ GRACE = timedelta(hours=3)
 WHY = {"calendar": "the calendar could not be read or written", "config": "config/group-digest.md has a problem",
        "error": "something went wrong"}
 NO_SCHOOL = re.compile(r"אין\s+(?:לימודים|גן|בית\s+ספר)|חופש\s+(?:מהגן|מבית\s+הספר)|חופשת\s+\w+|no\s+school|school\s+(?:holiday|break|closed)", re.I)
+# fetching a child is no activity of the child's, also when it says from where: "collect Dana from the pottery class"
+PICKUP = re.compile(r"(?<!\w)[ולה]{0,2}(?:לאסוף|איסוף|אוסף|אוספת|אוספים|אוספות)(?!\w)|(?<!\w)לקחת\s(?:.*\s)?מ(?:ה)?(?:גן|בית|צהרון|חוג|שיעור|מסיבה)"
+                    r"|(?<!\w)(?:collect|fetch|pick(?:ing)?[\s-]?up|pick\s+\w+\s+up)(?!\w)", re.I)
 TOMORROW = re.compile(r"(?<!\w)(?:מחר|tomorrow)(?!\w)", re.I)
 
 
@@ -155,26 +161,40 @@ def hours_of(data: dict | None, day: str) -> list[dict]:
 
 # ---------- the children, their plan and their events ----------
 
-def children(cfg: dict) -> list[dict]:
-    """[{"label", "name", "names"}], each child once. "name" is the one in the plan's reminders, when it is known."""
+def known_names(cfg: dict, label: str) -> list[str]:
+    """The names `wear.py name` added to this child. An older value was one name, not a list."""
+    raw = (cfg.get("wear_names") or {}).get(label) or []
+    return [n for n in ([raw] if isinstance(raw, str) else raw) if isinstance(n, str) and n.strip()]
+
+
+def children(cfg: dict, weeks: list[dict] = ()) -> list[dict]:
+    """[{"label", "name", "names", "planned"}], each child once. "names" all find the child: the label, the name in
+    the plan's reminders and every nickname. "name" is the one in the title: the person's choice, else the plan's,
+    else the label. "planned": this child has had a weekly plan."""
     out: dict[str, dict] = {}
     for group, labels in (cfg.get("people") or {}).items():
         for label in labels:
-            c = out.setdefault(label, {"label": label, "name": label, "names": {label}})
-            known = (cfg.get("wear_names") or {}).get(label) or (
-                (cfg.get("plan_names") or {}).get(group) if len(labels) == 1 else None)
-            if known:
-                c["name"] = known
-                c["names"].add(known)
+            c = out.setdefault(label, {"label": label, "name": label, "names": {label, *known_names(cfg, label)},
+                                       "planned": False})
+            approved = (cfg.get("plan_names") or {}).get(group) if len(labels) == 1 else None
+            if approved:
+                c["names"].add(approved)
+                c.update(name=approved, planned=True)
+    for c in out.values():
+        for w in weeks:
+            if w["child"] in c["names"]:
+                c.update(name=w["child"], planned=True)     # the newest plan is the last one
+        c["name"] = (cfg.get("wear_title") or {}).get(c["label"]) or c["name"]
     return list(out.values())
 
 
-def strangers(kids: list[dict], weeks: list[dict]) -> list[str]:
+def strangers(kids: list[dict], weeks: list[dict], cfg: dict) -> list[str]:
     """Names in the kept plans that belong to no child of the config. With one child, they are that child's."""
     found = list(dict.fromkeys(w["child"] for w in weeks if not any(w["child"] in c["names"] for c in kids)))
     if len(kids) == 1 and found:
         kids[0]["names"] |= set(found)
-        kids[0]["name"] = found[-1]
+        kids[0]["name"] = (cfg.get("wear_title") or {}).get(kids[0]["label"]) or found[-1]
+        kids[0]["planned"] = True
         return []
     return found
 
@@ -229,8 +249,38 @@ def day_events(events: list[dict], day: str, names: set[str]) -> list[dict]:
             and about(e, names) and not TOMORROW.search(_title(e))]
 
 
-def last_hour(events: list[dict], day: str, end: int, zone: str) -> int:
-    """The child is out until the last of the day's activities ends."""
+def fetches(title: str, names: set[str]) -> bool:
+    """Somebody collects this child: the name comes right after the verb ("pick up Dana", "collect Noname and Dana"),
+    inside it ("pick Dana up") or before "pickup". "Pick up cake for Dana" and "Dana: pickup basketball" are not."""
+    who = "(?:" + "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True) if n) + r")(?!\w)"
+    also = r"(?:\w+\s*(?:,|and|&)\s*)?"
+    he = r"(?:לאסוף|איסוף|אוסף|אוספת|אוספים|אוספות)[\s:\-–]+(?:\w+\s+(?=ו))?(?:ו?את\s+|של\s+)?[ול]?"
+    return any(re.search(r"(?<!\w)" + x, title, re.I) for x in (
+        r"(?:collect|fetch|pick(?:ing)?[\s-]?up)[\s:\-–]+" + also + who, r"pick\s+" + who + r"\s+up(?!\w)",
+        "[לה]?" + he + who, r"לקחת\s+(?:את\s+)?" + who + r"\s(?:.*\s)?מ(?:ה)?(?:גן|בית|צהרון|חוג|שיעור|מסיבה)",
+        who + r"(?:['’]s)?[\s:\-–]+(?:pick[\s-]?up|איסוף)\s*(?:$|[,.(\-–\d]|from\b|at\b|time\b|מ)"))
+
+
+def unnamed(events: list[dict], day: str, everyone: set[str]) -> list[dict]:
+    """Activities tomorrow that carry no child's name. Whose they are is never guessed: the person is told, in this
+    file's own words (the kind and the time, not the event's title)."""
+    out = []
+    for e in events:
+        title = _title(e)
+        if not covers(e, day) or not going(e) or ours(e) or about(e, everyone) or TOMORROW.search(title) or PICKUP.search(title):
+            continue
+        kinds = wear_advice.activities(title)
+        if kinds:
+            out.append({"he": kinds[0][1], "en": kinds[0][2], "at": calendar_rule._start_time(e),
+                        "key": hashlib.sha256(" ".join(title.split()).lower().encode()).hexdigest()[:16]})
+    return out
+
+
+def last_hour(events: list[dict], day: str, end: int, zone: str, pickups: list[dict] = ()) -> int:
+    """The child is out until the last pickup, or until school ends, and then until the last activity ends."""
+    home = [int(t[:2]) + (t[3:] != "00") for e in pickups if calendar_rule._start_day(e) == day
+            and (t := calendar_rule._start_time(e)) >= "11:00"]     # earlier, and it is the way to school
+    end = max(home) if home else end
     for e in events:
         if not calendar_rule._start_time(e):
             continue
@@ -259,6 +309,8 @@ def one_child(kid: dict, day: str, events: list[dict], weeks: list[dict], cfg: d
         reminders += [e for e in calendar_rule.same_day(events, day, n, reminder_time=remind_at(cfg))
                       if e not in reminders and going(e) and not ours(e)]
     acts = [e for e in day_events(events, day, kid["names"]) if e not in reminders]
+    pickups = [e for e in acts if fetches(_title(e), kid["names"])]
+    acts = [e for e in acts if e not in pickups]
     planned = bool(lessons or reminders)
     if not planned:
         if no_school(events, day, kid["names"], others):
@@ -270,8 +322,8 @@ def one_child(kid: dict, day: str, events: list[dict], weeks: list[dict], cfg: d
     # a newer message changed the reminder: its title is the latest word on clothes, the plan's page is not
     changed = any(schedule_check.STAMP.search(n) for n in notes)
     start, end = settings.school_hours(cfg.get("school_hours") or "")
-    w = wear_advice.weather(hours_of(data, day), start, last_hour(acts, day, end, settings.time_zone(PRIVATE)))
-    state = "here" if planned else "unknown" if unknown else "late" if mine or kid["name"] != kid["label"] else "none"
+    w = wear_advice.weather(hours_of(data, day), start, max(start, last_hour(acts, day, end, settings.time_zone(PRIVATE), pickups)))
+    state = "here" if planned else "unknown" if unknown else "late" if kid["planned"] else "none"
     r = wear_advice.build(child=kid["name"], weekday=d.weekday(), lang=lang, plan=lessons + words + notes,
                           said_in=words if changed else lessons + words + notes, events=[_title(e) for e in acts],
                           w=w, checked=checked, plan_state=state)
@@ -284,10 +336,11 @@ def decide(cfg: dict, events: list[dict], weeks: list[dict], data: dict | None, 
     there is updated, never doubled."""
     day = (now.date() + timedelta(days=1)).isoformat()
     zone = settings.time_zone(PRIVATE)
-    kids = children(cfg)
-    odd = strangers(kids, weeks)
+    kids = children(cfg, weeks)
+    odd = strangers(kids, weeks, cfg)
     out: dict = {"calendarId": cfg.get("calendar_id", "primary"), "create": [], "update": [], "same": 0, "kept": 0,
-                 "twice": [], "unknown_names": odd, "nothing": 0, "no_forecast": 0, "expect": []}
+                 "twice": [], "unknown_names": odd, "nothing": 0, "no_forecast": 0, "expect": [],
+                 "unnamed": unnamed(events, day, set().union(*(k["names"] for k in kids)) if kids else set())}
     begin = max(on_day(now.date(), remind_at(cfg)), _next_five(now))
     for kid in kids:
         r, dry, _ = one_child(kid, day, events, weeks, cfg, lang, data, f"{now:%H:%M}", bool(odd),
@@ -377,11 +430,26 @@ def plan(events_file: str, lang: str, force: bool) -> int:
     data = fetch(settings.weather_place(cfg["weather_place"]))
     r = decide(cfg, events, _weeks(), data, now, lang)
     _save(expect=r.pop("expect"))
+    tell_unnamed(r["unnamed"], lang, (now.date() + timedelta(days=1)), quiet=force)
     log(f"{len(r['create'])} to add, {len(r['update'])} to update, {r['same'] + r['kept']} as they are, "
         f"{r['no_forecast']} without a forecast")
     print(json.dumps(r, ensure_ascii=False, indent=1))
     print(f"WEAR: {len(r['create'])} to add, {len(r['update'])} to update")
     return 0
+
+
+def tell_unnamed(found: list[dict], lang: str, day: date, quiet: bool) -> None:
+    """Each event is told once: in Morning, or by the chat the person asked in (quiet)."""
+    told = load_json(FILE, {}).get("told", [])
+    new = [x for x in found if x["key"] not in told]
+    if not new:
+        return
+    if not quiet:
+        what = ", ".join(x[lang] + (f" {x['at']}" if x["at"] else "") for x in new[:5])
+        what += f" and {len(new) - 5} more" if len(new) > 5 else ""
+        notices.add_status(f"The calendar for {day:%d.%m} has an activity with no child's name I know in its title: {what}. If it is "
+                           "your child's, tell me whose, or which nickname the calendar uses. Otherwise ignore this.")
+    _save(told=(told + [x["key"] for x in new])[-500:])
 
 
 def done(events_file: str) -> int:
@@ -403,7 +471,7 @@ def failed(why: str) -> None:
     repeat = before.get("why") == why and _when(before, "last_fail") > _when(before, "last_ok")
     log(f"ERROR: {why}")
     if not repeat:
-        notices.add_status(f"There is no \"what to wear\" for tomorrow: {WHY[why]}.")
+        notices.add_status(f"There is no \"what to wear\" for {now_here().date() + timedelta(days=1):%d.%m}: {WHY[why]}.")
     _save(last_fail=now_here().isoformat(timespec="seconds"), why=why)
     print("WEAR_FAILED")
 
@@ -426,14 +494,30 @@ def show_weather() -> int:
     return 0
 
 
-def set_name(label: str, name: str) -> int:
-    cfg = load_json(CONFIG, {})
-    if label not in {c["label"] for c in children(cfg)}:
+def set_name(label: str, name: str, title: bool, drop: bool) -> int:
+    """Adds a name; the earlier ones stay. A name two children share would dress one of them for the other's day."""
+    cfg, name = load_json(CONFIG, {}), " ".join(name.split())
+    kids = {c["label"]: c for c in children(cfg, _weeks())}
+    if label not in kids:
         die("no child with that label in the config")
-    cfg.setdefault("wear_names", {})[label] = name.strip()
+    if not name or len(name) > 40:
+        die("a name has 1 to 40 letters")
+    have = known_names(cfg, label)
+    if drop:
+        have = [n for n in have if n != name]
+        if (cfg.get("wear_title") or {}).get(label) == name:
+            del cfg["wear_title"][label]
+    else:
+        if any(name.lower() in map(str.lower, c["names"]) for k, c in kids.items() if k != label):
+            die("another child already has that name")
+        have += [name] if name not in have else []
+        if title:
+            cfg.setdefault("wear_title", {})[label] = name
+    names = cfg["wear_names"] = dict(cfg.get("wear_names") or {})
+    names[label] = have
     private_dirs()
     save_json(CONFIG, cfg)
-    print("NAME_SAVED")
+    print(f"NAME_SAVED: {len(have)} added names")
     return 0
 
 
@@ -455,6 +539,8 @@ def main(argv=None) -> int:
     p = sub.add_parser("name")
     p.add_argument("--child", required=True)
     p.add_argument("--as", dest="name", required=True)
+    p.add_argument("--title", action="store_true", help="also show this name in the reminder's title")
+    p.add_argument("--drop", action="store_true", help="forget this name")
     sub.add_parser("health")
     a = ap.parse_args(argv)
     cfg = load_json(CONFIG, {})
@@ -472,7 +558,7 @@ def main(argv=None) -> int:
     elif a.cmd == "weather":
         return show_weather()
     elif a.cmd == "name":
-        return set_name(a.child, a.name)
+        return set_name(a.child, a.name, a.title, a.drop)
     else:
         print(health(cfg, load_json(FILE, {}), now_here()))
     return 0

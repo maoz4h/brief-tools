@@ -68,9 +68,10 @@ If `status` says models are missing, or there is no venv, run `/group-digest:set
    - Then say one line: which days were added, any evening that was already over, each day in the printed `no_reminder` (`NO_DETAILS`: "no details in the plan" / "אין פרטים בתכנון" and its activities, never that nothing is needed), and "Say 'take them out' to undo". On that, delete only these reminders, after reading them.
 
 ## What to wear tomorrow
-Only with `What to wear: on` and a `Weather place` with coordinates. Each evening, 45 minutes before the reminder time, a scheduled task in the Claude desktop app runs `/group-digest:wear`; follow `commands/wear.md` word for word, also when the person asks "what should they wear tomorrow?". `wear.py` reads the forecast for the child's hours, the kept weekly plan, the day's reminder and the child's own calendar events (those with the child's name in the title), and writes one event per child: `👕 <child> (<day>): asked for: ... · advice: ... · <temperatures>`.
+Only with `What to wear: on` and a `Weather place` with coordinates. Each evening, 45 minutes before the reminder time, a scheduled task in the Claude desktop app runs `/group-digest:wear`; follow `commands/wear.md` word for word, also when the person asks "what should they wear tomorrow?". `wear.py` reads the forecast for the child's hours, the kept weekly plan, the day's reminder and the child's own calendar events (those with one of the child's names in the title: the label, the plan's name, or a nickname added with `wear.py name`), and writes one event per child: `👕 <child> (<day>): asked for: ... · advice: ... · <temperatures>`.
 - What the plan says to wear always wins. Everything else is called advice, never something the school asked for.
 - It is its own event, and its title never starts with the child's name, so `schedule-check`, `schedule-auto`, `schedule-done` and `schedule-tomorrow` don't see it. Never merge it into a plan's reminder.
+- A pickup ("collect <name>") is no activity: it only says when the child comes home. An activity with no name it knows gets no advice and is told once in Morning; never guess whose it is.
 - No forecast: the title says "no forecast". Never fill one in from memory or from a web search.
 
 ## Morning and the night jobs

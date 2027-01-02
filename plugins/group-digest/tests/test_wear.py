@@ -231,6 +231,37 @@ class TestNoPlan(unittest.TestCase):
         self.assertEqual(run(cfg=two, events=[{**off, "summary": "kid2: no school"}])["nothing"], 1)
 
 
+class TestPickup(unittest.TestCase):
+    CFG = {**CFG, "wear_names": {"Dana": ["Dandan", "דנדן"]}}
+
+    def test_a_pickup_is_no_activity(self):
+        for text in ("Collect Dandan", "Collect Dandan from the clay class", "pick up Dandan from gymnastics", "Pick Dandan up, baking",
+                     "Dandan pickup, trip", "לאסוף את דנדן מחוג קרמיקה", "איסוף דנדן מהטיול", "לקחת את דנדן מחוג אפייה"):
+            r = run(cfg=self.CFG, events=[event(text, f"{DAY}T17:00:00+02:00")])
+            self.assertNotIn("dirty", r["create"][0]["summary"], text)
+            self.assertNotIn("in the calendar", r["create"][0]["description"], text)
+            self.assertEqual(r["unnamed"], [], text)
+        for text in ("Take Dandan to the clay class", "לקחת את דנדן לחוג קרמיקה"):
+            self.assertIn("dirty", title(cfg=self.CFG, events=[event(text, f"{DAY}T17:00:00+02:00")]), text)
+
+    def test_an_errand_for_the_child_is_no_pickup(self):
+        for text in ("Pick up cake for Dandan", "Dandan: pickup basketball", "לאסוף עוגה לדנדן", "Collect shells with Dandan"):
+            self.assertFalse(wear.fetches(text, {"Dandan", "דנדן"}), text)
+        for text in ("Collect Noname and Dandan", "Dandan's pick-up", "Dandan: pickup from school", "דנדן - איסוף מהגן", "איסוף: דנדן"):
+            self.assertTrue(wear.fetches(text, {"Dandan", "דנדן"}), text)
+        self.assertIn("sports shoes", title(cfg=self.CFG, events=[event("Dandan: pickup basketball", f"{DAY}T16:00:00+02:00")]))
+
+    def test_it_says_when_the_child_comes_home(self):
+        late_rain = forecast(precipitation_probability=[90 if h >= 15 else 0 for h in range(24)])
+        at = lambda name, hhmm: event(name, f"{DAY}T{hhmm}:00+02:00", f"{DAY}T{hhmm}:00+02:00")  # noqa: E731
+        wet = lambda *ev: "boots" in title("Maths", late_rain, ev, cfg=self.CFG)  # noqa: E731
+        self.assertTrue(wet())                                                        # school until 16:00
+        self.assertFalse(wet(at("Collect Dandan", "13:30")))
+        self.assertTrue(wet(at("Collect Dandan", "13:30"), at("Chess, Dandan", "16:30")))
+        self.assertTrue(wet(at("Pick up Dandan for school", "07:30")))                # the morning ride changes nothing
+        self.assertTrue(wet(at("Collect Noname", "13:30")))
+
+
 class TestEvent(unittest.TestCase):
     def test_shape(self):
         c = run("Maths")["create"][0]
@@ -404,12 +435,56 @@ class TestCommands(unittest.TestCase):
                                  ({**ok, "last_fail": "2027-03-10T19:16:00", "why": "x"}, at(10, 23), "FAILED: error")):
             self.assertTrue(wear.health(CFG, state, now).startswith(want), (state, now))
 
+    def test_a_plan_under_one_name_and_a_class_under_another(self):
+        """The config says kid1, the plan says Dana, the family calendar says Dandan."""
+        digest.save_json(digest.CONFIG, {**CFG, "people": {"class-2b": ["kid1"], "gan": ["kid2"]}})
+        digest.save_json(digest.STATE / "schedule-weeks.json", week("PE\nwear an orange shirt"))
+        self.cmd("name", "--child", "kid1", "--as", "Dana")
+        self.cmd("name", "--child", "kid1", "--as", "Dandan")
+        self.put([event("Clay class Dandan", f"{DAY}T17:00:00+02:00", f"{DAY}T18:00:00+02:00")])
+        made = [c for c in self.plan()["create"] if "Dana (" in c["summary"]]
+        self.assertEqual(len(made), 1)
+        self.assertIn("asked for: orange shirt", made[0]["summary"])
+        self.assertIn("no white shoes", made[0]["summary"])
+        self.assertIn("clay (in the calendar)", made[0]["description"])
+
     def test_setup_helpers(self):
         self.assertIn("15 in the morning, 19 at 11:00", self.cmd("weather")[1])
         self.data = TimeoutError()
         self.assertIn("NO_FORECAST", self.cmd("weather")[1])
         self.cmd("name", "--child", "Dana", "--as", "Dana D")
-        self.assertEqual(digest.load_json(digest.CONFIG, {})["wear_names"], {"Dana": "Dana D"})
+        self.assertEqual(digest.load_json(digest.CONFIG, {})["wear_names"], {"Dana": ["Dana D"]})
+
+    def test_names_add_up(self):
+        digest.save_json(digest.CONFIG, {**CFG, "people": {"a": ["kid1"], "b": ["kid2"]}, "wear_names": {"kid1": "Dana"}})
+        kid = lambda: wear.children(digest.load_json(digest.CONFIG, {}))[0]  # noqa: E731
+        self.assertEqual(kid()["names"], {"kid1", "Dana"})        # a single name, as it was saved before
+        self.cmd("name", "--child", "kid1", "--as", "Dandan")
+        self.cmd("name", "--child", "kid1", "--as", "Dandan")
+        self.assertEqual(digest.load_json(digest.CONFIG, {})["wear_names"], {"kid1": ["Dana", "Dandan"]})
+        self.assertEqual(kid()["name"], "kid1")
+        self.cmd("name", "--child", "kid1", "--as", "Dandan", "--title")
+        self.assertEqual(kid()["name"], "Dandan")
+        for bad in (("kid2", "dandan"), ("kid2", "kid1"), ("kid1", " "), ("kid3", "x")):
+            with self.assertRaises(SystemExit), contextlib.redirect_stdout(io.StringIO()):
+                wear.main(["name", "--child", bad[0], "--as", bad[1]])
+        self.cmd("name", "--child", "kid1", "--as", "Dandan", "--drop")
+        self.assertEqual((kid()["names"], kid()["name"]), ({"kid1", "Dana"}, "kid1"))
+
+    def test_an_activity_with_no_name_is_told_once_and_never_guessed(self):
+        self.put([event("Baking with Grandma <secret>", f"{DAY}T17:00:00+02:00"), event("Dentist", f"{DAY}T18:00:00+02:00")])
+        r = self.plan()
+        self.assertNotIn("dirty", r["create"][0]["summary"])
+        self.assertEqual([(x["en"], x["at"]) for x in r["unnamed"]], [("baking", "17:00")])
+        self.plan()
+        said = [n["text"] for n in digest.load_json(notices.FILE, {})["items"] if "no child's name" in n.get("text", "")]
+        self.assertEqual(len(said), 1)
+        self.assertIn("calendar for 10.03", said[0])      # read the next morning, when "tomorrow" is wrong
+        self.assertIn("baking 17:00", said[0])
+        self.put([event(f"Baking {n}", f"{DAY}T17:00:00+02:00") for n in range(7)])
+        self.plan()
+        self.assertIn("and 2 more", json.dumps(digest.load_json(notices.FILE, {})["items"]))
+        self.assertNotIn("secret", said[0])
 
 
 class TestSettings(unittest.TestCase):

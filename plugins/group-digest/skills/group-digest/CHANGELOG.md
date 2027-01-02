@@ -6,6 +6,7 @@ Newest first. The first line under each date is what users see after an update, 
 New, off until you turn it on: an evening reminder of what each child should wear tomorrow.
 - It puts what the plan asks for first ("orange shirt"), then advice: from the day's activities, in the plan or in the child's calendar (gardening: clothes that can get dirty, no white shoes), and from the forecast for the hours they're out (coat, rain boots, layers, sun hat). Advice is called advice.
 - The forecast is read that evening, 45 minutes before your reminder time. If it can't be had, the reminder says "no forecast". Only the town's coordinates are sent, to Open-Meteo.
+- A child can have several names: the config's, the weekly plan's and the nicknames in your calendar all count. An activity with no name it knows is told once in Morning, never guessed. "Collect Dana" only says when the child comes home.
 - One reminder per child, next to the plan's own. A second run updates it. A day whose plan hasn't arrived still gets the rest, and says so.
 - Turn it on in `/group-digest:setup`. It needs the calendar connector, and the Claude desktop app open in the evening. Your night jobs didn't change, but hq may say their copy is older: "refresh the night jobs" settles it.
 
