@@ -681,3 +681,16 @@ Public repo: write nothing personal here, not even about the owner. The leak gat
 - Only a page still loading, a chat with no messages and a Playwright timeout are tried again. A warning, a QR, an unknown dialog and a refused group are not.
 - Review found, fixed: after a timeout the page's state is looked at before the next try, so an account warning is never cleared unseen.
 - After merge: the installed `app/` copy needs "refresh the night jobs".
+
+## 2027-01-02: group-digest 1.7.0, what to wear tomorrow (branch claude/digest-what-to-wear-6c79d8)
+- Ask (owner): with the evening reminder of what to bring, check that day's weather in the child's town and say what to dress the child in, and read meaning from the plan too (gardening: no nice clothes or white shoes).
+- Decision: a daily scheduled task in the Claude desktop app, like the board check, 45 minutes before the reminder time. A launchd job can read a forecast but can't write the calendar (only the connector can), and the evening read runs only for people who marked a group and has no calendar either. The weekly reminders are made days ahead, so their forecast would be old. Cost: the Mac must be awake with the app open; a late run still notifies until 23:30, and hq says when a run is missing.
+- Decision: a separate event, never a suffix on the plan's reminder. The title checks compare those titles word for word, and a person who edits one shouldn't fight a nightly rewrite. The title starts with 👕, and `same_day` and `own_reminders` only look at titles that start with the child's name; a test pins that.
+- Decision: our event is found again by a marker in its description (day and child label), so a rerun updates it. If the forecast fails on a rerun, the event with the real forecast stays.
+- Decision: `wear_advice.py` writes every word, no model does. The title holds fixed phrases plus the garments a plan names, so a plan's or an event's text can't put anything else there, and the same day gives the same advice.
+- Decision: the config needs coordinates, not just a town. Looking a town up would send its name out; now only rounded coordinates leave the Mac (a test reads the whole address).
+- Decision: "the plan hasn't arrived" is in the title only for a child who has had a weekly plan before. For one who never had (many kindergartens), it would be there every day, so it is only in the description.
+- Known limits: Hebrew and English words only. A calendar activity counts only when the child's name is in its title. An activity is found by a word list, so an unusual name for it is missed. The clothes thresholds (coat below 10 degrees felt, layers at 7 degrees of difference, and so on) are starting values nobody has tried for a season.
+- Not tried: the scheduled task and the real calendar. That waits for the owner's yes, after the merge and the install.
+- Still open from before: `gphotos.py` can create a second album with the same name. Not touched here.
+- No roadmap file exists in this repo, so none was updated.

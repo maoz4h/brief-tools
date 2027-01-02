@@ -30,7 +30,11 @@ In three short lines: the night read uses WhatsApp Web as a linked device, which
 6. **Board:** does the kindergarten use a Padlet board (other boards can't be read)? If yes, its address, which group it belongs to, and whether I want it checked every day (default 19:30, after the album run; or off).
 7. **Known events:** only with a calendar connector: "Leave out notices about something that's already in one of your calendars? You still see what's new about it. yes or no". Yes is `Known events: hide`; no is no line.
 8. **Weekly plan:** only with a calendar connector and the `morning` plugin, and only if a class sends a weekly plan as a PDF: "Add the weekly plan's reminders to your calendar without asking each week? Every day is checked against the plan, and any doubt is asked. The first plan of each class still asks. yes or no". If that calendar is shared, say that a mistake would show for the others too. Yes is `Weekly plan: add`; no is no line.
-9. **Photos:** "After your matched photos are found, where should they live? (a) upload to Google Photos, then delete the Mac copy after 12 hours, (b) keep them in a folder on this Mac (default ~/Pictures/group-digest), (c) both." That is `upload-then-delete`, `keep` or `both`. No answer means `keep` (nothing is ever deleted). For (b) or (c), ask whether the default folder is fine; another one goes in a `Photos folder:` line (inside my home folder).
+9. **What to wear:** only with a calendar connector and in the Claude desktop app: "An evening reminder of what each child should wear tomorrow, from the weather, the day's plan and their activities? yes or no" (default no). If that calendar is shared, say that the others will see it. On yes, one question per message:
+   - The town where the child spends the day. Write its coordinates yourself, two decimals, next to its name: `Springfield (39.80, -89.64)`. Never look the town up online: only the coordinates may leave the Mac, to the forecast service Open-Meteo. Not sure of them: ask me to copy them from a map.
+   - The school days and hours, if `Sunday-Friday` (Hebrew) or `Monday-Friday` (otherwise) and `08:00-16:00` aren't right.
+   The reminder comes at my `Reminder time`, which must be between 12:00 and 23:00.
+10. **Photos:** "After your matched photos are found, where should they live? (a) upload to Google Photos, then delete the Mac copy after 12 hours, (b) keep them in a folder on this Mac (default ~/Pictures/group-digest), (c) both." That is `upload-then-delete`, `keep` or `both`. No answer means `keep` (nothing is ever deleted). For (b) or (c), ask whether the default folder is fine; another one goes in a `Photos folder:` line (inside my home folder).
 
 ## 5. Write it
 Write `config/group-digest.md` in my Brief in this shape:
@@ -54,6 +58,10 @@ Write `config/group-digest.md` in my Brief in this shape:
     - Photos folder: <a folder, only if I named one>
     - Known events: hide
     - Weekly plan: add
+    - What to wear: on
+    - Weather place: <town> (<latitude>, <longitude>)
+    - School days: <Sunday-Friday>
+    - School hours: <08:00-16:00>
     - Board: <address>
     - Board group: <group name>
     - Board check: <HH:MM or off>
@@ -62,7 +70,7 @@ Write `config/group-digest.md` in my Brief in this shape:
     - <name> | child: <label> | whatsapp: <exact title> | mode: photos and notices | album: <album title>
     - <name> | whatsapp: <exact title> | mode: notices
 
-Leave out the three `Board` lines without a board (step 4.6), and `Photos folder`, `Known events`, `Weekly plan` and `Evening read` unless I chose them. The data folder is not written here: it lives on the Mac (step 3).
+Leave out the three `Board` lines without a board (step 4.6), and `Photos folder`, `Known events`, `Weekly plan`, `Evening read` and the four lines from `What to wear` to `School hours` unless I chose them (`School days` and `School hours` only when they differ from the defaults). The data folder is not written here: it lives on the Mac (step 3).
 
 Run `python3 $S/settings.py check-config <file>` and fix it until it prints OK. Show it to me and fix it until I say it's right. Then `python3 $S/settings.py sync --config <file>` (it copies the settings into the data folder; the night jobs re-read the file when it changes). Commit and push my Brief ("group-digest: setup").
 
@@ -93,7 +101,16 @@ Claude has to read the notices, so this is a scheduled task in the Claude deskto
 2. Show me the task before making it: every day at the `Board check` time, in my Brief folder, with the prompt "Run /group-digest:board as a scheduled run. Silent." Create it only on my typed yes. Never two of them: update one from an earlier setup, and if I already have another job that checks this board, show it and ask whether to stop it first.
 3. Run the task once (this is the first real check, so don't run `/group-digest:board` before it: a check already done today makes the task stop early) and check `$PY -I $S/board.py health` prints `OK` after it. `FAILED: no-browser`: Chrome didn't start in the scheduled run and there was no built-in browser either. Then offer to have the task ask my main Brief chat to run `/group-digest:board`, or set it to off.
 
-## 11. Finish
+## 11. What to wear (only with `What to wear: on`)
+Claude has to write the calendar, so this is a scheduled task in the Claude desktop app, like the board check. If this session has no desktop app scheduled tasks, say so, set `What to wear: off`, sync and go on.
+1. `$PY -I $S/wear.py weather` prints tomorrow's forecast for the place and its time zone. Show me both and ask whether that looks like our town. `NO_FORECAST`: try once more in a minute; still nothing, go on and say it couldn't be checked.
+2. `$PY -I $S/wear.py when` prints the time of the task, 45 minutes before the reminder time. Show me the task before making it: every day at that time, in my Brief folder, with the prompt "Run /group-digest:wear as a scheduled run. Silent." Say that each evening it adds or updates one reminder per child without asking, and touches no other event. Create it only on my typed yes. Never two of them: update one from an earlier setup, and move it when the reminder time changes.
+3. Offer to run `/group-digest:wear` once now, in this chat, so I see tomorrow's reminder and allow the calendar tools. It settles whose name each weekly plan carries, too. The evening run then updates the same reminder.
+4. Say that the Mac must be awake with the Claude app open at that time. A run that starts late still gives the reminder, up to 23:30.
+
+Turning it off: `What to wear: off`, sync, and stop the task on my yes.
+
+## 12. Finish
 - Add a "## group-digest" section to my Brief's `tools.md` the way the brief skill builds it (what it does, that it runs on the Mac, where its settings are). No group names or child labels there.
 - Add one line to my Brief's `checks.md` for the day after the first night: "group-digest set up · the night read ran and Morning showed the groups' notices · Worse = a WhatsApp warning, or no log line from last night".
 - Offer a first run now: "Drop an exported chat, or run the night read once now?"

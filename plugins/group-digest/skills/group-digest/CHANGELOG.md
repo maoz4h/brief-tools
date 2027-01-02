@@ -2,6 +2,13 @@
 
 Newest first. The first line under each date is what users see after an update, so keep it to one plain sentence.
 
+## 2027-01-02 (1.7.0)
+New, off until you turn it on: an evening reminder of what each child should wear tomorrow.
+- It puts what the plan asks for first ("orange shirt"), then advice: from the day's activities, in the plan or in the child's calendar (gardening: clothes that can get dirty, no white shoes), and from the forecast for the hours they're out (coat, rain boots, layers, sun hat). Advice is called advice.
+- The forecast is read that evening, 45 minutes before your reminder time. If it can't be had, the reminder says "no forecast". Only the town's coordinates are sent, to Open-Meteo.
+- One reminder per child, next to the plan's own. A second run updates it. A day whose plan hasn't arrived still gets the rest, and says so.
+- Turn it on in `/group-digest:setup`. It needs the calendar connector, and the Claude desktop app open in the evening. Your night jobs didn't change, but hq may say their copy is older: "refresh the night jobs" settles it.
+
 ## 2026-12-30 (1.6.4)
 A school day whose weekly plan doesn't say what to bring is no longer called a day with nothing to bring.
 - It now says "no details in the plan" (in Hebrew "אין פרטים בתכנון") and names the activities. It says that nothing is needed only when the plan itself does. The check before and after adding a reminder refuses the wrong words, and the first newer message that names a thing replaces "no details".

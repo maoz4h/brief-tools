@@ -1,7 +1,7 @@
 {
   "name": "group-digest",
-  "version": "1.6.4",
-  "description": "Your kids' WhatsApp groups, summed up: dates, what to bring, payments and forms in a few lines, reminders in your calendar only on your yes, or by themselves from the weekly plan if you turn that on (an update, never a second event), and your own children's photos found by face matching that runs only on your Mac. Chats and faces never leave it. Mac only.",
+  "version": "1.7.0",
+  "description": "Your kids' WhatsApp groups, summed up: dates, what to bring, payments and forms in a few lines, reminders in your calendar only on your yes, or by themselves from the weekly plan if you turn that on (an update, never a second event), what each child should wear tomorrow if you turn that on, and your own children's photos found by face matching that runs only on your Mac. Chats and faces never leave it. Mac only.",
   "license": "MIT",
   "author": { "name": "brief-tools" },
   "repository": "https://github.com/maoz4h/brief-tools"

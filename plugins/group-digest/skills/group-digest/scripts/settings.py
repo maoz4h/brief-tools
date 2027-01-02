@@ -180,6 +180,8 @@ KEYS = {
     "learn deletions": "learn_deletions", "board": "board", "board group": "board_group",
     "board check": "board_check", "known events": "known_events",
     "weekly plan": "weekly_plan",
+    "what to wear": "what_to_wear", "weather place": "weather_place",
+    "school days": "school_days", "school hours": "school_hours",
     "photos": "photos", "photos folder": "photos_folder",
 }
 # Where matched photos live (asked at setup). keep: moved to the photos folder, never deleted, not uploaded.
@@ -200,6 +202,46 @@ def photos_folder(cfg: dict) -> Path:
     if not p.is_absolute() or p == home() or not p.is_relative_to(home()):
         raise SettingsError("the photos folder must be inside your home folder (and not the home folder itself)")
     return p
+
+
+# ---------- "What to wear" ----------
+
+PLACE = re.compile(r"(?:^|[\s(])(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\)?$")
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+HOURS = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)\s*-\s*([01]\d|2[0-3]):([0-5]\d)$")
+
+
+def weather_place(text: str) -> tuple[float, float] | None:
+    """The coordinates in "Springfield (39.80, -89.64)" or "39.80, -89.64", rounded to about a kilometre. The
+    town's name alone is not enough: looking it up would mean sending it to somebody."""
+    m = PLACE.search(text.strip())
+    if not m:
+        return None
+    lat, lon = round(float(m.group(1)), 2), round(float(m.group(2)), 2)
+    return (lat, lon) if abs(lat) <= 90 and abs(lon) <= 180 else None
+
+
+def school_days(text: str, lang: str = "en") -> set[int]:
+    """"Sunday-Friday" or "Monday, Wednesday" as date.weekday() numbers. Without a line: Sunday to Friday for a
+    person who reads Hebrew, else Monday to Friday. Empty when the line can't be read."""
+    if not text.strip():
+        return {6, 0, 1, 2, 3, 4} if lang == "he" else {0, 1, 2, 3, 4}
+    out: set[int] = set()
+    for part in text.lower().split(","):
+        ends = [x.strip() for x in part.split("-")]
+        if len(ends) > 2 or any(x not in WEEKDAYS for x in ends):
+            return set()
+        a, b = WEEKDAYS.index(ends[0]), WEEKDAYS.index(ends[-1])
+        out |= {(a + k) % 7 for k in range((b - a) % 7 + 1)}
+    return out
+
+
+def school_hours(text: str) -> tuple[int, int]:
+    """(first hour, last hour) the child is out. 08:00-16:00 without a line."""
+    m = HOURS.match(text.strip())
+    if not m:
+        return 8, 16
+    return int(m.group(1)), min(int(m.group(3)) + (m.group(4) != "00"), 23)
 
 
 def parse_config(text: str) -> dict:
@@ -251,6 +293,22 @@ def problems(cfg: dict) -> list[str]:
         bad.append("known events must be hide or show")
     if cfg.get("weekly_plan") and cfg["weekly_plan"] not in ("add", "ask"):
         bad.append("weekly plan must be add or ask")
+    if cfg.get("what_to_wear") and cfg["what_to_wear"] not in ("on", "off"):
+        bad.append("what to wear must be on or off")
+    if cfg.get("weather_place") and not weather_place(cfg["weather_place"]):
+        bad.append("weather place needs coordinates, like 'Springfield (39.80, -89.64)'")
+    if cfg.get("school_days") and not school_days(cfg["school_days"]):
+        bad.append("school days must be like 'Sunday-Friday' or 'Monday, Wednesday'")
+    hours = HOURS.match(cfg.get("school_hours") or "")
+    if cfg.get("school_hours") and not (hours and hours.group(1, 2) < hours.group(3, 4)):
+        bad.append("school hours must be like 08:00-16:00")
+    if cfg.get("what_to_wear") == "on":
+        if not cfg.get("weather_place"):
+            bad.append("what to wear needs Weather place")
+        if not "12:00" <= (cfg.get("reminder_time") or "20:00") <= "23:00":
+            bad.append("what to wear needs a Reminder time from 12:00 to 23:00")
+        if not any(g.get("child") for g in cfg.get("groups", [])):
+            bad.append("what to wear needs a group with a child")
     w = cfg.get("night_window")
     if w and not re.fullmatch(r"[0-7]", w):
         bad.append("night window must be 0 to 7 hours")
@@ -330,6 +388,9 @@ def to_local(cfg: dict, local: dict) -> dict:
     out["board_check"] = cfg.get("board_check") or "off"  # no line means off, also after it was on
     out["evening_read"] = cfg.get("evening_read") or "off"  # the same: off unless the Brief turns it on
     out["weekly_plan"] = cfg.get("weekly_plan") or "ask"  # the same: no line means every reminder is asked
+    out["what_to_wear"] = cfg.get("what_to_wear") or "off"  # the same: no line means off
+    for k in ("weather_place", "school_days", "school_hours"):
+        out[k] = cfg.get(k) or ""
     return out
 
 
